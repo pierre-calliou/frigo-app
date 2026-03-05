@@ -193,7 +193,9 @@ const API_URL = window.location.hostname === 'localhost' || window.location.host
 
 // Si déjà connecté, rediriger
 const token = localStorage.getItem('auth_token');
-if (token) { window.location.href = 'index.html'; }
+if (token && token !== 'undefined' && token !== 'null') {
+  window.location.replace('index.html');
+}
 
 function switchTab(tab) {
   document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'register')));
