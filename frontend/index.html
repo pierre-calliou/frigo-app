@@ -387,7 +387,9 @@
 // AUTH GUARD
 // ============================
 const token = localStorage.getItem('auth_token');
-if (!token) { window.location.href = 'login.html'; }
+if (!token || token === 'undefined' || token === 'null') {
+  window.location.replace('login.html');
+}
 
 const authUser = JSON.parse(localStorage.getItem('auth_user') || '{}');
 document.getElementById('navUsername').textContent = authUser.name ? `👤 ${authUser.name}` : '';
