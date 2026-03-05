@@ -386,19 +386,31 @@
 // ============================
 // AUTH GUARD
 // ============================
-const token = localStorage.getItem('auth_token');
-if (!token || token === 'undefined' || token === 'null') {
-  window.location.replace('login.html');
+function checkAuth() {
+  const token = localStorage.getItem('auth_token');
+  if (!token || token === 'undefined' || token === 'null' || token === '') {
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_user');
+    window.location.replace('login.html');
+    return false;
+  }
+  return true;
 }
-
-const authUser = JSON.parse(localStorage.getItem('auth_user') || '{}');
-document.getElementById('navUsername').textContent = authUser.name ? `👤 ${authUser.name}` : '';
 
 function logout() {
   localStorage.removeItem('auth_token');
   localStorage.removeItem('auth_user');
-  window.location.href = 'login.html';
+  window.location.replace('login.html');
 }
+
+// Vérification auth
+if (!checkAuth()) { throw new Error('redirect'); }
+
+const authUser = JSON.parse(localStorage.getItem('auth_user') || '{}');
+window.addEventListener('DOMContentLoaded', () => {
+  const el = document.getElementById('navUsername');
+  if (el) el.textContent = authUser.name ? '👤 ' + authUser.name : '';
+});
 
 // Per-user storage keys
 const storageKey = (key) => {
