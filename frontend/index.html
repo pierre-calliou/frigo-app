@@ -43,6 +43,10 @@
     }
     .nav-link:hover, .nav-link.active { color: var(--text); background: var(--surface2); }
     .nav-link.active { color: var(--accent); }
+    .nav-user { display: flex; align-items: center; gap: 0.75rem; }
+    .nav-username { font-size: 0.85rem; color: var(--muted); }
+    .nav-logout { background: none; border: 1px solid var(--border); color: var(--muted); cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; padding: 0.4rem 0.85rem; border-radius: 8px; transition: all 0.2s; }
+    .nav-logout:hover { border-color: var(--danger); color: var(--danger); }
 
     /* PAGES */
     .page { display: none; min-height: 100vh; padding-top: 64px; }
@@ -210,6 +214,10 @@
     <button class="nav-link" onclick="showPage('stats', this)">📊 Stats</button>
     <button class="nav-link" onclick="showPage('settings', this)">⚙️ Réglages</button>
   </div>
+  <div class="nav-user">
+    <span class="nav-username" id="navUsername"></span>
+    <button class="nav-logout" onclick="logout()" title="Se déconnecter">⬡ Déconnexion</button>
+  </div>
 </nav>
 
 <div class="toast" id="toast"></div>
@@ -375,6 +383,27 @@
 </div>
 
 <script>
+// ============================
+// AUTH GUARD
+// ============================
+const token = localStorage.getItem('auth_token');
+if (!token) { window.location.href = 'login.html'; }
+
+const authUser = JSON.parse(localStorage.getItem('auth_user') || '{}');
+document.getElementById('navUsername').textContent = authUser.name ? `👤 ${authUser.name}` : '';
+
+function logout() {
+  localStorage.removeItem('auth_token');
+  localStorage.removeItem('auth_user');
+  window.location.href = 'login.html';
+}
+
+// Per-user storage keys
+const storageKey = (key) => {
+  const email = authUser.email || 'guest';
+  return `${email}_${key}`;
+};
+
 const API_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
   ? 'http://localhost:5000'
   : 'https://frigo-app-production.up.railway.app';
@@ -407,15 +436,15 @@ function showPage(name, btn) {
 // ============================
 // STATE
 // ============================
-let fridgeItems = JSON.parse(localStorage.getItem('fridgeItems') || '[]');
-let pantryItems = JSON.parse(localStorage.getItem('pantryItems') || '[]');
+let fridgeItems = JSON.parse(localStorage.getItem(storageKey('fridgeItems')) || '[]');
+let pantryItems = JSON.parse(localStorage.getItem(storageKey('pantryItems')) || '[]');
 let currentProduct = null;
 let selectedDest = 'fridge';
 let cameraStream = null;
 
 function saveAll() {
-  localStorage.setItem('fridgeItems', JSON.stringify(fridgeItems));
-  localStorage.setItem('pantryItems', JSON.stringify(pantryItems));
+  localStorage.setItem(storageKey('fridgeItems'), JSON.stringify(fridgeItems));
+  localStorage.setItem(storageKey('pantryItems'), JSON.stringify(pantryItems));
   updateFridgeUI();
   updatePantryUI();
   updateStatCount();
