@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FrigoSmart — Connexion</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0f0d;
+      --surface: #111a14;
+      --surface2: #182118;
+      --accent: #4ade80;
+      --accent2: #22d3ee;
+      --text: #e8f5e9;
+      --muted: #6b8f72;
+      --border: #1e2f21;
+      --danger: #f87171;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg); color: var(--text);
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+    }
+    .bg-glow {
+      position: fixed; inset: 0; pointer-events: none;
+      background:
+        radial-gradient(ellipse 60% 50% at 30% 50%, rgba(74,222,128,0.07) 0%, transparent 70%),
+        radial-gradient(ellipse 40% 40% at 80% 20%, rgba(34,211,238,0.05) 0%, transparent 60%);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 3rem;
+      width: 100%; max-width: 440px;
+      position: relative; z-index: 1;
+      box-shadow: 0 40px 100px rgba(0,0,0,0.5);
+      animation: fadeUp 0.5s ease both;
+    }
+
+    .logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800; font-size: 1.5rem;
+      color: var(--accent); letter-spacing: -0.5px;
+      text-align: center; margin-bottom: 0.5rem;
+    }
+    .logo span { color: var(--text); }
+    .logo-sub { text-align: center; color: var(--muted); font-size: 0.875rem; margin-bottom: 2.5rem; }
+
+    /* TABS */
+    .tabs {
+      display: flex; background: var(--surface2);
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 4px; margin-bottom: 2rem; gap: 4px;
+    }
+    .tab {
+      flex: 1; padding: 0.65rem; border: none; border-radius: 9px;
+      background: none; color: var(--muted); cursor: pointer;
+      font-family: 'Syne', sans-serif; font-weight: 600; font-size: 0.875rem;
+      transition: all 0.2s;
+    }
+    .tab.active { background: var(--accent); color: var(--bg); }
+
+    /* FORMS */
+    .form { display: none; }
+    .form.active { display: block; }
+
+    .field { margin-bottom: 1.25rem; }
+    .field label {
+      display: block; color: var(--muted); font-size: 0.75rem;
+      text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.5rem;
+    }
+    .field input {
+      width: 100%; background: var(--surface2); border: 1px solid var(--border);
+      color: var(--text); padding: 0.875rem 1.25rem; border-radius: 12px;
+      font-family: 'DM Sans', sans-serif; font-size: 1rem;
+      outline: none; transition: border-color 0.2s;
+    }
+    .field input:focus { border-color: var(--accent); }
+    .field input::placeholder { color: var(--muted); }
+
+    .btn-submit {
+      width: 100%; background: var(--accent); color: var(--bg);
+      border: none; cursor: pointer; padding: 1rem;
+      border-radius: 12px; font-family: 'Syne', sans-serif;
+      font-weight: 700; font-size: 1rem; margin-top: 0.5rem;
+      transition: all 0.2s; letter-spacing: 0.02em;
+    }
+    .btn-submit:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(74,222,128,0.3); }
+    .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+    .error-msg {
+      background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3);
+      color: var(--danger); padding: 0.75rem 1rem; border-radius: 10px;
+      font-size: 0.875rem; margin-bottom: 1.25rem; display: none;
+    }
+    .error-msg.show { display: block; }
+
+    .success-msg {
+      background: rgba(74,222,128,0.1); border: 1px solid rgba(74,222,128,0.3);
+      color: var(--accent); padding: 0.75rem 1rem; border-radius: 10px;
+      font-size: 0.875rem; margin-bottom: 1.25rem; display: none; text-align: center;
+    }
+    .success-msg.show { display: block; }
+
+    .divider {
+      display: flex; align-items: center; gap: 1rem;
+      color: var(--muted); font-size: 0.8rem; margin: 1.5rem 0;
+    }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    .guest-btn {
+      width: 100%; background: none; border: 1px solid var(--border);
+      color: var(--muted); cursor: pointer; padding: 0.875rem;
+      border-radius: 12px; font-family: 'DM Sans', sans-serif; font-size: 0.9rem;
+      transition: all 0.2s; text-align: center;
+    }
+    .guest-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .spinner {
+      display: inline-block; width: 16px; height: 16px;
+      border: 2px solid rgba(10,15,13,0.3);
+      border-top-color: var(--bg);
+      border-radius: 50%; animation: spin 0.7s linear infinite;
+      vertical-align: middle; margin-right: 6px;
+    }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<div class="card">
+  <div class="logo">Frigo<span>Smart</span></div>
+  <div class="logo-sub">Gère ton frigo intelligemment</div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('login')">Connexion</button>
+    <button class="tab" onclick="switchTab('register')">Créer un compte</button>
+  </div>
+
+  <!-- CONNEXION -->
+  <div class="form active" id="form-login">
+    <div class="error-msg" id="login-error"></div>
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="login-email" placeholder="ton@email.com" autocomplete="email" />
+    </div>
+    <div class="field">
+      <label>Mot de passe</label>
+      <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password"
+        onkeyup="if(event.key==='Enter') submitLogin()" />
+    </div>
+    <button class="btn-submit" id="btn-login" onclick="submitLogin()">Se connecter</button>
+    <div class="divider">ou</div>
+    <button class="guest-btn" onclick="continueAsGuest()">👤 Continuer sans compte</button>
+  </div>
+
+  <!-- INSCRIPTION -->
+  <div class="form" id="form-register">
+    <div class="error-msg" id="register-error"></div>
+    <div class="success-msg" id="register-success"></div>
+    <div class="field">
+      <label>Prénom (optionnel)</label>
+      <input type="text" id="register-name" placeholder="Pierre" autocomplete="given-name" />
+    </div>
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="register-email" placeholder="ton@email.com" autocomplete="email" />
+    </div>
+    <div class="field">
+      <label>Mot de passe (6 caractères min.)</label>
+      <input type="password" id="register-password" placeholder="••••••••" autocomplete="new-password"
+        onkeyup="if(event.key==='Enter') submitRegister()" />
+    </div>
+    <button class="btn-submit" id="btn-register" onclick="submitRegister()">Créer mon compte</button>
+    <div class="divider">ou</div>
+    <button class="guest-btn" onclick="continueAsGuest()">👤 Continuer sans compte</button>
+  </div>
+</div>
+
+<script>
+const API_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+  ? 'http://localhost:5000'
+  : 'https://frigo-app-production.up.railway.app';
+
+// Si déjà connecté, rediriger
+const token = localStorage.getItem('auth_token');
+if (token) { window.location.href = 'index.html'; }
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'register')));
+  document.getElementById('form-login').classList.toggle('active', tab === 'login');
+  document.getElementById('form-register').classList.toggle('active', tab === 'register');
+  hideErrors();
+}
+
+function hideErrors() {
+  document.querySelectorAll('.error-msg, .success-msg').forEach(el => el.classList.remove('show'));
+}
+
+function showError(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg; el.classList.add('show');
+}
+
+function setLoading(btnId, loading) {
+  const btn = document.getElementById(btnId);
+  btn.disabled = loading;
+  btn.innerHTML = loading ? '<span class="spinner"></span>Chargement...' : (btnId === 'btn-login' ? 'Se connecter' : 'Créer mon compte');
+}
+
+async function submitLogin() {
+  hideErrors();
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  if (!email || !password) { showError('login-error', 'Remplis tous les champs'); return; }
+
+  setLoading('btn-login', true);
+  try {
+    const res = await fetch(`${API_URL}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    const data = await res.json();
+    if (data.success) {
+      localStorage.setItem('auth_token', data.token);
+      localStorage.setItem('auth_user', JSON.stringify(data.user));
+      window.location.href = 'index.html';
+    } else {
+      showError('login-error', data.error || 'Erreur de connexion');
+    }
+  } catch (e) {
+    // Mode hors ligne — connexion locale
+    const localUsers = JSON.parse(localStorage.getItem('local_users') || '{}');
+    const hash = await sha256(password);
+    const user = localUsers[email];
+    if (user && user.password_hash === hash) {
+      localStorage.setItem('auth_token', 'local_' + email);
+      localStorage.setItem('auth_user', JSON.stringify({ email, name: user.name }));
+      window.location.href = 'index.html';
+    } else {
+      showError('login-error', 'Email ou mot de passe incorrect');
+    }
+  }
+  setLoading('btn-login', false);
+}
+
+async function submitRegister() {
+  hideErrors();
+  const name = document.getElementById('register-name').value.trim();
+  const email = document.getElementById('register-email').value.trim();
+  const password = document.getElementById('register-password').value;
+
+  if (!email || !password) { showError('register-error', 'Email et mot de passe requis'); return; }
+  if (password.length < 6) { showError('register-error', 'Mot de passe trop court (6 caractères minimum)'); return; }
+
+  setLoading('btn-register', true);
+  try {
+    const res = await fetch(`${API_URL}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, name })
+    });
+    const data = await res.json();
+    if (data.success) {
+      localStorage.setItem('auth_token', data.token);
+      localStorage.setItem('auth_user', JSON.stringify(data.user));
+      window.location.href = 'index.html';
+    } else {
+      showError('register-error', data.error || 'Erreur lors de la création du compte');
+    }
+  } catch (e) {
+    // Mode hors ligne — sauvegarde locale
+    const localUsers = JSON.parse(localStorage.getItem('local_users') || '{}');
+    if (localUsers[email]) { showError('register-error', 'Cet email est déjà utilisé'); setLoading('btn-register', false); return; }
+    const hash = await sha256(password);
+    localUsers[email] = { name: name || email.split('@')[0], password_hash: hash };
+    localStorage.setItem('local_users', JSON.stringify(localUsers));
+    localStorage.setItem('auth_token', 'local_' + email);
+    localStorage.setItem('auth_user', JSON.stringify({ email, name: name || email.split('@')[0] }));
+    window.location.href = 'index.html';
+  }
+  setLoading('btn-register', false);
+}
+
+function continueAsGuest() {
+  localStorage.setItem('auth_token', 'guest');
+  localStorage.setItem('auth_user', JSON.stringify({ email: '', name: 'Invité' }));
+  window.location.href = 'index.html';
+}
+
+async function sha256(message) {
+  const msgBuffer = new TextEncoder().encode(message);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+</script>
+</body>
+</html>
