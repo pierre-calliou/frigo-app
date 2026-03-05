@@ -332,6 +332,11 @@
       border-radius: 6px; transition: color 0.2s;
     }
     .btn-remove:hover { color: var(--danger); }
+    .item-thumb {
+      width: 52px; height: 52px; object-fit: contain;
+      border-radius: 10px; background: var(--surface2);
+      flex-shrink: 0;
+    }
 
     .empty-fridge {
       text-align: center; padding: 4rem 2rem; color: var(--muted);
@@ -822,7 +827,10 @@ function updateFridgeUI() {
 
   grid.innerHTML = fridgeItems.map(item => `
     <div class="fridge-item">
-      <div class="item-emoji">${getCategoryEmoji(item)}</div>
+      ${item.image
+        ? `<img class="item-thumb" src="${item.image}" alt="${item.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div class="item-emoji" style="display:none">${getCategoryEmoji(item)}</div>`
+        : `<div class="item-emoji">${getCategoryEmoji(item)}</div>`
+      }
       <div class="item-info">
         <div class="item-name">${item.name}</div>
         <div class="item-meta">${item.brand || 'Marque inconnue'} · ${new Date(item.added_at).toLocaleDateString('fr-FR')}</div>
