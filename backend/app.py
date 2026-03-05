@@ -2,17 +2,30 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 import json
 import os
+import hashlib
+import uuid
 from datetime import datetime
 
 app = Flask(__name__)
 CORS(app)
 
-# Stockage en mémoire (à remplacer par une base de données plus tard)
-fridge_items = []
+# ============================
+# STOCKAGE EN MÉMOIRE
+# ============================
+users = {}       # { email: { id, email, password_hash, name, created_at } }
+sessions = {}    # { token: email }
+user_data = {}   # { email: { fridge: [], pantry: [] } }
 
-# Données produits simulées (à connecter à Open Food Facts API)
+def hash_password(password):
+    return hashlib.sha256(password.encode()).hexdigest()
+
+def get_user_by_token(token):
+    email = sessions.get(token)
+    if not email:
+        return None
+    return users.get(email)
+
 def get_product_info(barcode):
-    """Récupère les infos produit via Open Food Facts API"""
     import urllib.request
     url = f"https://world.openfoodfacts.org/api/v0/product/{barcode}.json"
     try:
@@ -33,64 +46,93 @@ def get_product_info(barcode):
         print(f"Erreur API: {e}")
     return None
 
-@app.route("/api/health", methods=["GET"])
-def health():
-    return jsonify({"status": "ok", "timestamp": datetime.now().isoformat()})
+# ============================
+# AUTH
+# ============================
+@app.route("/api/auth/register", methods=["POST"])
+def register():
+    data = request.json
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+    name = (data.get("name") or "").strip()
 
+    if not email or not password:
+        return jsonify({"success": False, "error": "Email et mot de passe requis"}), 400
+    if len(password) < 6:
+        return jsonify({"success": False, "error": "Mot de passe trop court (6 caractères minimum)"}), 400
+    if email in users:
+        return jsonify({"success": False, "error": "Cet email est déjà utilisé"}), 409
+
+    users[email] = {
+        "id": str(uuid.uuid4()),
+        "email": email,
+        "name": name or email.split("@")[0],
+        "password_hash": hash_password(password),
+        "created_at": datetime.now().isoformat()
+    }
+    user_data[email] = {"fridge": [], "pantry": []}
+
+    token = str(uuid.uuid4())
+    sessions[token] = email
+
+    return jsonify({
+        "success": True,
+        "token": token,
+        "user": {"email": email, "name": users[email]["name"]}
+    })
+
+@app.route("/api/auth/login", methods=["POST"])
+def login():
+    data = request.json
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+
+    if not email or not password:
+        return jsonify({"success": False, "error": "Email et mot de passe requis"}), 400
+
+    user = users.get(email)
+    if not user or user["password_hash"] != hash_password(password):
+        return jsonify({"success": False, "error": "Email ou mot de passe incorrect"}), 401
+
+    token = str(uuid.uuid4())
+    sessions[token] = email
+
+    return jsonify({
+        "success": True,
+        "token": token,
+        "user": {"email": email, "name": user["name"]}
+    })
+
+@app.route("/api/auth/logout", methods=["POST"])
+def logout():
+    token = request.headers.get("Authorization", "").replace("Bearer ", "")
+    sessions.pop(token, None)
+    return jsonify({"success": True})
+
+@app.route("/api/auth/me", methods=["GET"])
+def me():
+    token = request.headers.get("Authorization", "").replace("Bearer ", "")
+    user = get_user_by_token(token)
+    if not user:
+        return jsonify({"success": False, "error": "Non connecté"}), 401
+    return jsonify({"success": True, "user": {"email": user["email"], "name": user["name"]}})
+
+# ============================
+# SCAN (public)
+# ============================
 @app.route("/api/scan/<barcode>", methods=["GET"])
 def scan_product(barcode):
-    """Scan un produit par code-barres"""
     product = get_product_info(barcode)
     if product:
         return jsonify({"success": True, "product": product})
     return jsonify({"success": False, "error": "Produit non trouvé"}), 404
 
-@app.route("/api/fridge", methods=["GET"])
-def get_fridge():
-    """Retourne tous les produits du frigo"""
-    return jsonify({"items": fridge_items})
-
-@app.route("/api/fridge", methods=["POST"])
-def add_to_fridge():
-    """Ajoute un produit dans le frigo"""
-    data = request.json
-    barcode = data.get("barcode")
-    
-    if not barcode:
-        return jsonify({"success": False, "error": "Code-barres manquant"}), 400
-    
-    # Vérifier si déjà dans le frigo
-    for item in fridge_items:
-        if item["barcode"] == barcode:
-            item["quantity"] = item.get("quantity_in_fridge", 1) + 1
-            item["quantity_in_fridge"] = item.get("quantity_in_fridge", 1) + 1
-            return jsonify({"success": True, "item": item, "message": "Quantité mise à jour"})
-    
-    product = get_product_info(barcode)
-    if not product:
-        # Produit manuel si non trouvé
-        product = {
-            "barcode": barcode,
-            "name": data.get("name", "Produit inconnu"),
-            "brand": "",
-            "image": "",
-            "categories": "",
-            "quantity": "",
-            "nutriscore": "",
-        }
-    
-    product["quantity_in_fridge"] = 1
-    product["added_at"] = datetime.now().isoformat()
-    fridge_items.append(product)
-    
-    return jsonify({"success": True, "item": product, "message": "Produit ajouté"})
-
-@app.route("/api/fridge/<barcode>", methods=["DELETE"])
-def remove_from_fridge(barcode):
-    """Supprime un produit du frigo"""
-    global fridge_items
-    fridge_items = [item for item in fridge_items if item["barcode"] != barcode]
-    return jsonify({"success": True, "message": "Produit supprimé"})
+# ============================
+# HEALTH
+# ============================
+@app.route("/api/health", methods=["GET"])
+def health():
+    return jsonify({"status": "ok", "users": len(users), "timestamp": datetime.now().isoformat()})
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
