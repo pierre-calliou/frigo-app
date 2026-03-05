@@ -191,10 +191,11 @@ const API_URL = window.location.hostname === 'localhost' || window.location.host
   ? 'http://localhost:5000'
   : 'https://frigo-app-production.up.railway.app';
 
-// Si déjà connecté, rediriger
-const token = localStorage.getItem('auth_token');
-if (token && token !== 'undefined' && token !== 'null') {
-  window.location.replace('index.html');
+// Nettoyer les tokens invalides au cas où
+const _token = localStorage.getItem('auth_token');
+if (_token === 'undefined' || _token === 'null') {
+  localStorage.removeItem('auth_token');
+  localStorage.removeItem('auth_user');
 }
 
 function switchTab(tab) {
