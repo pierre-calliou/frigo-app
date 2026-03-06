@@ -6,8 +6,7 @@
   <title>FrigoSmart — Mon Frigo Intelligent</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/quagga/0.12.1/quagga.min.js"></script>
+  
   <style>
     :root {
       --bg: #0a0f0d; --surface: #111a14; --surface2: #182118;
@@ -425,7 +424,7 @@ async function startCamera() {
   }
 }
 
-// iPhone : analyse une photo avec Quagga (meilleur pour EAN-13)
+// iPhone : envoie la photo au backend Python (pyzbar)
 async function scanFromPhoto(input) {
   const file = input.files[0];
   if (!file) return;
@@ -433,54 +432,58 @@ async function scanFromPhoto(input) {
   status.textContent = '🔍 Analyse en cours...';
   status.className = 'scan-status scanning';
 
+  // Afficher aperçu
   const url = URL.createObjectURL(file);
   const scanVideo = document.getElementById('scanVideo');
   scanVideo.innerHTML = '<img src="' + url + '" style="width:100%;height:100%;object-fit:contain;border-radius:12px;background:#000;">';
   document.getElementById('scanPlaceholder').style.display = 'none';
 
-  // Essai 1 : Quagga (meilleur pour EAN-13 depuis image)
-  const quaggaResult = await tryQuagga(url);
-  if (quaggaResult) { onBarcodeFound(quaggaResult); return; }
-
-  // Essai 2 : html5-qrcode
   try {
-    if (!document.getElementById('_tmp')) {
-      const tmp = document.createElement('div');
-      tmp.id = '_tmp'; tmp.style.display = 'none';
-      document.body.appendChild(tmp);
-    }
-    const scanner = new Html5Qrcode('_tmp');
-    const result = await scanner.scanFile(file, false);
-    scanner.clear();
-    onBarcodeFound(result);
-    return;
-  } catch(e) {}
+    // Convertir en base64
+    const base64 = await fileToBase64(file);
 
-  // Echec total
-  status.textContent = '❌ Non lu — prends la photo de plus près, bien éclairé';
-  status.className = 'scan-status error';
-  setTimeout(() => {
-    scanVideo.innerHTML = '';
-    document.getElementById('scanPlaceholder').style.display = 'flex';
-    status.textContent = 'Prêt à scanner';
-    status.className = 'scan-status';
-  }, 3500);
+    // Envoyer au backend
+    const res = await fetch(API_URL + '/api/scan/image', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image: base64 })
+    });
+    const data = await res.json();
+
+    if (data.success && data.barcode) {
+      if (data.product) {
+        showPreview(data.product);
+        status.textContent = '✅ Produit trouvé !';
+        status.className = 'scan-status scanning';
+      } else {
+        // Barcode trouvé mais pas dans Open Food Facts
+        document.getElementById('barcodeInput').value = data.barcode;
+        lookupBarcode();
+      }
+      scanVideo.innerHTML = '';
+      document.getElementById('scanPlaceholder').style.display = 'flex';
+    } else {
+      throw new Error('non détecté');
+    }
+  } catch(e) {
+    status.textContent = '❌ Non lu — rapproche-toi, bonne lumière, code bien droit';
+    status.className = 'scan-status error';
+    setTimeout(() => {
+      scanVideo.innerHTML = '';
+      document.getElementById('scanPlaceholder').style.display = 'flex';
+      status.textContent = 'Prêt à scanner';
+      status.className = 'scan-status';
+    }, 3500);
+  }
   input.value = '';
 }
 
-function tryQuagga(imageUrl) {
-  return new Promise((resolve) => {
-    Quagga.decodeSingle({
-      decoder: { readers: ['ean_reader','ean_8_reader','upc_reader','upc_e_reader','code_128_reader'] },
-      locate: true,
-      src: imageUrl
-    }, (result) => {
-      if (result && result.codeResult && result.codeResult.code) {
-        resolve(result.codeResult.code);
-      } else {
-        resolve(null);
-      }
-    });
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
   });
 }
 
