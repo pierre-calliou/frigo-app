@@ -234,7 +234,7 @@
       <div class="scanner-wrap" id="scannerWrap">
         <div class="scan-placeholder" id="scanPlaceholder">
           <div class="icon">📦</div>
-          <p>Appuie sur "Démarrer la caméra"<br/>pour scanner un produit</p>
+          <p>Appuie sur le bouton pour<br/>scanner un produit</p>
         </div>
         <div id="scanVideo" style="width:100%;height:100%;"></div>
         <div class="scan-frame-overlay" id="scanFrameOverlay" style="display:none">
@@ -242,9 +242,16 @@
         </div>
       </div>
 
-      <div class="scan-status" id="scanStatus">Caméra inactive</div>
+      <div class="scan-status" id="scanStatus">Prêt à scanner</div>
 
-      <button class="btn-scan" id="btnCamera" onclick="toggleCamera()">📷 Démarrer la caméra</button>
+      <!-- Bouton caméra en direct (Android Chrome) -->
+      <button class="btn-scan" id="btnCamera" onclick="toggleCamera()">📷 Scanner en direct</button>
+
+      <!-- Input fichier/photo pour iPhone -->
+      <label class="btn-scan" id="btnPhoto" style="display:none;text-align:center;cursor:pointer;">
+        📸 Prendre une photo du code-barres
+        <input type="file" id="photoInput" accept="image/*" capture="environment" style="display:none" onchange="scanFromPhoto(this)"/>
+      </label>
 
       <div class="divider-text">ou entre le code manuellement</div>
 
@@ -369,11 +376,11 @@ function saveFridge() {
 }
 
 // ============================
-// CAMERA & SCAN (Android + iPhone)
+// CAMERA & SCAN
 // ============================
 let html5Scanner = null;
 
-async function toggleCamera() {
+function toggleCamera() {
   if (scanning) { stopCamera(); return; }
   startCamera();
 }
@@ -397,19 +404,42 @@ async function startCamera() {
     document.getElementById('scanFrameOverlay').style.display = 'flex';
     btn.textContent = '⏹ Arrêter';
     btn.className = 'btn-scan stop';
-    status.textContent = '🟢 Caméra active — pointe vers un code-barres';
+    status.textContent = '🟢 Pointe vers un code-barres';
     status.className = 'scan-status scanning';
   } catch(e) {
-    console.error('Camera error:', e);
+    // Sur iPhone, proposer la méthode photo
     scanning = false;
-    status.textContent = '❌ Erreur: ' + e.message;
+    document.getElementById('btnCamera').style.display = 'none';
+    document.getElementById('btnPhoto').style.display = 'block';
+    status.textContent = '📸 Mode photo activé pour iPhone';
+    status.className = 'scan-status scanning';
+  }
+}
+
+// Scan depuis une photo (iPhone)
+async function scanFromPhoto(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const status = document.getElementById('scanStatus');
+  status.textContent = 'Analyse de la photo...';
+  status.className = 'scan-status scanning';
+  try {
+    const scanner = new Html5Qrcode('scanVideo');
+    document.getElementById('scanPlaceholder').style.display = 'none';
+    const result = await scanner.scanFile(file, true);
+    await scanner.clear();
+    onBarcodeFound(result);
+  } catch(e) {
+    status.textContent = '❌ Code-barres non détecté — réessaie ou entre le code manuellement';
     status.className = 'scan-status error';
-    showToast('Erreur caméra: ' + e.message, 'error');
+    document.getElementById('scanPlaceholder').style.display = 'flex';
+    // Reset l'input pour permettre une nouvelle photo
+    input.value = '';
   }
 }
 
 function onBarcodeFound(code) {
-  if (!code || !scanning) return;
+  if (!code) return;
   stopCamera();
   document.getElementById('barcodeInput').value = code;
   lookupBarcode();
@@ -418,19 +448,16 @@ function onBarcodeFound(code) {
 async function stopCamera() {
   scanning = false;
   if (html5Scanner) {
-    try {
-      if (html5Scanner.isScanning) await html5Scanner.stop();
-      html5Scanner.clear();
-    } catch(e) {}
+    try { if (html5Scanner.isScanning) await html5Scanner.stop(); html5Scanner.clear(); } catch(e) {}
     html5Scanner = null;
   }
   document.getElementById('scanVideo').innerHTML = '';
   document.getElementById('scanPlaceholder').style.display = 'flex';
   document.getElementById('scanFrameOverlay').style.display = 'none';
   const btn = document.getElementById('btnCamera');
-  btn.textContent = '📷 Démarrer la caméra';
+  btn.textContent = '📷 Scanner en direct';
   btn.className = 'btn-scan';
-  document.getElementById('scanStatus').textContent = 'Caméra inactive';
+  document.getElementById('scanStatus').textContent = 'Prêt à scanner';
   document.getElementById('scanStatus').className = 'scan-status';
 }
 
