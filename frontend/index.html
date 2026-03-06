@@ -234,7 +234,7 @@
       <div class="scanner-wrap" id="scannerWrap">
         <div class="scan-placeholder" id="scanPlaceholder">
           <div class="icon">📦</div>
-          <p>Appuie sur le bouton pour<br/>scanner un produit</p>
+          <p id="scanPlaceholderText">Appuie sur le bouton ci-dessous</p>
         </div>
         <div id="scanVideo" style="width:100%;height:100%;"></div>
         <div class="scan-frame-overlay" id="scanFrameOverlay" style="display:none">
@@ -244,12 +244,12 @@
 
       <div class="scan-status" id="scanStatus">Prêt à scanner</div>
 
-      <!-- Bouton caméra en direct (Android Chrome) -->
-      <button class="btn-scan" id="btnCamera" onclick="toggleCamera()">📷 Scanner en direct</button>
+      <!-- Android : scan en direct -->
+      <button class="btn-scan" id="btnCamera" onclick="toggleCamera()" style="display:none">📷 Scanner en direct</button>
 
-      <!-- Input fichier/photo pour iPhone -->
-      <label class="btn-scan" id="btnPhoto" style="display:none;text-align:center;cursor:pointer;">
-        📸 Prendre une photo du code-barres
+      <!-- iPhone : photo native -->
+      <label class="btn-scan" id="btnPhoto" style="display:none;text-align:center;cursor:pointer;line-height:1.2;">
+        📸 Scanner un code-barres
         <input type="file" id="photoInput" accept="image/*" capture="environment" style="display:none" onchange="scanFromPhoto(this)"/>
       </label>
 
@@ -379,7 +379,20 @@ function saveFridge() {
 // CAMERA & SCAN
 // ============================
 let html5Scanner = null;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
+// Afficher le bon bouton selon l'appareil
+window.addEventListener('DOMContentLoaded', () => {
+  if (isIOS) {
+    document.getElementById('btnPhoto').style.display = 'block';
+    document.getElementById('scanPlaceholderText').textContent = 'Appuie sur "Scanner" pour prendre une photo du code-barres';
+  } else {
+    document.getElementById('btnCamera').style.display = 'block';
+    document.getElementById('scanPlaceholderText').textContent = 'Appuie sur "Scanner en direct" pour activer la caméra';
+  }
+});
+
+// Android : scan en direct
 function toggleCamera() {
   if (scanning) { stopCamera(); return; }
   startCamera();
@@ -390,7 +403,6 @@ async function startCamera() {
   const status = document.getElementById('scanStatus');
   status.textContent = 'Démarrage...';
   status.className = 'scan-status';
-
   try {
     html5Scanner = new Html5Qrcode('scanVideo');
     await html5Scanner.start(
@@ -407,33 +419,47 @@ async function startCamera() {
     status.textContent = '🟢 Pointe vers un code-barres';
     status.className = 'scan-status scanning';
   } catch(e) {
-    // Sur iPhone, proposer la méthode photo
-    scanning = false;
-    document.getElementById('btnCamera').style.display = 'none';
-    document.getElementById('btnPhoto').style.display = 'block';
-    status.textContent = '📸 Mode photo activé pour iPhone';
-    status.className = 'scan-status scanning';
+    status.textContent = '❌ ' + e.message;
+    status.className = 'scan-status error';
   }
 }
 
-// Scan depuis une photo (iPhone)
+// iPhone : analyse une photo prise avec la caméra native
 async function scanFromPhoto(input) {
   const file = input.files[0];
   if (!file) return;
   const status = document.getElementById('scanStatus');
-  status.textContent = 'Analyse de la photo...';
+  status.textContent = '🔍 Analyse en cours...';
   status.className = 'scan-status scanning';
+
+  // Afficher un aperçu de la photo
+  const url = URL.createObjectURL(file);
+  const scanVideo = document.getElementById('scanVideo');
+  scanVideo.innerHTML = '<img src="' + url + '" style="width:100%;height:100%;object-fit:cover;border-radius:12px;">';
+  document.getElementById('scanPlaceholder').style.display = 'none';
+
   try {
-    const scanner = new Html5Qrcode('scanVideo');
-    document.getElementById('scanPlaceholder').style.display = 'none';
-    const result = await scanner.scanFile(file, true);
-    await scanner.clear();
+    const scanner = new Html5Qrcode('_tmp_scanner_div');
+    // Créer un div temporaire invisible
+    if (!document.getElementById('_tmp_scanner_div')) {
+      const tmp = document.createElement('div');
+      tmp.id = '_tmp_scanner_div';
+      tmp.style.display = 'none';
+      document.body.appendChild(tmp);
+    }
+    const result = await scanner.scanFile(file, false);
+    scanner.clear();
     onBarcodeFound(result);
   } catch(e) {
-    status.textContent = '❌ Code-barres non détecté — réessaie ou entre le code manuellement';
+    status.textContent = '❌ Code-barres non lu — réessaie avec plus de lumière ou entre le code manuellement';
     status.className = 'scan-status error';
-    document.getElementById('scanPlaceholder').style.display = 'flex';
-    // Reset l'input pour permettre une nouvelle photo
+    // Remettre placeholder après 3s
+    setTimeout(() => {
+      scanVideo.innerHTML = '';
+      document.getElementById('scanPlaceholder').style.display = 'flex';
+      status.textContent = 'Prêt à scanner';
+      status.className = 'scan-status';
+    }, 3000);
     input.value = '';
   }
 }
