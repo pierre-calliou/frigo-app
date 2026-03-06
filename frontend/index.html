@@ -361,8 +361,6 @@ function showToast(msg, type = 'success') {
 let fridgeItems = JSON.parse(localStorage.getItem(userKey('fridge')) || '[]');
 let currentProduct = null;
 let scanning = false;
-let videoStream = null;
-let scanInterval = null;
 
 function saveFridge() {
   localStorage.setItem(userKey('fridge'), JSON.stringify(fridgeItems));
@@ -371,8 +369,10 @@ function saveFridge() {
 }
 
 // ============================
-// CAMERA & SCAN
+// CAMERA & SCAN (Android + iPhone)
 // ============================
+let html5Scanner = null;
+
 async function toggleCamera() {
   if (scanning) { stopCamera(); return; }
   startCamera();
@@ -381,63 +381,50 @@ async function toggleCamera() {
 async function startCamera() {
   const btn = document.getElementById('btnCamera');
   const status = document.getElementById('scanStatus');
-
-  status.textContent = 'Démarrage de la caméra...';
+  status.textContent = 'Démarrage...';
   status.className = 'scan-status';
 
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
-    });
-
-    videoStream = stream;
-    const video = document.getElementById('scanVideo');
-    video.srcObject = stream;
-    await video.play();
-
+    html5Scanner = new Html5Qrcode('scanVideo');
+    await html5Scanner.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 220, height: 140 } },
+      (code) => { onBarcodeFound(code); },
+      () => {}
+    );
+    scanning = true;
     document.getElementById('scanPlaceholder').style.display = 'none';
     document.getElementById('scanFrameOverlay').style.display = 'flex';
-    btn.textContent = '⏹ Arrêter la caméra';
+    btn.textContent = '⏹ Arrêter';
     btn.className = 'btn-scan stop';
-    scanning = true;
-
     status.textContent = '🟢 Caméra active — pointe vers un code-barres';
     status.className = 'scan-status scanning';
-
-    // Utiliser BarcodeDetector si disponible (Android Chrome)
-    if ('BarcodeDetector' in window) {
-      const detector = new BarcodeDetector({ formats: ['ean_13','ean_8','upc_a','upc_e','code_128','code_39'] });
-      scanInterval = setInterval(async () => {
-        if (!scanning) return;
-        try {
-          const barcodes = await detector.detect(video);
-          if (barcodes.length > 0) {
-            const code = barcodes[0].rawValue;
-            stopCamera();
-            document.getElementById('barcodeInput').value = code;
-            lookupBarcode();
-          }
-        } catch(e) {}
-      }, 300);
-    } else {
-      // Fallback : saisie manuelle encouragée
-      status.textContent = '⚠️ Scan auto non supporté — entre le code manuellement';
-      status.className = 'scan-status error';
-    }
-
   } catch(e) {
-    status.textContent = '❌ Caméra inaccessible — autorise l\'accès dans ton navigateur';
+    console.error('Camera error:', e);
+    scanning = false;
+    status.textContent = '❌ Erreur: ' + e.message;
     status.className = 'scan-status error';
-    showToast('Accès caméra refusé', 'error');
+    showToast('Erreur caméra: ' + e.message, 'error');
   }
 }
 
-function stopCamera() {
+function onBarcodeFound(code) {
+  if (!code || !scanning) return;
+  stopCamera();
+  document.getElementById('barcodeInput').value = code;
+  lookupBarcode();
+}
+
+async function stopCamera() {
   scanning = false;
-  clearInterval(scanInterval);
-  if (videoStream) { videoStream.getTracks().forEach(t => t.stop()); videoStream = null; }
-  const video = document.getElementById('scanVideo');
-  video.srcObject = null;
+  if (html5Scanner) {
+    try {
+      if (html5Scanner.isScanning) await html5Scanner.stop();
+      html5Scanner.clear();
+    } catch(e) {}
+    html5Scanner = null;
+  }
+  document.getElementById('scanVideo').innerHTML = '';
   document.getElementById('scanPlaceholder').style.display = 'flex';
   document.getElementById('scanFrameOverlay').style.display = 'none';
   const btn = document.getElementById('btnCamera');
