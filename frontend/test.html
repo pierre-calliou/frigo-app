@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Test Scanner</title>
+<style>
+  body { background:#111; color:#fff; font-family:sans-serif; padding:1rem; }
+  button { background:#4ade80; color:#000; border:none; padding:1rem 2rem; border-radius:10px; font-size:1rem; margin:0.5rem 0; width:100%; }
+  #log { background:#000; padding:1rem; border-radius:8px; margin-top:1rem; font-size:0.8rem; line-height:1.8; white-space:pre-wrap; }
+  video { width:100%; border-radius:8px; margin-top:1rem; }
+</style>
+</head>
+<body>
+<h2>🔍 Test Scanner</h2>
+<button onclick="testLibrary()">1. Tester ZXing</button>
+<button onclick="testCamera()">2. Tester la caméra</button>
+<button onclick="testBarcodeDetector()">3. Tester BarcodeDetector</button>
+<video id="video" autoplay muted playsinline></video>
+<div id="log">En attente...</div>
+
+<script src="https://unpkg.com/@zxing/library@0.20.0/umd/index.min.js"></script>
+<script>
+const log = document.getElementById('log');
+function print(msg) { log.textContent += '\n' + msg; console.log(msg); }
+
+function testLibrary() {
+  log.textContent = '';
+  print('window.ZXing = ' + typeof window.ZXing);
+  if (window.ZXing) {
+    print('✅ ZXing chargé !');
+    print('BrowserMultiFormatReader = ' + typeof ZXing.BrowserMultiFormatReader);
+  } else {
+    print('❌ ZXing non disponible');
+  }
+  print('BarcodeDetector = ' + ('BarcodeDetector' in window ? '✅ disponible' : '❌ non disponible'));
+  print('getUserMedia = ' + (navigator.mediaDevices ? '✅ disponible' : '❌ non disponible'));
+  print('User Agent = ' + navigator.userAgent);
+}
+
+async function testCamera() {
+  log.textContent = '';
+  print('Demande accès caméra...');
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    print('✅ Caméra accessible !');
+    document.getElementById('video').srcObject = stream;
+  } catch(e) {
+    print('❌ Erreur: ' + e.message);
+  }
+}
+
+function testBarcodeDetector() {
+  log.textContent = '';
+  if (!('BarcodeDetector' in window)) { print('❌ BarcodeDetector non supporté'); return; }
+  BarcodeDetector.getSupportedFormats().then(f => print('✅ Formats: ' + f.join(', ')));
+}
+</script>
+</body>
+</html>
