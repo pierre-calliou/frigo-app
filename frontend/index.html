@@ -6,7 +6,7 @@
   <title>FrigoSmart — Mon Frigo Intelligent</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-  <script src="https://unpkg.com/@zxing/library@0.20.0/umd/index.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
     :root {
       --bg: #0a0f0d; --surface: #111a14; --surface2: #182118;
@@ -236,7 +236,7 @@
           <div class="icon">📦</div>
           <p>Appuie sur "Démarrer la caméra"<br/>pour scanner un produit</p>
         </div>
-        <video id="scanVideo" autoplay muted playsinline></video>
+        <div id="scanVideo" style="width:100%;height:100%;"></div>
         <div class="scan-frame-overlay" id="scanFrameOverlay" style="display:none">
           <div class="scan-corners"><span></span><div class="scan-laser"></div></div>
         </div>
