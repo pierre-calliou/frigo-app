@@ -6,6 +6,7 @@
   <title>FrigoSmart — Mon Frigo Intelligent</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   
   <style>
     :root {
@@ -403,6 +404,13 @@ async function startCamera() {
   const status = document.getElementById('scanStatus');
   status.textContent = 'Démarrage...';
   status.className = 'scan-status';
+
+  if (typeof Html5Qrcode === 'undefined') {
+    status.textContent = '❌ Librairie non chargée — recharge la page';
+    status.className = 'scan-status error';
+    return;
+  }
+
   try {
     html5Scanner = new Html5Qrcode('scanVideo');
     await html5Scanner.start(
