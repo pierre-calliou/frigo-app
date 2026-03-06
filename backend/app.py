@@ -12,9 +12,9 @@ CORS(app)
 # ============================
 # STOCKAGE EN MÉMOIRE
 # ============================
-users = {}       # { email: { id, email, password_hash, name, created_at } }
-sessions = {}    # { token: email }
-user_data = {}   # { email: { fridge: [], pantry: [] } }
+users = {}
+sessions = {}
+user_data = {}
 
 def hash_password(password):
     return hashlib.sha256(password.encode()).hexdigest()
@@ -35,7 +35,7 @@ def get_product_info(barcode):
                 product = data["product"]
                 return {
                     "barcode": barcode,
-                    "name": product.get("product_name", "Produit inconnu"),
+                    "name": product.get("product_name") or product.get("product_name_fr") or "Produit inconnu",
                     "brand": product.get("brands", ""),
                     "image": product.get("image_url", ""),
                     "categories": product.get("categories", ""),
@@ -55,14 +55,12 @@ def register():
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
     name = (data.get("name") or "").strip()
-
     if not email or not password:
         return jsonify({"success": False, "error": "Email et mot de passe requis"}), 400
     if len(password) < 6:
         return jsonify({"success": False, "error": "Mot de passe trop court (6 caractères minimum)"}), 400
     if email in users:
         return jsonify({"success": False, "error": "Cet email est déjà utilisé"}), 409
-
     users[email] = {
         "id": str(uuid.uuid4()),
         "email": email,
@@ -71,37 +69,23 @@ def register():
         "created_at": datetime.now().isoformat()
     }
     user_data[email] = {"fridge": [], "pantry": []}
-
     token = str(uuid.uuid4())
     sessions[token] = email
-
-    return jsonify({
-        "success": True,
-        "token": token,
-        "user": {"email": email, "name": users[email]["name"]}
-    })
+    return jsonify({"success": True, "token": token, "user": {"email": email, "name": users[email]["name"]}})
 
 @app.route("/api/auth/login", methods=["POST"])
 def login():
     data = request.json
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
-
     if not email or not password:
         return jsonify({"success": False, "error": "Email et mot de passe requis"}), 400
-
     user = users.get(email)
     if not user or user["password_hash"] != hash_password(password):
         return jsonify({"success": False, "error": "Email ou mot de passe incorrect"}), 401
-
     token = str(uuid.uuid4())
     sessions[token] = email
-
-    return jsonify({
-        "success": True,
-        "token": token,
-        "user": {"email": email, "name": user["name"]}
-    })
+    return jsonify({"success": True, "token": token, "user": {"email": email, "name": user["name"]}})
 
 @app.route("/api/auth/logout", methods=["POST"])
 def logout():
@@ -118,7 +102,56 @@ def me():
     return jsonify({"success": True, "user": {"email": user["email"], "name": user["name"]}})
 
 # ============================
-# SCAN (public)
+# SCAN BARCODE DEPUIS IMAGE
+# ============================
+@app.route("/api/scan/image", methods=["POST"])
+def scan_image():
+    """Décode un code-barres depuis une image envoyée par le frontend"""
+    try:
+        from PIL import Image
+        from pyzbar.pyzbar import decode
+        import io
+        import base64
+
+        data = request.json
+        image_data = data.get("image", "")
+
+        # Retirer le préfixe base64 si présent
+        if "," in image_data:
+            image_data = image_data.split(",")[1]
+
+        img_bytes = base64.b64decode(image_data)
+        img = Image.open(io.BytesIO(img_bytes))
+
+        # Convertir en RGB si nécessaire
+        if img.mode != "RGB":
+            img = img.convert("RGB")
+
+        barcodes = decode(img)
+
+        if not barcodes:
+            # Essayer en améliorant le contraste
+            from PIL import ImageEnhance, ImageFilter
+            img_enhanced = ImageEnhance.Contrast(img).enhance(2.0)
+            img_enhanced = img_enhanced.filter(ImageFilter.SHARPEN)
+            barcodes = decode(img_enhanced)
+
+        if barcodes:
+            barcode_value = barcodes[0].data.decode("utf-8")
+            product = get_product_info(barcode_value)
+            if product:
+                return jsonify({"success": True, "barcode": barcode_value, "product": product})
+            return jsonify({"success": True, "barcode": barcode_value, "product": None})
+
+        return jsonify({"success": False, "error": "Aucun code-barres détecté"}), 404
+
+    except ImportError:
+        return jsonify({"success": False, "error": "pyzbar non installé"}), 500
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+# ============================
+# SCAN PAR CODE-BARRES
 # ============================
 @app.route("/api/scan/<barcode>", methods=["GET"])
 def scan_product(barcode):
