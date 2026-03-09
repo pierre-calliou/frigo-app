@@ -244,6 +244,26 @@
     .btn-clear-all { background: none; border: 1px solid var(--border); color: var(--muted); cursor: pointer; padding: 0.5rem 1rem; border-radius: 8px; font-size: 0.85rem; transition: all 0.2s; }
     .btn-clear-all:hover { border-color: var(--danger); color: var(--danger); }
 
+    /* SETTINGS */
+    #page-settings { padding: 64px 0 0; }
+    .settings-layout { max-width: 700px; margin: 0 auto; padding: 2.5rem 2rem; display: flex; flex-direction: column; gap: 1.5rem; }
+    .settings-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 1.75rem; }
+    .settings-card-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.05rem; margin-bottom: 0.3rem; }
+    .settings-card-sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 1.25rem; }
+
+    .tools-grid { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1.25rem; }
+    .tool-chip { display: flex; align-items: center; gap: 0.5rem; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 0.5rem 0.85rem; font-size: 0.85rem; cursor: default; transition: all 0.2s; }
+    .tool-chip.active { background: rgba(74,222,128,0.1); border-color: var(--accent); color: var(--accent); }
+    .tool-chip-toggle { cursor: pointer; font-size: 0.8rem; }
+    .tool-chip-remove { cursor: pointer; color: var(--muted); font-size: 0.75rem; margin-left: 0.2rem; transition: color 0.2s; }
+    .tool-chip-remove:hover { color: var(--danger); }
+
+    .add-tool-row { display: flex; gap: 0.75rem; }
+    .tool-input { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 0.65rem 1rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.875rem; outline: none; transition: border 0.2s; }
+    .tool-input:focus { border-color: var(--accent); }
+    .btn-add-tool { background: var(--accent); color: var(--bg); border: none; cursor: pointer; padding: 0.65rem 1.25rem; border-radius: 10px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.875rem; white-space: nowrap; transition: all 0.2s; }
+    .btn-add-tool:hover { transform: translateY(-1px); }
+
     /* COMING SOON */
     .coming-soon { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: calc(100vh - 64px); text-align: center; padding: 2rem; }
     .coming-badge { display: inline-flex; background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3); color: var(--accent3); font-size: 0.75rem; padding: 0.35rem 1rem; border-radius: 100px; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 2rem; }
@@ -922,9 +942,13 @@ async function generateRecipes() {
   const constraints = getConstraints();
   const constraintsText = constraints.length > 0 ? 'Contraintes : ' + constraints.join(', ') + '.' : '';
 
+  const activeTools = getActiveTools();
+  const toolsText = activeTools.length > 0 ? 'Ustensiles/appareils disponibles : ' + activeTools.join(', ') + '.' : '';
+
   const prompt = `Tu es un chef cuisinier. Voici les ingrédients disponibles dans le frigo : ${ingredients}.
 Type de plat souhaité : ${mealType}.
 ${constraintsText}
+${toolsText}
 
 Génère exactement 3 suggestions de recettes en JSON. Pour chaque recette, indique aussi les ingrédients manquants (pas dans la liste du frigo).
 
@@ -1176,10 +1200,74 @@ function clearAllItems() {
 
 // Mettre à jour les tags frigo quand on arrive sur la page recettes
 const _origShowPage = showPage;
+// ============================
+// USTENSILES & APPAREILS
+// ============================
+const DEFAULT_TOOLS = [
+  { id: 'thermomix', label: '🤖 Thermomix', active: false },
+  { id: 'airfryer', label: '🌀 Air Fryer', active: false },
+  { id: 'four', label: '🔥 Four', active: true },
+  { id: 'micro-ondes', label: '📡 Micro-ondes', active: false },
+  { id: 'mixeur', label: '🥤 Mixeur/Blender', active: false },
+  { id: 'robot', label: '⚙️ Robot pâtissier', active: false },
+  { id: 'plancha', label: '🥩 Plancha', active: false },
+  { id: 'wok', label: '🍜 Wok', active: false },
+  { id: 'cocotte', label: '🫕 Cocotte-minute', active: false },
+  { id: 'friteuse', label: '🍟 Friteuse', active: false },
+];
+
+let kitchenTools = JSON.parse(localStorage.getItem('kitchenTools') || JSON.stringify(DEFAULT_TOOLS));
+
+function saveTools() {
+  localStorage.setItem('kitchenTools', JSON.stringify(kitchenTools));
+}
+
+function getActiveTools() {
+  return kitchenTools.filter(t => t.active).map(t => t.label.replace(/^[^a-zA-ZÀ-ÿ]*/, '').trim());
+}
+
+function renderTools() {
+  const grid = document.getElementById('toolsGrid');
+  if (!grid) return;
+  grid.innerHTML = kitchenTools.map(tool => `
+    <div class="tool-chip ${tool.active ? 'active' : ''}" id="tool-${tool.id}">
+      <span class="tool-chip-toggle" onclick="toggleTool('${tool.id}')">${tool.label}</span>
+      ${!DEFAULT_TOOLS.find(d => d.id === tool.id) ? `<span class="tool-chip-remove" onclick="removeTool('${tool.id}')">✕</span>` : ''}
+    </div>
+  `).join('');
+}
+
+function toggleTool(id) {
+  const tool = kitchenTools.find(t => t.id === id);
+  if (tool) { tool.active = !tool.active; saveTools(); renderTools(); }
+}
+
+function removeTool(id) {
+  kitchenTools = kitchenTools.filter(t => t.id !== id);
+  saveTools(); renderTools();
+}
+
+function addCustomTool() {
+  const input = document.getElementById('customToolInput');
+  const name = input.value.trim();
+  if (!name) return;
+  const id = 'custom_' + Date.now();
+  kitchenTools.push({ id, label: name, active: true });
+  saveTools(); renderTools();
+  input.value = '';
+  showToast(name + ' ajouté !', 'success');
+}
+
 window.showPage = function(name, btn) {
   _origShowPage(name, btn);
   if (name === 'recipes') updateRecipeFridgeTags();
   if (name === 'shopping') renderShoppingList();
+  if (name === 'settings') {
+    renderTools();
+    const user = JSON.parse(localStorage.getItem('auth_user') || '{}');
+    const el = document.getElementById('settingsUserInfo');
+    if (el) el.textContent = user.name ? user.name + ' — ' + user.email : 'Mode invité';
+  }
 };
 
 // INIT
