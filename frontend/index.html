@@ -914,7 +914,7 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
         'Authorization': 'Bearer ' + GROQ_API_KEY
       },
       body: JSON.stringify({
-        model: 'llama3-8b-8192',
+        model: 'llama-3.3-70b-versatile',
         messages: [{ role: 'user', content: prompt }],
         temperature: 0.7,
         max_tokens: 2000
@@ -922,6 +922,7 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
     });
 
     const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || 'Erreur API: ' + res.status);
     const text = data.choices[0].message.content.trim();
 
     // Parser le JSON
