@@ -106,47 +106,58 @@ def me():
 # ============================
 @app.route("/api/scan/image", methods=["POST"])
 def scan_image():
-    """Décode un code-barres depuis une image envoyée par le frontend"""
+    """Décode un code-barres depuis une image avec OpenCV"""
     try:
-        from PIL import Image
-        from pyzbar.pyzbar import decode
+        import cv2
+        import numpy as np
         import io
         import base64
 
         data = request.json
         image_data = data.get("image", "")
 
-        # Retirer le préfixe base64 si présent
         if "," in image_data:
             image_data = image_data.split(",")[1]
 
         img_bytes = base64.b64decode(image_data)
-        img = Image.open(io.BytesIO(img_bytes))
+        img_array = np.frombuffer(img_bytes, dtype=np.uint8)
+        img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
 
-        # Convertir en RGB si nécessaire
-        if img.mode != "RGB":
-            img = img.convert("RGB")
+        if img is None:
+            return jsonify({"success": False, "error": "Image invalide"}), 400
 
-        barcodes = decode(img)
+        detector = cv2.barcode.BarcodeDetector()
 
-        if not barcodes:
-            # Essayer en améliorant le contraste
-            from PIL import ImageEnhance, ImageFilter
-            img_enhanced = ImageEnhance.Contrast(img).enhance(2.0)
-            img_enhanced = img_enhanced.filter(ImageFilter.SHARPEN)
-            barcodes = decode(img_enhanced)
-
-        if barcodes:
-            barcode_value = barcodes[0].data.decode("utf-8")
+        # Essai 1 : image originale
+        ok, decoded, _, _ = detector.detectAndDecodeWithType(img)
+        if ok and decoded and decoded[0]:
+            barcode_value = decoded[0]
             product = get_product_info(barcode_value)
-            if product:
+            return jsonify({"success": True, "barcode": barcode_value, "product": product})
+
+        # Essai 2 : image en niveaux de gris + contraste
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        gray = cv2.equalizeHist(gray)
+        img2 = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
+        ok2, decoded2, _, _ = detector.detectAndDecodeWithType(img2)
+        if ok2 and decoded2 and decoded2[0]:
+            barcode_value = decoded2[0]
+            product = get_product_info(barcode_value)
+            return jsonify({"success": True, "barcode": barcode_value, "product": product})
+
+        # Essai 3 : redimensionner si image trop grande
+        h, w = img.shape[:2]
+        if w > 1200:
+            scale = 1200 / w
+            img3 = cv2.resize(img, (int(w*scale), int(h*scale)))
+            ok3, decoded3, _, _ = detector.detectAndDecodeWithType(img3)
+            if ok3 and decoded3 and decoded3[0]:
+                barcode_value = decoded3[0]
+                product = get_product_info(barcode_value)
                 return jsonify({"success": True, "barcode": barcode_value, "product": product})
-            return jsonify({"success": True, "barcode": barcode_value, "product": None})
 
         return jsonify({"success": False, "error": "Aucun code-barres détecté"}), 404
 
-    except ImportError:
-        return jsonify({"success": False, "error": "pyzbar non installé"}), 500
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
 
