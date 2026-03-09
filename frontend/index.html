@@ -220,6 +220,30 @@
       .recipes-left { border-right: none; border-bottom: 1px solid var(--border); }
     }
 
+    /* LISTE DE COURSES */
+    #page-shopping { padding: 64px 0 0; }
+    .shopping-layout { max-width: 700px; margin: 0 auto; padding: 2.5rem 2rem; }
+    .shopping-empty { text-align: center; padding: 5rem 2rem; color: var(--muted); }
+    .shopping-empty .icon { font-size: 3rem; opacity: 0.4; margin-bottom: 1rem; }
+    .shopping-section { margin-bottom: 2rem; }
+    .shopping-section-title { font-family: 'Syne', sans-serif; font-size: 0.8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.75rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    .shopping-list { display: flex; flex-direction: column; gap: 0.5rem; }
+    .shopping-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0.85rem 1rem; display: flex; align-items: center; gap: 0.85rem; transition: all 0.2s; animation: fadeUp 0.3s ease; }
+    .shopping-item.checked { opacity: 0.5; }
+    .shopping-item.checked .shopping-name { text-decoration: line-through; }
+    .shopping-checkbox { width: 22px; height: 22px; border: 2px solid var(--border); border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; transition: all 0.2s; flex-shrink: 0; }
+    .shopping-checkbox.done { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+    .shopping-name { flex: 1; font-size: 0.9rem; }
+    .shopping-qty { color: var(--muted); font-size: 0.8rem; }
+    .shopping-recipe { font-size: 0.7rem; color: var(--muted); background: var(--surface2); border: 1px solid var(--border); padding: 0.15rem 0.5rem; border-radius: 5px; }
+    .btn-remove-shopping { background: none; border: none; cursor: pointer; color: var(--muted); font-size: 0.9rem; padding: 0.2rem 0.4rem; border-radius: 6px; transition: color 0.2s; }
+    .btn-remove-shopping:hover { color: var(--danger); }
+    .shopping-actions { display: flex; gap: 0.75rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .btn-clear-checked { background: none; border: 1px solid var(--border); color: var(--muted); cursor: pointer; padding: 0.5rem 1rem; border-radius: 8px; font-size: 0.85rem; transition: all 0.2s; }
+    .btn-clear-checked:hover { border-color: var(--danger); color: var(--danger); }
+    .btn-clear-all { background: none; border: 1px solid var(--border); color: var(--muted); cursor: pointer; padding: 0.5rem 1rem; border-radius: 8px; font-size: 0.85rem; transition: all 0.2s; }
+    .btn-clear-all:hover { border-color: var(--danger); color: var(--danger); }
+
     /* COMING SOON */
     .coming-soon { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: calc(100vh - 64px); text-align: center; padding: 2rem; }
     .coming-badge { display: inline-flex; background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3); color: var(--accent3); font-size: 0.75rem; padding: 0.35rem 1rem; border-radius: 100px; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 2rem; }
@@ -255,6 +279,7 @@
     <button class="nav-link" onclick="showPage('recipes',this)">🍳 Recettes</button>
     <button class="nav-link" onclick="showPage('stats',this)">📊 Stats</button>
     <button class="nav-link" onclick="showPage('settings',this)">⚙️ Réglages</button>
+    <button class="nav-link" onclick="showPage('shopping',this)" id="navShopping">🛒 Courses <span id="shoppingBadge" style="display:none;background:var(--danger);color:#fff;border-radius:100px;font-size:0.65rem;padding:0.1rem 0.4rem;margin-left:0.25rem;font-weight:700;"></span></button>
   </div>
   <div class="nav-user">
     <span class="nav-username" id="navUsername"></span>
@@ -454,6 +479,27 @@
 
   </div>
 </div>
+<div class="page" id="page-shopping">
+  <div class="shopping-layout">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;">
+      <div>
+        <div class="section-title">🛒 Liste de courses</div>
+        <div class="section-sub">Ingrédients manquants de tes recettes</div>
+      </div>
+    </div>
+    <div class="shopping-actions">
+      <button class="btn-clear-checked" onclick="clearCheckedItems()">✓ Supprimer cochés</button>
+      <button class="btn-clear-all" onclick="clearAllItems()">🗑️ Tout effacer</button>
+    </div>
+    <div id="shoppingContent">
+      <div class="shopping-empty">
+        <div class="icon">🛒</div>
+        <p>Ta liste est vide.<br/>Choisis une recette pour ajouter<br/>les ingrédients manquants !</p>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="page" id="page-stats">
   <div class="coming-soon"><div class="coming-badge">⏳ Bientôt</div><h2>📊 Statistiques</h2><p>Suivi du gaspillage et des habitudes. En développement.</p></div>
 </div>
@@ -817,6 +863,7 @@ function updateStats() {
 // INIT
 renderFridge();
 updateStats();
+updateShoppingBadge();
 
 // ============================
 // RECETTES IA (Groq)
@@ -972,12 +1019,28 @@ function displayRecipes(recipes) {
   window._currentRecipes = recipes;
 }
 
+function addRecipeToShopping(index) {
+  const r = window._currentRecipes[index];
+  const missing = r.ingredients.filter(i => !i.have);
+  if (missing.length === 0) { showToast('Tous les ingrédients sont déjà dans ton frigo !', 'success'); return; }
+  const added = addToShoppingList(r.ingredients, r.name);
+  if (added > 0) {
+    showToast(added + ' ingrédient(s) ajouté(s) à la liste de courses !', 'success');
+  } else {
+    showToast('Ces ingrédients sont déjà dans ta liste !', 'success');
+  }
+}
+
 function showRecipeDetail(index) {
   const r = window._currentRecipes[index];
   const right = document.getElementById('recipesRight');
+  const missingCount = r.ingredients.filter(i => !i.have).length;
 
   right.innerHTML = `
-    <button class="btn-back" onclick="displayRecipes(window._currentRecipes)">← Retour aux recettes</button>
+    <div style="display:flex;gap:0.75rem;margin-bottom:1.5rem;flex-wrap:wrap;">
+      <button class="btn-back" style="margin:0" onclick="displayRecipes(window._currentRecipes)">← Retour</button>
+      ${missingCount > 0 ? `<button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;" onclick="addRecipeToShopping(${index})">🛒 Ajouter ${missingCount} manquant(s) à la liste</button>` : '<span style="color:var(--accent);font-size:0.9rem;align-self:center;">✅ Tout est dans ton frigo !</span>'}
+    </div>
     <div class="recipe-detail show">
       <div class="recipe-detail-header">
         <div class="recipe-detail-emoji">${r.emoji}</div>
@@ -1020,11 +1083,106 @@ function showRecipeDetail(index) {
   `;
 }
 
+// ============================
+// LISTE DE COURSES
+// ============================
+let shoppingList = JSON.parse(localStorage.getItem('shoppingList') || '[]');
+
+function saveShoppingList() {
+  localStorage.setItem('shoppingList', JSON.stringify(shoppingList));
+  updateShoppingBadge();
+}
+
+function updateShoppingBadge() {
+  const badge = document.getElementById('shoppingBadge');
+  const unchecked = shoppingList.filter(i => !i.checked).length;
+  if (unchecked > 0) {
+    badge.textContent = unchecked;
+    badge.style.display = 'inline';
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+function addToShoppingList(ingredients, recipeName) {
+  let added = 0;
+  ingredients.forEach(ing => {
+    if (!ing.have) {
+      // Éviter les doublons
+      const exists = shoppingList.find(i => i.name.toLowerCase() === ing.name.toLowerCase());
+      if (!exists) {
+        shoppingList.push({ id: Date.now() + Math.random(), name: ing.name, quantity: ing.quantity, recipe: recipeName, checked: false });
+        added++;
+      }
+    }
+  });
+  saveShoppingList();
+  return added;
+}
+
+function renderShoppingList() {
+  const container = document.getElementById('shoppingContent');
+  if (!container) return;
+
+  if (shoppingList.length === 0) {
+    container.innerHTML = '<div class="shopping-empty"><div class="icon">🛒</div><p>Ta liste est vide.<br/>Choisis une recette pour ajouter<br/>les ingrédients manquants !</p></div>';
+    return;
+  }
+
+  // Grouper par recette
+  const byRecipe = {};
+  shoppingList.forEach(item => {
+    const key = item.recipe || 'Autre';
+    if (!byRecipe[key]) byRecipe[key] = [];
+    byRecipe[key].push(item);
+  });
+
+  container.innerHTML = Object.entries(byRecipe).map(([recipe, items]) => `
+    <div class="shopping-section">
+      <div class="shopping-section-title">📋 ${recipe}</div>
+      <div class="shopping-list">
+        ${items.map(item => `
+          <div class="shopping-item ${item.checked ? 'checked' : ''}" id="sitem-${item.id}">
+            <div class="shopping-checkbox ${item.checked ? 'done' : ''}" onclick="toggleShoppingItem(${item.id})">
+              ${item.checked ? '✓' : ''}
+            </div>
+            <div class="shopping-name">${item.name}</div>
+            <div class="shopping-qty">${item.quantity}</div>
+            <button class="btn-remove-shopping" onclick="removeShoppingItem(${item.id})">✕</button>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleShoppingItem(id) {
+  const item = shoppingList.find(i => i.id === id);
+  if (item) { item.checked = !item.checked; saveShoppingList(); renderShoppingList(); }
+}
+
+function removeShoppingItem(id) {
+  shoppingList = shoppingList.filter(i => i.id !== id);
+  saveShoppingList(); renderShoppingList();
+}
+
+function clearCheckedItems() {
+  shoppingList = shoppingList.filter(i => !i.checked);
+  saveShoppingList(); renderShoppingList();
+}
+
+function clearAllItems() {
+  if (!confirm('Vider toute la liste ?')) return;
+  shoppingList = [];
+  saveShoppingList(); renderShoppingList();
+}
+
 // Mettre à jour les tags frigo quand on arrive sur la page recettes
 const _origShowPage = showPage;
 window.showPage = function(name, btn) {
   _origShowPage(name, btn);
   if (name === 'recipes') updateRecipeFridgeTags();
+  if (name === 'shopping') renderShoppingList();
 };
 </script>
 </body>
