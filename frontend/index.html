@@ -860,10 +860,7 @@ function updateStats() {
   if (el) el.textContent = fridgeItems.length;
 }
 
-// INIT
-renderFridge();
-updateStats();
-updateShoppingBadge();
+// INIT (déplacé en bas)
 
 // ============================
 // RECETTES IA (Groq)
@@ -1184,6 +1181,11 @@ window.showPage = function(name, btn) {
   if (name === 'recipes') updateRecipeFridgeTags();
   if (name === 'shopping') renderShoppingList();
 };
+
+// INIT
+renderFridge();
+updateStats();
+updateShoppingBadge();
 </script>
 </body>
 </html>
