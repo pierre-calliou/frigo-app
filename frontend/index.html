@@ -138,6 +138,88 @@
     .empty-fridge { text-align: center; padding: 4rem 2rem; color: var(--muted); }
     .empty-fridge .icon { font-size: 3rem; opacity: 0.4; margin-bottom: 1rem; }
 
+    /* RECETTES */
+    #page-recipes { padding: 64px 0 0; }
+    .recipes-layout { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 64px); }
+    .recipes-left { background: var(--surface); border-right: 1px solid var(--border); padding: 2rem; display: flex; flex-direction: column; gap: 1.25rem; overflow-y: auto; }
+    .recipes-right { padding: 2rem; overflow-y: auto; }
+
+    .filter-label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.6rem; }
+    .filter-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .chip { background: var(--surface2); border: 1px solid var(--border); color: var(--muted); cursor: pointer; padding: 0.4rem 0.85rem; border-radius: 100px; font-size: 0.8rem; font-family: 'DM Sans', sans-serif; transition: all 0.2s; }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+    .chip.active { background: rgba(74,222,128,0.12); border-color: var(--accent); color: var(--accent); }
+
+    .constraint-list { display: flex; flex-direction: column; gap: 0.5rem; }
+    .constraint-item { display: flex; align-items: center; gap: 0.75rem; cursor: pointer; padding: 0.5rem; border-radius: 8px; transition: background 0.2s; }
+    .constraint-item:hover { background: var(--surface2); }
+    .constraint-check { width: 18px; height: 18px; border: 2px solid var(--border); border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; transition: all 0.2s; flex-shrink: 0; }
+    .constraint-check.checked { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+    .constraint-text { font-size: 0.875rem; color: var(--muted); }
+
+    .btn-generate { background: var(--accent); color: var(--bg); border: none; cursor: pointer; padding: 1rem; border-radius: 12px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1rem; transition: all 0.2s; width: 100%; margin-top: auto; }
+    .btn-generate:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(74,222,128,0.3); }
+    .btn-generate:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .fridge-preview { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 1rem; }
+    .fridge-preview-title { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.75rem; }
+    .fridge-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .fridge-tag { background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 0.25rem 0.6rem; border-radius: 6px; font-size: 0.75rem; }
+    .fridge-empty-warn { color: var(--danger); font-size: 0.85rem; }
+
+    /* Suggestions recettes */
+    .recipes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.25rem; margin-bottom: 2rem; }
+    .recipe-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.5rem; cursor: pointer; transition: all 0.3s; animation: fadeUp 0.4s ease both; }
+    .recipe-card:hover { border-color: rgba(74,222,128,0.4); transform: translateY(-3px); box-shadow: 0 12px 40px rgba(0,0,0,0.3); }
+    .recipe-emoji { font-size: 2.5rem; margin-bottom: 1rem; }
+    .recipe-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.1rem; margin-bottom: 0.5rem; }
+    .recipe-desc { color: var(--muted); font-size: 0.85rem; line-height: 1.6; margin-bottom: 1rem; }
+    .recipe-meta { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+    .recipe-badge { font-size: 0.7rem; padding: 0.2rem 0.6rem; border-radius: 6px; font-weight: 600; }
+    .badge-time { background: rgba(34,211,238,0.1); color: var(--accent2); border: 1px solid rgba(34,211,238,0.2); }
+    .badge-diff { background: rgba(245,158,11,0.1); color: var(--accent3); border: 1px solid rgba(245,158,11,0.2); }
+    .badge-missing { background: rgba(248,113,113,0.1); color: var(--danger); border: 1px solid rgba(248,113,113,0.2); }
+    .badge-ok { background: rgba(74,222,128,0.1); color: var(--accent); border: 1px solid rgba(74,222,128,0.2); }
+
+    /* Détail recette */
+    .recipe-detail { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 2rem; display: none; animation: fadeUp 0.3s ease; }
+    .recipe-detail.show { display: block; }
+    .recipe-detail-header { display: flex; align-items: flex-start; gap: 1.5rem; margin-bottom: 2rem; }
+    .recipe-detail-emoji { font-size: 3.5rem; }
+    .recipe-detail-title { font-family: 'Syne', sans-serif; font-size: 1.8rem; font-weight: 800; letter-spacing: -1px; margin-bottom: 0.5rem; }
+    .recipe-detail-desc { color: var(--muted); line-height: 1.7; }
+    .btn-back { background: none; border: 1px solid var(--border); color: var(--muted); cursor: pointer; padding: 0.5rem 1rem; border-radius: 8px; font-size: 0.85rem; margin-bottom: 1.5rem; transition: all 0.2s; }
+    .btn-back:hover { border-color: var(--accent); color: var(--accent); }
+
+    .ingredients-section, .steps-section { margin-bottom: 2rem; }
+    .detail-section-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1rem; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    .ingredient-list { display: flex; flex-direction: column; gap: 0.5rem; }
+    .ingredient-item { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.75rem; border-radius: 8px; font-size: 0.875rem; }
+    .ingredient-item.have { background: rgba(74,222,128,0.06); }
+    .ingredient-item.missing { background: rgba(248,113,113,0.06); }
+    .ingredient-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .have .ingredient-dot { background: var(--accent); }
+    .missing .ingredient-dot { background: var(--danger); }
+    .ingredient-name { flex: 1; }
+    .ingredient-qty { color: var(--muted); font-size: 0.8rem; }
+    .missing-label { font-size: 0.7rem; color: var(--danger); font-weight: 600; }
+
+    .steps-list { display: flex; flex-direction: column; gap: 1rem; }
+    .step-item { display: flex; gap: 1rem; }
+    .step-num { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--bg); display: flex; align-items: center; justify-content: center; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.8rem; flex-shrink: 0; margin-top: 2px; }
+    .step-text { color: var(--text); line-height: 1.7; font-size: 0.9rem; }
+
+    .loading-recipes { text-align: center; padding: 4rem 2rem; color: var(--muted); }
+    .loading-recipes .spinner-big { width: 40px; height: 40px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 1rem; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .recipes-placeholder { text-align: center; padding: 5rem 2rem; color: var(--muted); }
+    .recipes-placeholder .icon { font-size: 3rem; opacity: 0.4; margin-bottom: 1rem; }
+
+    @media (max-width: 768px) {
+      .recipes-layout { grid-template-columns: 1fr; }
+      .recipes-left { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+
     /* COMING SOON */
     .coming-soon { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: calc(100vh - 64px); text-align: center; padding: 2rem; }
     .coming-badge { display: inline-flex; background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3); color: var(--accent3); font-size: 0.75rem; padding: 0.35rem 1rem; border-radius: 100px; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 2rem; }
@@ -248,11 +330,17 @@
       <!-- Android : scan en direct -->
       <button class="btn-scan" id="btnCamera" onclick="toggleCamera()" style="display:none">📷 Scanner en direct</button>
 
-      <!-- iPhone : photo native -->
-      <label class="btn-scan" id="btnPhoto" style="display:none;text-align:center;cursor:pointer;line-height:1.2;">
-        📸 Scanner un code-barres
-        <input type="file" id="photoInput" accept="image/*" capture="environment" style="display:none" onchange="scanFromPhoto(this)"/>
-      </label>
+      <!-- iPhone : deux options -->
+      <div id="btnPhoto" style="display:none; display:flex; flex-direction:column; gap:0.6rem;">
+        <label class="btn-scan" style="text-align:center;cursor:pointer;margin:0;">
+          📷 Prendre une photo
+          <input type="file" accept="image/*" capture="environment" style="display:none" onchange="scanFromPhoto(this)"/>
+        </label>
+        <label class="btn-scan" style="text-align:center;cursor:pointer;margin:0;background:var(--surface2);border:1px solid var(--border);color:var(--text);">
+          🖼️ Choisir depuis la galerie
+          <input type="file" accept="image/*" style="display:none" onchange="scanFromPhoto(this)"/>
+        </label>
+      </div>
 
       <div class="divider-text">ou entre le code manuellement</div>
 
@@ -299,7 +387,72 @@
 
 <!-- PAGES COMING SOON -->
 <div class="page" id="page-recipes">
-  <div class="coming-soon"><div class="coming-badge">⏳ Bientôt</div><h2>🍳 Recettes</h2><p>Des recettes basées sur ton frigo arrivent bientôt.</p></div>
+  <div class="recipes-layout">
+
+    <!-- GAUCHE : filtres -->
+    <div class="recipes-left">
+      <div>
+        <div class="section-title">🍳 Recettes IA</div>
+        <div class="section-sub">Générées depuis ton frigo</div>
+      </div>
+
+      <!-- Aperçu frigo -->
+      <div class="fridge-preview">
+        <div class="fridge-preview-title">🧊 Dans ton frigo</div>
+        <div id="recipeFridgeTags"></div>
+      </div>
+
+      <!-- Type de plat -->
+      <div>
+        <div class="filter-label">Type de plat</div>
+        <div class="filter-chips" id="chipsMeal">
+          <button class="chip active" onclick="toggleChip(this,'meal')">🍽️ Tout</button>
+          <button class="chip" onclick="toggleChip(this,'meal')">🥗 Entrée</button>
+          <button class="chip" onclick="toggleChip(this,'meal')">🍲 Plat</button>
+          <button class="chip" onclick="toggleChip(this,'meal')">🍰 Dessert</button>
+          <button class="chip" onclick="toggleChip(this,'meal')">🥪 Snack</button>
+        </div>
+      </div>
+
+      <!-- Contraintes -->
+      <div>
+        <div class="filter-label">Contraintes</div>
+        <div class="constraint-list">
+          <div class="constraint-item" onclick="toggleConstraint(this)">
+            <div class="constraint-check">✓</div>
+            <div class="constraint-text">🥦 Végétarien</div>
+          </div>
+          <div class="constraint-item" onclick="toggleConstraint(this)">
+            <div class="constraint-check">✓</div>
+            <div class="constraint-text">🌱 Vegan</div>
+          </div>
+          <div class="constraint-item" onclick="toggleConstraint(this)">
+            <div class="constraint-check">✓</div>
+            <div class="constraint-text">🌾 Sans gluten</div>
+          </div>
+          <div class="constraint-item" onclick="toggleConstraint(this)">
+            <div class="constraint-check">✓</div>
+            <div class="constraint-text">🥛 Sans lactose</div>
+          </div>
+          <div class="constraint-item" onclick="toggleConstraint(this)">
+            <div class="constraint-check">✓</div>
+            <div class="constraint-text">⚡ Rapide (&lt;20 min)</div>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-generate" id="btnGenerate" onclick="generateRecipes()">✨ Générer des recettes</button>
+    </div>
+
+    <!-- DROITE : résultats -->
+    <div class="recipes-right" id="recipesRight">
+      <div class="recipes-placeholder">
+        <div class="icon">🍳</div>
+        <p>Configure tes filtres et appuie sur<br/><strong>"Générer des recettes"</strong></p>
+      </div>
+    </div>
+
+  </div>
 </div>
 <div class="page" id="page-stats">
   <div class="coming-soon"><div class="coming-badge">⏳ Bientôt</div><h2>📊 Statistiques</h2><p>Suivi du gaspillage et des habitudes. En développement.</p></div>
@@ -664,6 +817,214 @@ function updateStats() {
 // INIT
 renderFridge();
 updateStats();
+
+// ============================
+// RECETTES IA (Groq)
+// ============================
+const GROQ_API_KEY = 'REMPLACE_PAR_TA_CLE_GROQ';
+
+function toggleChip(el, group) {
+  el.closest('.filter-chips').querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function toggleConstraint(el) {
+  const check = el.querySelector('.constraint-check');
+  check.classList.toggle('checked');
+}
+
+function getSelectedMeal() {
+  const active = document.querySelector('#chipsMeal .chip.active');
+  return active ? active.textContent.trim() : 'Tout';
+}
+
+function getConstraints() {
+  const checked = [];
+  document.querySelectorAll('.constraint-item').forEach(item => {
+    if (item.querySelector('.constraint-check').classList.contains('checked')) {
+      checked.push(item.querySelector('.constraint-text').textContent.trim());
+    }
+  });
+  return checked;
+}
+
+function updateRecipeFridgeTags() {
+  const container = document.getElementById('recipeFridgeTags');
+  if (!container) return;
+  if (fridgeItems.length === 0) {
+    container.innerHTML = '<div class="fridge-empty-warn">⚠️ Ton frigo est vide !</div>';
+    return;
+  }
+  container.innerHTML = '<div class="fridge-tags">' +
+    fridgeItems.map(i => `<span class="fridge-tag">${i.name}</span>`).join('') +
+    '</div>';
+}
+
+async function generateRecipes() {
+  if (fridgeItems.length === 0) {
+    showToast('Ton frigo est vide !', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('btnGenerate');
+  btn.disabled = true;
+  btn.textContent = '⏳ Génération...';
+
+  const right = document.getElementById('recipesRight');
+  right.innerHTML = '<div class="loading-recipes"><div class="spinner-big"></div><p>L'IA génère tes recettes...</p></div>';
+
+  const ingredients = fridgeItems.map(i => i.name).join(', ');
+  const mealType = getSelectedMeal();
+  const constraints = getConstraints();
+  const constraintsText = constraints.length > 0 ? 'Contraintes : ' + constraints.join(', ') + '.' : '';
+
+  const prompt = `Tu es un chef cuisinier. Voici les ingrédients disponibles dans le frigo : ${ingredients}.
+Type de plat souhaité : ${mealType}.
+${constraintsText}
+
+Génère exactement 3 suggestions de recettes en JSON. Pour chaque recette, indique aussi les ingrédients manquants (pas dans la liste du frigo).
+
+Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
+{
+  "recipes": [
+    {
+      "emoji": "🍳",
+      "name": "Nom de la recette",
+      "description": "Courte description appétissante (2 phrases)",
+      "time": "20 min",
+      "difficulty": "Facile",
+      "ingredients": [
+        {"name": "ingredient", "quantity": "100g", "have": true},
+        {"name": "ingredient manquant", "quantity": "1", "have": false}
+      ],
+      "steps": [
+        "Étape 1...",
+        "Étape 2...",
+        "Étape 3..."
+      ]
+    }
+  ]
+}`;
+
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + GROQ_API_KEY
+      },
+      body: JSON.stringify({
+        model: 'llama3-8b-8192',
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.7,
+        max_tokens: 2000
+      })
+    });
+
+    const data = await res.json();
+    const text = data.choices[0].message.content.trim();
+
+    // Parser le JSON
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) throw new Error('Format invalide');
+    const parsed = JSON.parse(jsonMatch[0]);
+
+    displayRecipes(parsed.recipes);
+
+  } catch(e) {
+    right.innerHTML = '<div class="recipes-placeholder"><div class="icon">❌</div><p>Erreur lors de la génération.<br/>Vérifie ta clé API Groq.</p></div>';
+    console.error(e);
+  }
+
+  btn.disabled = false;
+  btn.textContent = '✨ Générer des recettes';
+}
+
+function displayRecipes(recipes) {
+  const right = document.getElementById('recipesRight');
+  const missingCount = (r) => r.ingredients.filter(i => !i.have).length;
+
+  right.innerHTML = `
+    <div style="margin-bottom:1.5rem">
+      <div class="section-title" style="font-size:1.2rem">✨ ${recipes.length} recettes générées</div>
+    </div>
+    <div class="recipes-grid">
+      ${recipes.map((r, i) => `
+        <div class="recipe-card" onclick="showRecipeDetail(${i})">
+          <div class="recipe-emoji">${r.emoji}</div>
+          <div class="recipe-name">${r.name}</div>
+          <div class="recipe-desc">${r.description}</div>
+          <div class="recipe-meta">
+            <span class="recipe-badge badge-time">⏱ ${r.time}</span>
+            <span class="recipe-badge badge-diff">📊 ${r.difficulty}</span>
+            ${missingCount(r) === 0
+              ? '<span class="recipe-badge badge-ok">✅ Tout dispo</span>'
+              : `<span class="recipe-badge badge-missing">🛒 ${missingCount(r)} manquant${missingCount(r) > 1 ? 's' : ''}</span>`
+            }
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+
+  // Stocker les recettes pour le détail
+  window._currentRecipes = recipes;
+}
+
+function showRecipeDetail(index) {
+  const r = window._currentRecipes[index];
+  const right = document.getElementById('recipesRight');
+
+  right.innerHTML = `
+    <button class="btn-back" onclick="displayRecipes(window._currentRecipes)">← Retour aux recettes</button>
+    <div class="recipe-detail show">
+      <div class="recipe-detail-header">
+        <div class="recipe-detail-emoji">${r.emoji}</div>
+        <div>
+          <div class="recipe-detail-title">${r.name}</div>
+          <div class="recipe-detail-desc">${r.description}</div>
+          <div class="recipe-meta" style="margin-top:0.75rem">
+            <span class="recipe-badge badge-time">⏱ ${r.time}</span>
+            <span class="recipe-badge badge-diff">📊 ${r.difficulty}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ingredients-section">
+        <div class="detail-section-title">🥕 Ingrédients</div>
+        <div class="ingredient-list">
+          ${r.ingredients.map(ing => `
+            <div class="ingredient-item ${ing.have ? 'have' : 'missing'}">
+              <div class="ingredient-dot"></div>
+              <div class="ingredient-name">${ing.name}</div>
+              <div class="ingredient-qty">${ing.quantity}</div>
+              ${!ing.have ? '<div class="missing-label">À acheter</div>' : ''}
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="steps-section">
+        <div class="detail-section-title">👨‍🍳 Étapes</div>
+        <div class="steps-list">
+          ${r.steps.map((step, i) => `
+            <div class="step-item">
+              <div class="step-num">${i+1}</div>
+              <div class="step-text">${step}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// Mettre à jour les tags frigo quand on arrive sur la page recettes
+const _origShowPage = showPage;
+window.showPage = function(name, btn) {
+  _origShowPage(name, btn);
+  if (name === 'recipes') updateRecipeFridgeTags();
+};
 </script>
 </body>
 </html>
