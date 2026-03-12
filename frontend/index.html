@@ -759,6 +759,44 @@ async function stopCamera() {
 }
 
 // ============================
+// REFRESH INGRÉDIENTS RECETTES
+// ============================
+function refreshRecipeIngredients() {
+  if (!window._currentRecipes) return;
+
+  const fridgeNames = fridgeItems.map(i => i.name.toLowerCase().trim());
+
+  // Mettre à jour le statut "have" de chaque ingrédient
+  window._currentRecipes = window._currentRecipes.map(recipe => ({
+    ...recipe,
+    ingredients: recipe.ingredients.map(ing => ({
+      ...ing,
+      have: ing.have || fridgeNames.some(fname =>
+        fname.includes(ing.name.toLowerCase().trim()) ||
+        ing.name.toLowerCase().trim().includes(fname)
+      )
+    }))
+  }));
+
+  // Si on est sur la page recettes, re-render ce qui est affiché
+  const right = document.getElementById('recipesRight');
+  if (!right) return;
+
+  // Re-render les cartes si elles sont visibles
+  if (right.querySelector('.recipes-grid')) {
+    displayRecipes(window._currentRecipes);
+  }
+  // Re-render le détail si ouvert
+  if (right.querySelector('.recipe-detail')) {
+    const titleEl = right.querySelector('.recipe-detail-title');
+    if (titleEl) {
+      const idx = window._currentRecipes.findIndex(r => r.name === titleEl.textContent);
+      if (idx !== -1) showRecipeDetail(idx);
+    }
+  }
+}
+
+// ============================
 // LOOKUP PRODUIT
 // ============================
 async function lookupBarcode() {
@@ -842,7 +880,12 @@ function addToFridge() {
   }
   saveFridge();
   showToast('❄️ ' + currentProduct.name + ' ajouté !');
+
+  // Vérifier si ce produit est dans la liste de courses ou dans une recette générée
+  syncProductWithRecipesAndShopping(currentProduct.name);
+
   clearPreview();
+  refreshRecipeIngredients();
 }
 
 function removeFromFridge(barcode) {
@@ -899,6 +942,53 @@ function renderFridge() {
 function updateStats() {
   const el = document.getElementById('statFridge');
   if (el) el.textContent = fridgeItems.length;
+}
+
+// ============================
+// SYNC SCAN → RECETTES & COURSES
+// ============================
+function syncProductWithRecipesAndShopping(productName) {
+  const nameLower = productName.toLowerCase();
+  let removedFromShopping = 0;
+  let updatedInRecipes = false;
+
+  // 1. Supprimer de la liste de courses si présent
+  const before = shoppingList.length;
+  shoppingList = shoppingList.filter(item => {
+    const match = item.name.toLowerCase().includes(nameLower) || nameLower.includes(item.name.toLowerCase());
+    return !match;
+  });
+  removedFromShopping = before - shoppingList.length;
+  if (removedFromShopping > 0) {
+    saveShoppingList();
+    showToast('🛒 Retiré de ta liste de courses !', 'success');
+  }
+
+  // 2. Mettre à jour les recettes générées en mémoire
+  if (window._currentRecipes) {
+    window._currentRecipes = window._currentRecipes.map(recipe => {
+      let changed = false;
+      const updatedIngredients = recipe.ingredients.map(ing => {
+        const ingLower = ing.name.toLowerCase();
+        if (!ing.have && (ingLower.includes(nameLower) || nameLower.includes(ingLower))) {
+          changed = true;
+          return { ...ing, have: true };
+        }
+        return ing;
+      });
+      if (changed) updatedInRecipes = true;
+      return { ...recipe, ingredients: updatedIngredients };
+    });
+
+    if (updatedInRecipes) {
+      showToast('✅ Ingrédient mis à jour dans tes recettes !', 'success');
+      // Rafraîchir l'affichage si on est sur la page recettes
+      const recipesRight = document.getElementById('recipesRight');
+      if (recipesRight && recipesRight.querySelector('.recipes-grid')) {
+        displayRecipes(window._currentRecipes);
+      }
+    }
+  }
 }
 
 // INIT (déplacé en bas)
