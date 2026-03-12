@@ -1135,9 +1135,18 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
       throw new Error('JSON invalide — réessaie');
     }
 
-    window._currentRecipes = parsed.recipes;
-    localStorage.setItem('savedRecipes', JSON.stringify(parsed.recipes));
-    displayRecipes(parsed.recipes);
+    // Ajouter aux recettes existantes sans écraser
+    const existing = window._currentRecipes || [];
+    const newRecipes = parsed.recipes;
+    // Éviter les doublons par nom
+    const merged = [...existing];
+    newRecipes.forEach(r => {
+      if (!merged.find(e => e.name === r.name)) merged.push(r);
+    });
+    window._currentRecipes = merged;
+    localStorage.setItem('savedRecipes', JSON.stringify(merged));
+    displayRecipes(merged);
+    showToast(newRecipes.length + ' nouvelles recettes ajoutées !', 'success');
 
   } catch(e) {
     right.innerHTML = '<div class="recipes-placeholder"><div class="icon">❌</div><p>Erreur lors de la génération.<br/>Vérifie ta clé API Groq.</p></div>';
