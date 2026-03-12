@@ -996,6 +996,12 @@ function syncProductWithRecipesAndShopping(productName) {
 // ============================
 // RECETTES IA (Groq)
 // ============================
+// Charger recettes sauvegardées
+const _savedRecipes = localStorage.getItem('savedRecipes');
+if (_savedRecipes) {
+  try { window._currentRecipes = JSON.parse(_savedRecipes); } catch(e) {}
+}
+
 const GROQ_API_KEY = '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';
 
 function toggleChip(el, group) {
@@ -1129,6 +1135,8 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
       throw new Error('JSON invalide — réessaie');
     }
 
+    window._currentRecipes = parsed.recipes;
+    localStorage.setItem('savedRecipes', JSON.stringify(parsed.recipes));
     displayRecipes(parsed.recipes);
 
   } catch(e) {
@@ -1140,13 +1148,20 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
   btn.textContent = '✨ Générer des recettes';
 }
 
+function clearSavedRecipes() {
+  window._currentRecipes = null;
+  localStorage.removeItem('savedRecipes');
+  document.getElementById('recipesRight').innerHTML = '<div class="recipes-placeholder"><div class="icon">🍳</div><p>Configure tes filtres et appuie sur<br/><strong>"Générer des recettes"</strong></p></div>';
+}
+
 function displayRecipes(recipes) {
   const right = document.getElementById('recipesRight');
   const missingCount = (r) => r.ingredients.filter(i => !i.have).length;
 
   right.innerHTML = `
-    <div style="margin-bottom:1.5rem">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:0.75rem;">
       <div class="section-title" style="font-size:1.2rem">✨ ${recipes.length} recettes générées</div>
+      <button onclick="clearSavedRecipes()" style="background:none;border:1px solid var(--border);color:var(--muted);cursor:pointer;padding:0.4rem 0.9rem;border-radius:8px;font-size:0.8rem;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--danger)';this.style.color='var(--danger)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">🗑️ Effacer</button>
     </div>
     <div class="recipes-grid">
       ${recipes.map((r, i) => `
@@ -1391,7 +1406,13 @@ function addCustomTool() {
 
 window.showPage = function(name, btn) {
   _origShowPage(name, btn);
-  if (name === 'recipes') updateRecipeFridgeTags();
+  if (name === 'recipes') {
+    updateRecipeFridgeTags();
+    const right = document.getElementById('recipesRight');
+    if (window._currentRecipes && window._currentRecipes.length > 0 && right.querySelector('.recipes-placeholder')) {
+      displayRecipes(window._currentRecipes);
+    }
+  }
   if (name === 'shopping') renderShoppingList();
   if (name === 'settings') {
     renderTools();
