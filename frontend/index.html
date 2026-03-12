@@ -524,7 +524,28 @@
   <div class="coming-soon"><div class="coming-badge">⏳ Bientôt</div><h2>📊 Statistiques</h2><p>Suivi du gaspillage et des habitudes. En développement.</p></div>
 </div>
 <div class="page" id="page-settings">
-  <div class="coming-soon"><div class="coming-badge">⏳ Bientôt</div><h2>⚙️ Réglages</h2><p>Configuration de l'application. Bientôt disponible.</p></div>
+  <div class="settings-layout">
+    <div>
+      <div class="section-title">⚙️ Réglages</div>
+      <div class="section-sub">Personnalise ton expérience</div>
+    </div>
+
+    <div class="settings-card">
+      <div class="settings-card-title">🍳 Mes ustensiles &amp; appareils</div>
+      <div class="settings-card-sub">Les recettes seront adaptées à ce que tu possèdes — clique pour activer/désactiver</div>
+      <div class="tools-grid" id="toolsGrid"></div>
+      <div class="add-tool-row">
+        <input type="text" id="customToolInput" placeholder="Ex: Thermomix, Wok, Friteuse..." class="tool-input" onkeydown="if(event.key==='Enter')addCustomTool()"/>
+        <button class="btn-add-tool" onclick="addCustomTool()">+ Ajouter</button>
+      </div>
+    </div>
+
+    <div class="settings-card">
+      <div class="settings-card-title">👤 Mon compte</div>
+      <div class="settings-card-sub" id="settingsUserInfo"></div>
+      <button class="btn-scan" style="margin-top:1rem;padding:0.65rem 1.25rem;font-size:0.875rem;" onclick="logout()">🚪 Se déconnecter</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -885,7 +906,7 @@ function updateStats() {
 // ============================
 // RECETTES IA (Groq)
 // ============================
-const GROQ_API_KEY = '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';
+const GROQ_API_KEY = 'REMPLACE_PAR_TA_CLE_GROQ';
 
 function toggleChip(el, group) {
   el.closest('.filter-chips').querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
@@ -925,19 +946,20 @@ function updateRecipeFridgeTags() {
 }
 
 async function generateRecipes() {
-  if (fridgeItems.length === 0) {
-    showToast('Ton frigo est vide !', 'error');
-    return;
-  }
+  // Frigo vide : générer quand même avec un message
+  const fridgeEmpty = fridgeItems.length === 0;
 
   const btn = document.getElementById('btnGenerate');
   btn.disabled = true;
   btn.textContent = '⏳ Génération...';
+  if (fridgeEmpty) showToast('Frigo vide — génération de recettes du quotidien !', 'success');
 
   const right = document.getElementById('recipesRight');
   right.innerHTML = '<div class="loading-recipes"><div class="spinner-big"></div><p>L\'IA génère tes recettes...</p></div>';
 
-  const ingredients = fridgeItems.map(i => i.name).join(', ');
+  const ingredients = fridgeEmpty 
+    ? 'frigo vide (génère des recettes de saison avec des ingrédients courants du quotidien)'
+    : fridgeItems.map(i => i.name).join(', ');
   const mealType = getSelectedMeal();
   const constraints = getConstraints();
   const constraintsText = constraints.length > 0 ? 'Contraintes : ' + constraints.join(', ') + '.' : '';
@@ -950,7 +972,7 @@ Type de plat souhaité : ${mealType}.
 ${constraintsText}
 ${toolsText}
 
-Génère exactement 3 suggestions de recettes en JSON. Pour chaque recette, indique aussi les ingrédients manquants (pas dans la liste du frigo).
+Génère exactement 5 suggestions de recettes variées en JSON. Pour chaque recette, indique les ingrédients manquants (pas dans la liste du frigo). Chaque recette doit avoir au minimum 6 étapes détaillées avec des conseils de chef.
 
 Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
 {
@@ -966,9 +988,12 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
         {"name": "ingredient manquant", "quantity": "1", "have": false}
       ],
       "steps": [
-        "Étape 1...",
-        "Étape 2...",
-        "Étape 3..."
+        "Étape 1 détaillée avec conseil...",
+        "Étape 2 détaillée avec conseil...",
+        "Étape 3 détaillée avec conseil...",
+        "Étape 4 détaillée avec conseil...",
+        "Étape 5 détaillée avec conseil...",
+        "Étape 6 détaillée avec conseil..."
       ]
     }
   ]
