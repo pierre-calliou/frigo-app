@@ -972,7 +972,8 @@ Type de plat souhaité : ${mealType}.
 ${constraintsText}
 ${toolsText}
 
-Génère exactement 5 suggestions de recettes variées en JSON. Pour chaque recette, indique les ingrédients manquants (pas dans la liste du frigo). Chaque recette doit avoir au minimum 6 étapes détaillées avec des conseils de chef.
+Génère exactement 5 suggestions de recettes variées. Chaque recette doit avoir au minimum 6 étapes détaillées avec des conseils de chef. Pour chaque ingrédient, indique s'il est disponible dans le frigo ou non.
+IMPORTANT: Réponds UNIQUEMENT avec du JSON valide, sans commentaires, sans texte avant ou après, sans trailing commas.
 
 Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
 {
@@ -1018,10 +1019,25 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
     if (!res.ok) throw new Error(data.error?.message || 'Erreur API: ' + res.status);
     const text = data.choices[0].message.content.trim();
 
-    // Parser le JSON
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    // Parser le JSON - nettoyage robuste
+    let jsonStr = text;
+    // Enlever les blocs markdown ```json ... ```
+    jsonStr = jsonStr.replace(/```json\s*/gi, '').replace(/```\s*/g, '');
+    // Extraire uniquement le JSON
+    const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
     if (!jsonMatch) throw new Error('Format invalide');
-    const parsed = JSON.parse(jsonMatch[0]);
+    jsonStr = jsonMatch[0];
+    // Nettoyer les caractères invisibles et trailing commas
+    jsonStr = jsonStr.replace(/,\s*([}\]])/g, '$1');
+
+    let parsed;
+    try {
+      parsed = JSON.parse(jsonStr);
+    } catch(parseErr) {
+      // Dernière tentative : réduire au minimum viable
+      console.error('JSON brut:', jsonStr.substring(0, 500));
+      throw new Error('JSON invalide — réessaie');
+    }
 
     displayRecipes(parsed.recipes);
 
