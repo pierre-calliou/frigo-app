@@ -131,6 +131,23 @@
     .divider-text { display: flex; align-items: center; gap: 0.75rem; color: var(--muted); font-size: 0.8rem; }
     .divider-text::before, .divider-text::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 
+    /* Ajout manuel */
+    .btn-manual { background: none; border: 1px solid var(--border); color: var(--muted); cursor: pointer; padding: 0.7rem; border-radius: 12px; font-family: 'DM Sans', sans-serif; font-size: 0.875rem; transition: all 0.2s; width: 100%; text-align: center; }
+    .btn-manual:hover { border-color: var(--accent2); color: var(--accent2); }
+    .manual-form { background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; display: none; animation: fadeUp 0.3s ease; }
+    .manual-form.show { display: block; }
+    .manual-form-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; margin-bottom: 1rem; }
+    .form-row { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.85rem; }
+    .form-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .form-input { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 0.7rem 1rem; border-radius: 10px; font-family: 'DM Sans', sans-serif; font-size: 0.9rem; outline: none; transition: border-color 0.2s; width: 100%; }
+    .form-input:focus { border-color: var(--accent); }
+    .form-row-inline { display: flex; gap: 0.6rem; }
+    .emoji-grid { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
+    .emoji-btn { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.35rem 0.5rem; font-size: 1.1rem; cursor: pointer; transition: all 0.2s; }
+    .emoji-btn:hover, .emoji-btn.selected { border-color: var(--accent); background: rgba(74,222,128,0.1); }
+    .btn-add-manual { width: 100%; background: var(--accent); color: var(--bg); border: none; cursor: pointer; padding: 0.8rem; border-radius: 10px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.9rem; transition: all 0.2s; margin-top: 0.5rem; }
+    .btn-add-manual:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(74,222,128,0.3); }
+
     .input-row { display: flex; gap: 0.6rem; }
     .barcode-input { flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 0.8rem 1rem; border-radius: 12px; font-family: 'DM Sans', sans-serif; font-size: 0.95rem; outline: none; transition: border-color 0.2s; }
     .barcode-input:focus { border-color: var(--accent); }
@@ -463,6 +480,35 @@
       <div class="input-row">
         <input type="text" class="barcode-input" id="barcodeInput" placeholder="Ex: 3017620422003" inputmode="numeric" maxlength="14" onkeyup="if(event.key==='Enter') lookupBarcode()"/>
         <button class="btn-search" onclick="lookupBarcode()">🔍</button>
+      </div>
+
+      <!-- Ajout manuel sans code-barres -->
+      <div class="divider-text">ou ajoute sans code-barres</div>
+      <button class="btn-manual" onclick="toggleManualForm()">✏️ Ajouter un produit manuellement</button>
+
+      <div class="manual-form" id="manualForm">
+        <div class="manual-form-title">✏️ Ajouter un produit</div>
+        <div class="form-row">
+          <div class="form-label">Nom du produit *</div>
+          <input class="form-input" id="manualName" placeholder="Ex: Pommes, Tomates cerises, Brie..." onkeydown="if(event.key==='Enter')addManualProduct()"/>
+        </div>
+        <div class="form-row-inline">
+          <div class="form-row" style="flex:1">
+            <div class="form-label">Quantité</div>
+            <input class="form-input" id="manualQty" placeholder="Ex: 500g, 1kg, 6..." />
+          </div>
+          <div class="form-row" style="flex:1">
+            <div class="form-label">Marque (optionnel)</div>
+            <input class="form-input" id="manualBrand" placeholder="Ex: Bio, Marché..." />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-label">Icône</div>
+          <div class="emoji-grid" id="emojiGrid">
+            🥛🧀🥚🥩🐟🥦🥕🍅🍎🍋🍌🍇🥑🧅🧄🌽🥔🍞🧈🫙🥫🍫🍪🌿🫐🍓🍊🥝
+          </div>
+        </div>
+        <button class="btn-add-manual" onclick="addManualProduct()">❄️ Ajouter au frigo</button>
       </div>
 
       <div class="product-preview" id="productPreview">
@@ -985,6 +1031,71 @@ function clearPreview() {
 // ============================
 // FRIGO
 // ============================
+// ============================
+// AJOUT MANUEL
+// ============================
+let selectedEmoji = '🛒';
+
+function toggleManualForm() {
+  const form = document.getElementById('manualForm');
+  form.classList.toggle('show');
+  // Construire la grille d'emojis si pas encore fait
+  if (!document.querySelector('.emoji-btn')) buildEmojiGrid();
+}
+
+function buildEmojiGrid() {
+  const emojis = ['🥛','🧀','🥚','🥩','🐟','🦐','🥦','🥕','🍅','🍎','🍋','🍌','🍇','🥑','🧅','🧄','🌽','🥔','🍞','🧈','🫙','🥫','🍫','🍪','🌿','🫐','🍓','🍊','🥝','🍆','🥒','🧆','🫒','🍄','🌶️','🥬','🐄','🐖','🐓','🫚','🍵','☕'];
+  const grid = document.getElementById('emojiGrid');
+  grid.innerHTML = emojis.map(e =>
+    `<button class="emoji-btn" onclick="selectEmoji(this,'${e}')">${e}</button>`
+  ).join('');
+  // Sélectionner le premier par défaut
+  selectEmoji(grid.querySelector('.emoji-btn'), emojis[0]);
+}
+
+function selectEmoji(btn, emoji) {
+  document.querySelectorAll('.emoji-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedEmoji = emoji;
+}
+
+function addManualProduct() {
+  const name = document.getElementById('manualName').value.trim();
+  if (!name) { showToast('Entre un nom de produit', 'error'); return; }
+
+  const qty = document.getElementById('manualQty').value.trim();
+  const brand = document.getElementById('manualBrand').value.trim();
+
+  const product = {
+    barcode: 'manual_' + Date.now(),
+    name: name,
+    brand: brand || 'Marché / Manuel',
+    quantity: qty || '',
+    image: '',
+    categories: '',
+    nutriscore: '',
+    emoji: selectedEmoji,
+    manual: true
+  };
+
+  const existing = fridgeItems.find(i => i.name.toLowerCase() === name.toLowerCase());
+  if (existing) {
+    existing.qty = (existing.qty || 1) + 1;
+  } else {
+    fridgeItems.push({ ...product, qty: 1, added_at: new Date().toISOString() });
+  }
+
+  saveFridge();
+  syncProductWithRecipesAndShopping(name);
+  showToast('❄️ ' + name + ' ajouté au frigo !');
+
+  // Réinitialiser le formulaire
+  document.getElementById('manualName').value = '';
+  document.getElementById('manualQty').value = '';
+  document.getElementById('manualBrand').value = '';
+  document.getElementById('manualForm').classList.remove('show');
+}
+
 function addToFridge() {
   if (!currentProduct) return;
   const existing = fridgeItems.find(i => i.barcode === currentProduct.barcode);
