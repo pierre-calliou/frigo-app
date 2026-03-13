@@ -1155,7 +1155,7 @@ function executeShoppingAction(action) {
     });
     saveShoppingList();
     if (added > 0) showToast('🛒 ' + added + ' article(s) ajouté(s) à la liste !', 'success');
-    return added > 0 ? '✅ J'ai ajouté ' + added + ' article(s) à ta liste de courses !' : null;
+    return added > 0 ? '✅ J\'ai ajouté ' + added + ' article(s) à ta liste de courses !' : null;
   }
   if (action.action === 'remove' && action.names) {
     const before = shoppingList.length;
@@ -1165,13 +1165,13 @@ function executeShoppingAction(action) {
     const removed = before - shoppingList.length;
     saveShoppingList();
     if (removed > 0) showToast('🛒 ' + removed + ' article(s) supprimé(s)', 'success');
-    return removed > 0 ? '✅ J'ai supprimé ' + removed + ' article(s) de ta liste !' : null;
+    return removed > 0 ? '✅ J\'ai supprimé ' + removed + ' article(s) de ta liste !' : null;
   }
   if (action.action === 'clear') {
     shoppingList = [];
     saveShoppingList();
     showToast('🛒 Liste de courses vidée', 'success');
-    return '✅ J'ai vidé ta liste de courses !';
+    return '✅ Liste de courses vidée !';
   }
   return null;
 }
