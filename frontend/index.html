@@ -34,28 +34,6 @@
     .nav-link.active { color: var(--accent); background: rgba(74,222,128,0.1); }
     .nav-user { color: var(--muted); font-size: 0.8rem; display: flex; align-items: center; gap: 0.75rem; }
 
-    /* NAV MOBILE — barre du bas */
-    .mobile-nav {
-      display: none;
-      position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
-      background: rgba(10,15,13,0.97); backdrop-filter: blur(20px);
-      border-top: 1px solid var(--border);
-      padding: 0.5rem 0 env(safe-area-inset-bottom, 0.5rem);
-    }
-    .mobile-nav-items { display: flex; justify-content: space-around; align-items: center; }
-    .mobile-nav-btn { background: none; border: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 0.2rem; padding: 0.4rem 0.6rem; border-radius: 12px; transition: all 0.2s; min-width: 52px; position: relative; }
-    .mobile-nav-btn .mn-icon { font-size: 1.3rem; line-height: 1; }
-    .mobile-nav-btn .mn-label { font-size: 0.6rem; color: var(--muted); font-family: 'DM Sans', sans-serif; white-space: nowrap; }
-    .mobile-nav-btn.active .mn-label { color: var(--accent); }
-    .mobile-nav-btn.active .mn-icon { transform: scale(1.15); }
-    .mobile-nav-badge { position: absolute; top: 2px; right: 6px; background: var(--danger); color: #fff; border-radius: 100px; font-size: 0.55rem; padding: 0.1rem 0.35rem; font-weight: 700; display: none; }
-
-    @media (max-width: 768px) {
-      nav { display: none; }
-      .mobile-nav { display: block; }
-      .page { padding-bottom: 80px !important; }
-      #page-chat { height: calc(100vh - 80px) !important; padding-top: 1rem !important; }
-    }
     /* SCANNER PAGE */
     #page-scan { padding: 64px 0 0; }
     .scan-layout { display: grid; grid-template-columns: 1fr 1fr; min-height: calc(100vh - 64px); }
@@ -1434,13 +1412,9 @@ function saveShoppingList() {
 }
 
 function updateShoppingBadge() {
-  const unchecked = shoppingList.filter(i => !i.checked).length;
-  // Badge desktop
   const badge = document.getElementById('shoppingBadge');
+  const unchecked = shoppingList.filter(i => !i.checked).length;
   if (badge) { badge.textContent = unchecked; badge.style.display = unchecked > 0 ? 'inline' : 'none'; }
-  // Badge mobile
-  const mbadge = document.getElementById('mobileShoppingBadge');
-  if (mbadge) { mbadge.textContent = unchecked; mbadge.style.display = unchecked > 0 ? 'inline' : 'none'; }
 }
 
 function addToShoppingList(ingredients, recipeName) {
