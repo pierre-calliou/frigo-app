@@ -1119,10 +1119,61 @@ function getChatContext() {
   const tools = getActiveTools().length > 0
     ? 'Ustensiles disponibles : ' + getActiveTools().join(', ') + '.'
     : '';
+  const shopping = shoppingList.length > 0
+    ? 'Liste de courses actuelle : ' + shoppingList.filter(i=>!i.checked).map(i => i.name + ' (' + i.quantity + ')').join(', ') + '.'
+    : 'Liste de courses vide.';
   return `Tu es un assistant culinaire expert et sympathique. Tu parles en français. Tu connais le contexte suivant :
 ${fridge}
 ${tools}
+${shopping}
+
+Tu peux modifier la liste de courses de l'utilisateur. Pour cela, à la FIN de ta réponse, ajoute un bloc JSON dans ce format exact (seulement si l'utilisateur te demande d'ajouter/supprimer des courses) :
+<shopping_action>
+{"action": "add", "items": [{"name": "lait", "quantity": "1L"}, {"name": "oeufs", "quantity": "6"}]}
+</shopping_action>
+Ou pour supprimer :
+<shopping_action>
+{"action": "remove", "names": ["lait", "oeufs"]}
+</shopping_action>
+Ou pour vider la liste :
+<shopping_action>
+{"action": "clear"}
+</shopping_action>
+
 Aide l'utilisateur avec ses questions culinaires, nutrition, recettes, et conseils de cuisine. Sois concis et pratique.`;
+}
+
+function executeShoppingAction(action) {
+  if (action.action === 'add' && action.items) {
+    let added = 0;
+    action.items.forEach(item => {
+      const exists = shoppingList.find(i => i.name.toLowerCase() === item.name.toLowerCase());
+      if (!exists) {
+        shoppingList.push({ id: Date.now() + Math.random(), name: item.name, quantity: item.quantity || '1', recipe: 'IA', checked: false });
+        added++;
+      }
+    });
+    saveShoppingList();
+    if (added > 0) showToast('🛒 ' + added + ' article(s) ajouté(s) à la liste !', 'success');
+    return added > 0 ? '✅ J'ai ajouté ' + added + ' article(s) à ta liste de courses !' : null;
+  }
+  if (action.action === 'remove' && action.names) {
+    const before = shoppingList.length;
+    action.names.forEach(name => {
+      shoppingList = shoppingList.filter(i => !i.name.toLowerCase().includes(name.toLowerCase()));
+    });
+    const removed = before - shoppingList.length;
+    saveShoppingList();
+    if (removed > 0) showToast('🛒 ' + removed + ' article(s) supprimé(s)', 'success');
+    return removed > 0 ? '✅ J'ai supprimé ' + removed + ' article(s) de ta liste !' : null;
+  }
+  if (action.action === 'clear') {
+    shoppingList = [];
+    saveShoppingList();
+    showToast('🛒 Liste de courses vidée', 'success');
+    return '✅ J'ai vidé ta liste de courses !';
+  }
+  return null;
 }
 
 function autoResizeTextarea(el) {
@@ -1202,10 +1253,23 @@ async function sendChat() {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error?.message || 'Erreur API');
-    const reply = data.choices[0].message.content;
-    chatHistory.push({ role: 'assistant', content: reply });
+    const rawReply = data.choices[0].message.content;
+    chatHistory.push({ role: 'assistant', content: rawReply });
     removeTyping();
-    appendMessage('assistant', reply);
+
+    // Extraire et exécuter les actions shopping
+    const actionMatch = rawReply.match(/<shopping_action>([\s\S]*?)<\/shopping_action>/);
+    let cleanReply = rawReply.replace(/<shopping_action>[\s\S]*?<\/shopping_action>/g, '').trim();
+
+    if (actionMatch) {
+      try {
+        const action = JSON.parse(actionMatch[1].trim());
+        const msg = executeShoppingAction(action);
+        if (msg) cleanReply += '\n\n' + msg;
+      } catch(e) { console.error('Shopping action parse error:', e); }
+    }
+
+    appendMessage('assistant', cleanReply);
   } catch(e) {
     removeTyping();
     appendMessage('assistant', '❌ Erreur : ' + e.message);
