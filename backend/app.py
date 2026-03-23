@@ -52,40 +52,41 @@ def get_product_info(barcode):
 @app.route("/api/auth/register", methods=["POST"])
 def register():
     data = request.json
-    email = (data.get("email") or "").strip().lower()
+    # Accepter soit "username" soit "email"
+    username = (data.get("username") or data.get("email") or "").strip().lower()
     password = data.get("password") or ""
     name = (data.get("name") or "").strip()
-    if not email or not password:
-        return jsonify({"success": False, "error": "Email et mot de passe requis"}), 400
-    if len(password) < 6:
-        return jsonify({"success": False, "error": "Mot de passe trop court (6 caractères minimum)"}), 400
-    if email in users:
-        return jsonify({"success": False, "error": "Cet email est déjà utilisé"}), 409
-    users[email] = {
+    if not username or not password:
+        return jsonify({"success": False, "error": "Identifiant et mot de passe requis"}), 400
+    if len(password) < 4:
+        return jsonify({"success": False, "error": "Mot de passe trop court (4 caractères minimum)"}), 400
+    if username in users:
+        return jsonify({"success": False, "error": "Cet identifiant est déjà utilisé"}), 409
+    users[username] = {
         "id": str(uuid.uuid4()),
-        "email": email,
-        "name": name or email.split("@")[0],
+        "email": username,
+        "name": name or username,
         "password_hash": hash_password(password),
         "created_at": datetime.now().isoformat()
     }
-    user_data[email] = {"fridge": [], "pantry": []}
+    user_data[username] = {"fridge": [], "pantry": []}
     token = str(uuid.uuid4())
-    sessions[token] = email
-    return jsonify({"success": True, "token": token, "user": {"email": email, "name": users[email]["name"]}})
+    sessions[token] = username
+    return jsonify({"success": True, "token": token, "user": {"email": username, "name": users[username]["name"]}})
 
 @app.route("/api/auth/login", methods=["POST"])
 def login():
     data = request.json
-    email = (data.get("email") or "").strip().lower()
+    username = (data.get("username") or data.get("email") or "").strip().lower()
     password = data.get("password") or ""
-    if not email or not password:
-        return jsonify({"success": False, "error": "Email et mot de passe requis"}), 400
-    user = users.get(email)
+    if not username or not password:
+        return jsonify({"success": False, "error": "Identifiant et mot de passe requis"}), 400
+    user = users.get(username)
     if not user or user["password_hash"] != hash_password(password):
-        return jsonify({"success": False, "error": "Email ou mot de passe incorrect"}), 401
+        return jsonify({"success": False, "error": "Identifiant ou mot de passe incorrect"}), 401
     token = str(uuid.uuid4())
-    sessions[token] = email
-    return jsonify({"success": True, "token": token, "user": {"email": email, "name": user["name"]}})
+    sessions[token] = username
+    return jsonify({"success": True, "token": token, "user": {"email": username, "name": user["name"]}})
 
 @app.route("/api/auth/logout", methods=["POST"])
 def logout():
