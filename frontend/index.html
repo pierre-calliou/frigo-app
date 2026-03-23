@@ -1401,7 +1401,7 @@ if (_savedRecipes) {
   try { window._currentRecipes = JSON.parse(_savedRecipes); } catch(e) {}
 }
 
-const GROQ_API_KEY = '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';
+const GROQ_API_KEY = 'REMPLACE_PAR_TA_CLE_GROQ';
 
 function toggleChip(el, group) {
   el.closest('.filter-chips').querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
@@ -1462,10 +1462,11 @@ async function generateRecipes() {
   const activeTools = getActiveTools();
   const toolsText = activeTools.length > 0 ? 'Ustensiles/appareils disponibles : ' + activeTools.join(', ') + '.' : '';
 
-  const prompt = `Tu es un chef cuisinier. Voici les ingrédients disponibles dans le frigo : ${ingredients}.
+  const prompt = `Tu es un chef cuisinier expert. Voici les ingrédients disponibles : ${ingredients}.
 Type de plat souhaité : ${mealType}.
 ${constraintsText}
 ${toolsText}
+IMPORTANT : Propose UNIQUEMENT des recettes classiques et bien connues (ex: carbonara, ratatouille, quiche lorraine, tarte tatin, boeuf bourguignon, crêpes, gratin dauphinois, etc.). Évite les recettes inventées ou trop originales. Les recettes doivent être fiables et éprouvées.
 
 Génère exactement 5 suggestions de recettes variées. Chaque recette doit avoir au minimum 6 étapes détaillées avec des conseils de chef. Pour chaque ingrédient, indique s'il est disponible dans le frigo ou non.
 IMPORTANT: Réponds UNIQUEMENT avec du JSON valide, sans commentaires, sans texte avant ou après, sans trailing commas.
@@ -1556,6 +1557,16 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
   btn.textContent = '✨ Générer des recettes';
 }
 
+function deleteRecipe(index) {
+  window._currentRecipes.splice(index, 1);
+  localStorage.setItem('savedRecipes', JSON.stringify(window._currentRecipes));
+  if (window._currentRecipes.length === 0) {
+    clearSavedRecipes();
+  } else {
+    displayRecipes(window._currentRecipes);
+  }
+}
+
 function clearSavedRecipes() {
   window._currentRecipes = null;
   localStorage.removeItem('savedRecipes');
@@ -1573,10 +1584,13 @@ function displayRecipes(recipes) {
     </div>
     <div class="recipes-grid">
       ${recipes.map((r, i) => `
-        <div class="recipe-card" onclick="showRecipeDetail(${i})">
-          <div class="recipe-emoji">${r.emoji}</div>
-          <div class="recipe-name">${r.name}</div>
-          <div class="recipe-desc">${r.description}</div>
+        <div class="recipe-card" id="rcard-${i}">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+            <div class="recipe-emoji" style="cursor:pointer" onclick="showRecipeDetail(${i})">${r.emoji}</div>
+            <button onclick="deleteRecipe(${i})" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:1rem;padding:0.2rem 0.4rem;border-radius:6px;transition:color 0.2s;" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--muted)'">✕</button>
+          </div>
+          <div class="recipe-name" style="cursor:pointer" onclick="showRecipeDetail(${i})">${r.name}</div>
+          <div class="recipe-desc" style="cursor:pointer" onclick="showRecipeDetail(${i})">${r.description}</div>
           <div class="recipe-meta">
             <span class="recipe-badge badge-time">⏱ ${r.time}</span>
             <span class="recipe-badge badge-diff">📊 ${r.difficulty}</span>
