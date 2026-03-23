@@ -150,8 +150,8 @@
   <div class="form active" id="form-login">
     <div class="error-msg" id="login-error"></div>
     <div class="field">
-      <label>Email</label>
-      <input type="email" id="login-email" placeholder="ton@email.com" autocomplete="email" />
+      <label>Identifiant</label>
+      <input type="text" id="login-identifiant" placeholder="ton_identifiant" autocomplete="username" />
     </div>
     <div class="field">
       <label>Mot de passe</label>
@@ -172,8 +172,8 @@
       <input type="text" id="register-name" placeholder="Pierre" autocomplete="given-name" />
     </div>
     <div class="field">
-      <label>Email</label>
-      <input type="email" id="register-email" placeholder="ton@email.com" autocomplete="email" />
+      <label>Identifiant</label>
+      <input type="text" id="register-identifiant" placeholder="ton_identifiant" autocomplete="username" />
     </div>
     <div class="field">
       <label>Mot de passe (6 caractères min.)</label>
@@ -222,16 +222,16 @@ function setLoading(btnId, loading) {
 
 async function submitLogin() {
   hideErrors();
-  const email = document.getElementById('login-email').value.trim();
+  const identifiant = document.getElementById('login-identifiant').value.trim();
   const password = document.getElementById('login-password').value;
-  if (!email || !password) { showError('login-error', 'Remplis tous les champs'); return; }
+  if (!identifiant || !password) { showError('login-error', 'Remplis tous les champs'); return; }
 
   setLoading('btn-login', true);
   try {
     const res = await fetch(`${API_URL}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password })
+      body: JSON.stringify({ username: identifiant, password })
     });
     const data = await res.json();
     if (data.success) {
@@ -245,13 +245,13 @@ async function submitLogin() {
     // Mode hors ligne — connexion locale
     const localUsers = JSON.parse(localStorage.getItem('local_users') || '{}');
     const hash = await sha256(password);
-    const user = localUsers[email];
+    const user = localUsers[identifiant];
     if (user && user.password_hash === hash) {
-      localStorage.setItem('auth_token', 'local_' + email);
-      localStorage.setItem('auth_user', JSON.stringify({ email, name: user.name }));
+      localStorage.setItem('auth_token', 'local_' + identifiant);
+      localStorage.setItem('auth_user', JSON.stringify({ identifiant, name: user.name }));
       window.location.href = 'index.html';
     } else {
-      showError('login-error', 'Email ou mot de passe incorrect');
+      showError('login-error', 'Identifiant ou mot de passe incorrect');
     }
   }
   setLoading('btn-login', false);
@@ -260,10 +260,10 @@ async function submitLogin() {
 async function submitRegister() {
   hideErrors();
   const name = document.getElementById('register-name').value.trim();
-  const email = document.getElementById('register-email').value.trim();
+  const identifiant = document.getElementById('register-identifiant').value.trim();
   const password = document.getElementById('register-password').value;
 
-  if (!email || !password) { showError('register-error', 'Email et mot de passe requis'); return; }
+  if (!identifiant || !password) { showError('register-error', 'Identifiant et mot de passe requis'); return; }
   if (password.length < 6) { showError('register-error', 'Mot de passe trop court (6 caractères minimum)'); return; }
 
   setLoading('btn-register', true);
@@ -271,7 +271,7 @@ async function submitRegister() {
     const res = await fetch(`${API_URL}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, name })
+      body: JSON.stringify({ username: identifiant, password, name })
     });
     const data = await res.json();
     if (data.success) {
@@ -284,12 +284,12 @@ async function submitRegister() {
   } catch (e) {
     // Mode hors ligne — sauvegarde locale
     const localUsers = JSON.parse(localStorage.getItem('local_users') || '{}');
-    if (localUsers[email]) { showError('register-error', 'Cet email est déjà utilisé'); setLoading('btn-register', false); return; }
+    if (localUsers[identifiant]) { showError('register-error', 'Cet identifiant est déjà utilisé'); setLoading('btn-register', false); return; }
     const hash = await sha256(password);
-    localUsers[email] = { name: name || email.split('@')[0], password_hash: hash };
+    localUsers[identifiant] = { name: name || identifiant.split('@')[0], password_hash: hash };
     localStorage.setItem('local_users', JSON.stringify(localUsers));
-    localStorage.setItem('auth_token', 'local_' + email);
-    localStorage.setItem('auth_user', JSON.stringify({ email, name: name || email.split('@')[0] }));
+    localStorage.setItem('auth_token', 'local_' + identifiant);
+    localStorage.setItem('auth_user', JSON.stringify({ identifiant, name: name || identifiant.split('@')[0] }));
     window.location.href = 'index.html';
   }
   setLoading('btn-register', false);
@@ -297,7 +297,7 @@ async function submitRegister() {
 
 function continueAsGuest() {
   localStorage.setItem('auth_token', 'guest');
-  localStorage.setItem('auth_user', JSON.stringify({ email: '', name: 'Invité' }));
+  localStorage.setItem('auth_user', JSON.stringify({ identifiant: '', name: 'Invité' }));
   window.location.href = 'index.html';
 }
 
