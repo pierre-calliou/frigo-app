@@ -776,6 +776,47 @@ function saveFridge() {
   localStorage.setItem(userKey('fridge'), JSON.stringify(fridgeItems));
   renderFridge();
   updateStats();
+  syncToServer('fridge_items', fridgeItems);
+}
+
+async function syncToServer(key, data) {
+  const token = localStorage.getItem('auth_token');
+  if (!token || token === 'guest') return;
+  try {
+    await fetch(API_URL + '/api/userdata/' + key, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify({ data })
+    });
+  } catch(e) {}
+}
+
+async function loadFromServer() {
+  const token = localStorage.getItem('auth_token');
+  if (!token || token === 'guest') return;
+  try {
+    const keys = ['fridge_items', 'shopping_list', 'recipes'];
+    for (const key of keys) {
+      const res = await fetch(API_URL + '/api/userdata/' + key, {
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      const data = await res.json();
+      if (data.success && data.data) {
+        if (key === 'fridge_items') {
+          fridgeItems = data.data;
+          localStorage.setItem(userKey('fridge'), JSON.stringify(fridgeItems));
+          renderFridge(); updateStats();
+        } else if (key === 'shopping_list') {
+          shoppingList = data.data;
+          localStorage.setItem('shoppingList', JSON.stringify(shoppingList));
+          updateShoppingBadge();
+        } else if (key === 'recipes' && data.data.length > 0) {
+          window._currentRecipes = data.data;
+          localStorage.setItem('savedRecipes', JSON.stringify(data.data));
+        }
+      }
+    }
+  } catch(e) { console.log('Sync error:', e); }
 }
 
 // ============================
@@ -1546,6 +1587,7 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
     });
     window._currentRecipes = merged;
     localStorage.setItem('savedRecipes', JSON.stringify(merged));
+    syncToServer('recipes', merged);
     displayRecipes(merged);
     showToast(newRecipes.length + ' nouvelles recettes ajoutées !', 'success');
 
@@ -1681,6 +1723,7 @@ let shoppingList = JSON.parse(localStorage.getItem('shoppingList') || '[]');
 function saveShoppingList() {
   localStorage.setItem('shoppingList', JSON.stringify(shoppingList));
   updateShoppingBadge();
+  syncToServer('shopping_list', shoppingList);
 }
 
 function updateShoppingBadge() {
@@ -1845,6 +1888,7 @@ renderFridge();
 updateStats();
 updateShoppingBadge();
 buildMobileMenu();
+loadFromServer();
 </script>
 </body>
 </html>
