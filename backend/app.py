@@ -5,8 +5,8 @@ import os
 import hashlib
 import uuid
 from datetime import datetime
-import psycopg2
-from psycopg2.extras import RealDictCursor
+import pg8000
+
 
 app = Flask(__name__)
 CORS(app)
@@ -14,8 +14,30 @@ CORS(app)
 DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://postgres:Frigo$2024#Kx9mP@db.ahzzvqbtmpsffztrdczt.supabase.co:5432/postgres")
 
 def get_db():
-    conn = psycopg2.connect(DATABASE_URL, cursor_factory=RealDictCursor)
+    import urllib.parse
+    url = urllib.parse.urlparse(DATABASE_URL)
+    conn = pg8000.connect(
+        host=url.hostname,
+        port=url.port or 5432,
+        database=url.path.lstrip('/'),
+        user=url.username,
+        password=url.password,
+        ssl_context=True
+    )
+    conn.autocommit = False
     return conn
+
+def dict_row(cur, row):
+    if row is None:
+        return None
+    cols = [d[0] for d in cur.description]
+    return dict(zip(cols, row))
+
+def dict_rows(cur, rows):
+    if not rows:
+        return []
+    cols = [d[0] for d in cur.description]
+    return [dict(zip(cols, row)) for row in rows]
 
 def init_db():
     conn = get_db()
@@ -63,12 +85,12 @@ def get_user_by_token(token):
         conn = get_db()
         cur = conn.cursor()
         cur.execute("SELECT username FROM sessions WHERE token = %s", (token,))
-        session = cur.fetchone()
+        session = dict_row(cur, cur.fetchone())
         if not session:
             cur.close(); conn.close()
             return None
         cur.execute("SELECT * FROM users WHERE username = %s", (session['username'],))
-        user = cur.fetchone()
+        user = dict_row(cur, cur.fetchone())
         cur.close(); conn.close()
         return user
     except:
@@ -109,7 +131,7 @@ def register():
         conn = get_db()
         cur = conn.cursor()
         cur.execute("SELECT id FROM users WHERE username = %s", (username,))
-        if cur.fetchone():
+        if dict_row(cur, cur.fetchone()):
             cur.close(); conn.close()
             return jsonify({"success": False, "error": "Cet identifiant est déjà utilisé"}), 409
         user_id = str(uuid.uuid4())
@@ -135,7 +157,7 @@ def login():
         conn = get_db()
         cur = conn.cursor()
         cur.execute("SELECT * FROM users WHERE username = %s", (username,))
-        user = cur.fetchone()
+        user = dict_row(cur, cur.fetchone())
         if not user or user['password_hash'] != hash_password(password):
             cur.close(); conn.close()
             return jsonify({"success": False, "error": "Identifiant ou mot de passe incorrect"}), 401
@@ -177,7 +199,7 @@ def get_userdata(key):
     try:
         conn = get_db(); cur = conn.cursor()
         cur.execute(f"SELECT {key} FROM user_data WHERE username = %s", (user['username'],))
-        row = cur.fetchone()
+        row = dict_row(cur, cur.fetchone())
         cur.close(); conn.close()
         value = json.loads(row[key]) if row and row[key] else ([] if key != 'settings' else {})
         return jsonify({"success": True, "data": value})
@@ -243,7 +265,7 @@ def health():
     try:
         conn = get_db(); cur = conn.cursor()
         cur.execute("SELECT COUNT(*) as count FROM users")
-        result = cur.fetchone()
+        result = dict_row(cur, cur.fetchone())
         cur.close(); conn.close()
         return jsonify({"status": "ok", "users": result['count'], "db": "supabase", "timestamp": datetime.now().isoformat()})
     except Exception as e:
