@@ -8,7 +8,7 @@ from datetime import datetime
 import pg8000
 import urllib.parse
 
-DATABASE_URL = "postgresql://postgres:Frigo$2024#Kx9mP@db.ahzzvqbtmpsffztrdczt.supabase.co:5432/postgres"
+
 def get_db():
     return pg8000.connect(
         host="aws-1-eu-west-1.pooler.supabase.com",
@@ -31,7 +31,7 @@ def get_db():
 app = Flask(__name__)
 CORS(app)
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://postgres:Frigo$2024#Kx9mP@db.ahzzvqbtmpsffztrdczt.supabase.co:5432/postgres")
+
 
 def get_db():
     import urllib.parse
