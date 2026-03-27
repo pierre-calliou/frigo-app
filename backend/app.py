@@ -15,13 +15,42 @@ DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://postgres:Frigo$2024#
 
 def get_db():
     import urllib.parse
-    url = urllib.parse.urlparse(DATABASE_URL)
+
+    # urllib.parse.urlparse ne gère pas les caractères spéciaux ($, #, @) dans
+    # le mot de passe. On encode d'abord le mot de passe manuellement.
+    url = DATABASE_URL
+
+    # Séparer le schéma
+    scheme, rest = url.split("://", 1)
+
+    # Séparer userinfo (@dernier) du host
+    at_idx = rest.rfind("@")
+    userinfo = rest[:at_idx]
+    hostpart = rest[at_idx + 1:]
+
+    # Séparer user et password (premier ":")
+    colon_idx = userinfo.index(":")
+    db_user = urllib.parse.unquote(userinfo[:colon_idx])
+    db_password = urllib.parse.unquote(userinfo[colon_idx + 1:])
+
+    # Séparer host:port/dbname
+    slash_idx = hostpart.index("/")
+    host_port = hostpart[:slash_idx]
+    db_name = hostpart[slash_idx + 1:]
+
+    if ":" in host_port:
+        db_host, db_port_str = host_port.rsplit(":", 1)
+        db_port = int(db_port_str)
+    else:
+        db_host = host_port
+        db_port = 5432
+
     conn = pg8000.connect(
-        host=url.hostname,
-        port=url.port or 5432,
-        database=url.path.lstrip('/'),
-        user=url.username,
-        password=url.password,
+        host=db_host,
+        port=db_port,
+        database=db_name,
+        user=db_user,
+        password=db_password,
         ssl_context=True
     )
     conn.autocommit = False
