@@ -800,7 +800,8 @@ async function loadFromServer() {
       const res = await fetch(API_URL + '/api/userdata/' + key, {
         headers: { 'Authorization': 'Bearer ' + token }
       });
-      const data = await res.json();
+      if (!res.ok) throw new Error("Erreur API");
+        const data = await res.json();
       if (data.success && data.data) {
         if (key === 'fridge_items') {
           fridgeItems = data.data;
@@ -1806,7 +1807,7 @@ function clearAllItems() {
 }
 
 // Mettre à jour les tags frigo quand on arrive sur la page recettes
-const _origShowPage = showPage;
+const _origShowPage = window.showPage || function(){};
 // ============================
 // USTENSILES & APPAREILS
 // ============================
