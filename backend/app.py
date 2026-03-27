@@ -38,7 +38,7 @@ def get_db():
 
     # urllib.parse.urlparse ne gère pas les caractères spéciaux ($, #, @) dans
     # le mot de passe. On encode d'abord le mot de passe manuellement.
-    url = DATABASE_URL
+    
 
     # Séparer le schéma
     scheme, rest = url.split("://", 1)
