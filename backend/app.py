@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime
 import pg8000
 
-conn = pg8000.connect(
+conn = pg8000.connect()
 host=db_host,
 port=db_port,
 database=db_name,
