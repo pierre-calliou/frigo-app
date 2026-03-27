@@ -33,11 +33,8 @@ CORS(app)
 
 
 
-def get_db():
-    import urllib.parse
 
-    # urllib.parse.urlparse ne gère pas les caractères spéciaux ($, #, @) dans
-    # le mot de passe. On encode d'abord le mot de passe manuellement.
+
     
 
     # Séparer le schéma
