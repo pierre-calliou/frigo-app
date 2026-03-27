@@ -7,14 +7,14 @@ import uuid
 from datetime import datetime
 import pg8000
 
-conn = pg8000.connect()
-host=db_host,
-port=db_port,
-database=db_name,
-user=db_user,
-password=db_password,
-sslmode='require',
-ssl_context=True
+conn = pg8000.connect(
+    host=db_host,
+    port=db_port,
+    database=db_name,
+    user=db_user,
+    password=db_password,
+    ssl_context=True
+)
 
 
 app = Flask(__name__)
