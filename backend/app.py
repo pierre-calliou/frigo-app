@@ -6,15 +6,24 @@ import hashlib
 import uuid
 from datetime import datetime
 import pg8000
+import urllib.parse
 
-conn = pg8000.connect(
-    host=db_host,
-    port=db_port,
-    database=db_name,
-    user=db_user,
-    password=db_password,
-    ssl_context=True
-)
+DATABASE_URL = "postgresql://postgres:Frigo$2024#Kx9mP@db.ahzzvqbtmpsffztrdczt.supabase.co:5432/postgres"
+def get_db():
+    db_host = "..."
+    db_port = 5432
+    db_name = "..."
+    db_user = "..."
+    db_password = "..."
+
+    return pg8000.connect(
+        host=db_host,
+        port=db_port,
+        database=db_name,
+        user=db_user,
+        password=db_password,
+        ssl_context=True
+    )
 
 
 app = Flask(__name__)
