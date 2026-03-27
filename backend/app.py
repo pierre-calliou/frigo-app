@@ -10,12 +10,14 @@ import urllib.parse
 
 DATABASE_URL = "postgresql://postgres:Frigo$2024#Kx9mP@db.ahzzvqbtmpsffztrdczt.supabase.co:5432/postgres"
 def get_db():
-    db_host = "..."
-    db_port = 5432
-    db_name = "..."
-    db_user = "..."
-    db_password = "..."
-
+    return pg8000.connect(
+        host="aws-1-eu-west-1.pooler.supabase.com",
+        port=6543,
+        database="postgres",
+        user="postgres.ahzzvqbtmpsffztrdczt",
+        password="Frigo$2024#Kx9mP",
+        ssl_context=True
+    )
     return pg8000.connect(
         host=db_host,
         port=db_port,
