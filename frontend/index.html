@@ -295,6 +295,50 @@
 
     /* SETTINGS */
     #page-settings { padding: 64px 0 0; }
+
+    /* COMMUNAUTÉ */
+    #page-community { padding: 64px 0 0; }
+    .community-layout { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
+    .community-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem; }
+    .community-feed { display: flex; flex-direction: column; gap: 1.5rem; }
+    .community-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 1.75rem; transition: all 0.3s; animation: fadeUp 0.4s ease both; }
+    .community-card:hover { border-color: rgba(74,222,128,0.25); }
+    .community-card-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+    .community-avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1rem; color: var(--bg); flex-shrink: 0; }
+    .community-author { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; }
+    .community-date { color: var(--muted); font-size: 0.78rem; margin-top: 0.1rem; }
+    .community-recipe-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.2rem; margin-bottom: 0.4rem; }
+    .community-recipe-desc { color: var(--muted); font-size: 0.9rem; line-height: 1.6; margin-bottom: 1rem; }
+    .community-badges { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+    .community-actions { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 1rem; }
+    .community-btn { background: none; border: 1px solid var(--border); color: var(--muted); cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 0.82rem; padding: 0.4rem 0.9rem; border-radius: 8px; transition: all 0.2s; display: flex; align-items: center; gap: 0.4rem; }
+    .community-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .community-btn.liked { border-color: #f87171; color: #f87171; background: rgba(248,113,113,0.08); }
+    .community-btn.saved { border-color: var(--accent); color: var(--accent); background: rgba(74,222,128,0.08); }
+    .community-btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+    .community-comments { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
+    .community-comment { background: var(--surface2); border-radius: 10px; padding: 0.6rem 0.9rem; font-size: 0.85rem; }
+    .community-comment strong { color: var(--accent); font-size: 0.8rem; }
+    .community-comment-text { color: var(--text); margin-top: 0.15rem; }
+    .community-comment-input { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+    .community-comment-input input { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 0.55rem 0.9rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.85rem; outline: none; transition: border 0.2s; }
+    .community-comment-input input:focus { border-color: var(--accent); }
+    .community-comment-input button { background: var(--accent); color: var(--bg); border: none; cursor: pointer; padding: 0.55rem 1rem; border-radius: 10px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.82rem; white-space: nowrap; }
+    .community-empty { text-align: center; padding: 5rem 2rem; color: var(--muted); }
+    .community-empty .icon { font-size: 3rem; margin-bottom: 1rem; }
+    .community-detail { display: none; }
+    .community-detail.show { display: block; }
+    /* Modal partage manuel */
+    .share-modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+    .share-modal-overlay.open { display: flex; }
+    .share-modal { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 2rem; width: 90%; max-width: 480px; max-height: 80vh; overflow-y: auto; }
+    .share-modal h3 { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.2rem; margin-bottom: 1.25rem; }
+    .share-field { margin-bottom: 1rem; }
+    .share-field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 0.35rem; }
+    .share-field input, .share-field textarea { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 0.65rem 1rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.875rem; outline: none; transition: border 0.2s; resize: vertical; }
+    .share-field input:focus, .share-field textarea:focus { border-color: var(--accent); }
+    .share-modal-actions { display: flex; gap: 0.75rem; margin-top: 1.25rem; }
+
     .settings-layout { max-width: 700px; margin: 0 auto; padding: 2.5rem 2rem; display: flex; flex-direction: column; gap: 1.5rem; }
     .settings-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 1.75rem; }
     .settings-card-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.05rem; margin-bottom: 0.3rem; }
@@ -383,6 +427,7 @@
     <button class="nav-link" onclick="showPage('stats',this)">📊 Stats</button>
     <button class="nav-link" onclick="showPage('chat',this)">🤖 IA</button>
     <button class="nav-link" onclick="showPage('settings',this)">⚙️ Réglages</button>
+    <button class="nav-link" onclick="showPage('community',this)">🌍 Communauté</button>
     <button class="nav-link" onclick="showPage('shopping',this)" id="navShopping">🛒 Courses <span id="shoppingBadge" style="display:none;background:var(--danger);color:#fff;border-radius:100px;font-size:0.65rem;padding:0.1rem 0.4rem;margin-left:0.25rem;font-weight:700;"></span></button>
   </div>
   <div class="nav-user">
@@ -664,6 +709,64 @@
   </div>
 </div>
 
+<div class="page" id="page-community">
+  <div class="community-layout">
+    <div class="community-header">
+      <div>
+        <div class="section-title" style="font-size:1.4rem">🌍 Communauté</div>
+        <div style="color:var(--muted);font-size:0.9rem;margin-top:0.25rem">Recettes partagées par tous les utilisateurs</div>
+      </div>
+      <button class="btn-primary" onclick="openShareModal()" style="font-size:0.9rem;padding:0.7rem 1.5rem;">+ Partager une recette</button>
+    </div>
+    <div class="community-feed" id="communityFeed">
+      <div class="community-empty"><div class="icon">🌍</div><p>Chargement des recettes...</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal partage manuel -->
+<div class="share-modal-overlay" id="shareModalOverlay">
+  <div class="share-modal">
+    <h3>📤 Partager une recette</h3>
+    <div class="share-field">
+      <label>Nom de la recette *</label>
+      <input type="text" id="shareRecipeName" placeholder="Ex: Tarte aux pommes maison" />
+    </div>
+    <div class="share-field">
+      <label>Emoji</label>
+      <input type="text" id="shareRecipeEmoji" placeholder="🍎" maxlength="2" style="width:80px" />
+    </div>
+    <div class="share-field">
+      <label>Description *</label>
+      <textarea id="shareRecipeDesc" rows="3" placeholder="Décris ta recette en quelques mots..."></textarea>
+    </div>
+    <div class="share-field">
+      <label>Temps de préparation</label>
+      <input type="text" id="shareRecipeTime" placeholder="Ex: 30 min" />
+    </div>
+    <div class="share-field">
+      <label>Difficulté</label>
+      <input type="text" id="shareRecipeDiff" placeholder="Ex: Facile" />
+    </div>
+    <div class="share-field">
+      <label>Ingrédients (un par ligne)</label>
+      <textarea id="shareRecipeIngredients" rows="4" placeholder="2 pommes
+1 pâte brisée
+50g de sucre"></textarea>
+    </div>
+    <div class="share-field">
+      <label>Étapes (une par ligne)</label>
+      <textarea id="shareRecipeSteps" rows="5" placeholder="Préchauffer le four à 180°
+Éplucher et couper les pommes
+..."></textarea>
+    </div>
+    <div class="share-modal-actions">
+      <button class="btn-primary" onclick="submitShareModal()" style="flex:1">📤 Publier</button>
+      <button class="btn-secondary" onclick="closeShareModal()" style="flex:1">Annuler</button>
+    </div>
+  </div>
+</div>
+
 <div class="page" id="page-stats">
   <div class="coming-soon"><div class="coming-badge">⏳ Bientôt</div><h2>📊 Statistiques</h2><p>Suivi du gaspillage et des habitudes. En développement.</p></div>
 </div>
@@ -737,7 +840,7 @@ function toggleMenu() {
 
 function buildMobileMenu() {
   const pages = [
-    ['home','🏠 Accueil'], ['scan','📷 Scanner'], ['recipes','🍳 Recettes'],
+    ['home','🏠 Accueil'], ['scan','📷 Scanner'], ['recipes','🍳 Recettes'], ['community','🌍 Communauté'],
     ['shopping','🛒 Courses'], ['chat','🤖 IA'], ['settings','⚙️ Réglages']
   ];
   const menu = document.getElementById('mobileMenu');
@@ -1631,7 +1734,10 @@ function displayRecipes(recipes) {
         <div class="recipe-card" id="rcard-${i}">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;">
             <div class="recipe-emoji" style="cursor:pointer" onclick="showRecipeDetail(${i})">${r.emoji}</div>
-            <button onclick="deleteRecipe(${i})" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:1rem;padding:0.2rem 0.4rem;border-radius:6px;transition:color 0.2s;" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--muted)'">✕</button>
+            <div style="display:flex;gap:0.4rem;align-items:center;">
+              <button title="Partager dans la communauté" onclick="shareRecipeToCommunity(${i})" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:6px;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent2)';this.style.color='var(--accent2)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">🌍</button>
+              <button onclick="deleteRecipe(${i})" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:1rem;padding:0.2rem 0.4rem;border-radius:6px;transition:color 0.2s;" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--muted)'">✕</button>
+            </div>
           </div>
           <div class="recipe-name" style="cursor:pointer" onclick="showRecipeDetail(${i})">${r.name}</div>
           <div class="recipe-desc" style="cursor:pointer" onclick="showRecipeDetail(${i})">${r.description}</div>
@@ -1876,6 +1982,7 @@ window.showPage = function(name, btn) {
     }
   }
   if (name === 'shopping') renderShoppingList();
+  if (name === 'community') loadCommunity();
   if (name === 'settings') {
     renderTools();
     const user = JSON.parse(localStorage.getItem('auth_user') || '{}');
@@ -1883,6 +1990,274 @@ window.showPage = function(name, btn) {
     if (el) el.textContent = user.name ? user.name + ' — ' + user.email : 'Mode invité';
   }
 };
+
+// ============================
+// COMMUNAUTÉ
+// ============================
+
+let communityRecipes = [];
+
+async function loadCommunity() {
+  try {
+    const token = localStorage.getItem('auth_token');
+    const res = await fetch(API_URL + '/api/community', {
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    const data = await res.json();
+    if (data.success) {
+      communityRecipes = data.recipes;
+      renderCommunity();
+    }
+  } catch(e) {
+    document.getElementById('communityFeed').innerHTML =
+      '<div class="community-empty"><div class="icon">⚠️</div><p>Impossible de charger les recettes.</p></div>';
+  }
+}
+
+function renderCommunity() {
+  const feed = document.getElementById('communityFeed');
+  if (!feed) return;
+  const currentUser = JSON.parse(localStorage.getItem('auth_user') || '{}');
+  const me = (currentUser.email || '').toLowerCase();
+
+  if (communityRecipes.length === 0) {
+    feed.innerHTML = '<div class="community-empty"><div class="icon">🌍</div><p>Aucune recette partagée pour l\'instant.<br/>Soyez le premier !</p></div>';
+    return;
+  }
+
+  feed.innerHTML = communityRecipes.map((cr, ci) => {
+    const r = cr.recipe;
+    const liked = cr.likes.includes(me);
+    const isAuthor = cr.author === me;
+    const initials = (cr.author_name || '?').slice(0,1).toUpperCase();
+    const dateStr = new Date(cr.created_at).toLocaleDateString('fr-FR', {day:'numeric',month:'short',year:'numeric'});
+    const commentsHtml = cr.comments.length > 0
+      ? cr.comments.map(c => `
+          <div class="community-comment">
+            <strong>${escHtml(c.author_name)}</strong>
+            <div class="community-comment-text">${escHtml(c.text)}</div>
+          </div>`).join('')
+      : '';
+
+    return `
+      <div class="community-card" id="ccard-${cr.id}">
+        <div class="community-card-header">
+          <div class="community-avatar">${initials}</div>
+          <div>
+            <div class="community-author">${escHtml(cr.author_name)}</div>
+            <div class="community-date">${dateStr}</div>
+          </div>
+        </div>
+        <div style="font-size:2rem;margin-bottom:0.5rem">${r.emoji || '🍳'}</div>
+        <div class="community-recipe-title">${escHtml(r.name)}</div>
+        <div class="community-recipe-desc">${escHtml(r.description || '')}</div>
+        <div class="community-badges">
+          ${r.time ? `<span class="recipe-badge badge-time">⏱ ${escHtml(r.time)}</span>` : ''}
+          ${r.difficulty ? `<span class="recipe-badge badge-diff">📊 ${escHtml(r.difficulty)}</span>` : ''}
+        </div>
+        <div class="community-actions">
+          <button class="community-btn ${liked ? 'liked' : ''}" onclick="toggleLike('${cr.id}', ${ci})">
+            ❤️ ${cr.likes.length}
+          </button>
+          <button class="community-btn" onclick="toggleComments('${cr.id}')">
+            💬 ${cr.comments.length}
+          </button>
+          <button class="community-btn saved" onclick="saveToCookbook(${ci})">
+            📥 Sauvegarder
+          </button>
+          <button class="community-btn" onclick="showCommunityDetail(${ci})">
+            👁️ Voir la recette
+          </button>
+          ${isAuthor ? `<button class="community-btn danger" onclick="deleteCommunityRecipe('${cr.id}', ${ci})">🗑️</button>` : ''}
+        </div>
+        <div class="community-comments" id="comments-${cr.id}" style="display:none">
+          ${commentsHtml}
+          <div class="community-comment-input">
+            <input type="text" id="cinput-${cr.id}" placeholder="Ajouter un commentaire..." onkeydown="if(event.key==='Enter')submitComment('${cr.id}',${ci})" />
+            <button onclick="submitComment('${cr.id}',${ci})">Envoyer</button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function escHtml(str) {
+  return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function toggleComments(id) {
+  const el = document.getElementById('comments-' + id);
+  if (el) el.style.display = el.style.display === 'none' ? 'flex' : 'none';
+  if (el) el.style.flexDirection = 'column';
+}
+
+async function toggleLike(recipeId, ci) {
+  const token = localStorage.getItem('auth_token');
+  try {
+    const res = await fetch(API_URL + '/api/community/' + recipeId + '/like', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    const data = await res.json();
+    if (data.success) {
+      communityRecipes[ci].likes = data.likes;
+      renderCommunity();
+    }
+  } catch(e) { showToast('Erreur réseau', 'error'); }
+}
+
+async function submitComment(recipeId, ci) {
+  const input = document.getElementById('cinput-' + recipeId);
+  const text = (input ? input.value : '').trim();
+  if (!text) return;
+  const token = localStorage.getItem('auth_token');
+  try {
+    const res = await fetch(API_URL + '/api/community/' + recipeId + '/comment', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    });
+    const data = await res.json();
+    if (data.success) {
+      communityRecipes[ci].comments.push(data.comment);
+      renderCommunity();
+      // Réouvrir les commentaires
+      setTimeout(() => toggleComments(recipeId), 50);
+    }
+  } catch(e) { showToast('Erreur réseau', 'error'); }
+}
+
+async function deleteCommunityRecipe(recipeId, ci) {
+  if (!confirm('Supprimer cette recette de la communauté ?')) return;
+  const token = localStorage.getItem('auth_token');
+  try {
+    const res = await fetch(API_URL + '/api/community/' + recipeId, {
+      method: 'DELETE',
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    const data = await res.json();
+    if (data.success) {
+      communityRecipes.splice(ci, 1);
+      renderCommunity();
+      showToast('Recette supprimée', 'success');
+    }
+  } catch(e) { showToast('Erreur réseau', 'error'); }
+}
+
+function saveToCookbook(ci) {
+  const cr = communityRecipes[ci];
+  const recipe = { ...cr.recipe, savedFrom: cr.author_name };
+  // Ajout dans les recettes perso
+  const existing = window._currentRecipes || [];
+  window._currentRecipes = [recipe, ...existing];
+  syncToServer('recipes', window._currentRecipes);
+  showToast('Recette sauvegardée dans tes recettes !', 'success');
+}
+
+function showCommunityDetail(ci) {
+  const cr = communityRecipes[ci];
+  const r = cr.recipe;
+  const feed = document.getElementById('communityFeed');
+  feed.innerHTML = `
+    <div>
+      <button class="btn-back" style="margin-bottom:1.5rem" onclick="loadCommunity()">← Retour</button>
+      <div class="recipe-detail show">
+        <div class="recipe-detail-header">
+          <div class="recipe-detail-emoji">${r.emoji || '🍳'}</div>
+          <div>
+            <div class="recipe-detail-title">${escHtml(r.name)}</div>
+            <div class="recipe-detail-desc">${escHtml(r.description || '')}</div>
+            <div class="recipe-meta" style="margin-top:0.75rem">
+              ${r.time ? `<span class="recipe-badge badge-time">⏱ ${escHtml(r.time)}</span>` : ''}
+              ${r.difficulty ? `<span class="recipe-badge badge-diff">📊 ${escHtml(r.difficulty)}</span>` : ''}
+            </div>
+            <div style="color:var(--muted);font-size:0.82rem;margin-top:0.5rem">par ${escHtml(cr.author_name)}</div>
+          </div>
+        </div>
+        ${r.ingredients && r.ingredients.length ? `
+        <div class="ingredients-section">
+          <div class="detail-section-title">🥕 Ingrédients</div>
+          <div class="ingredient-list">
+            ${r.ingredients.map(ing => `
+              <div class="ingredient-item">
+                <div class="ingredient-dot"></div>
+                <div class="ingredient-name">${escHtml(typeof ing === 'string' ? ing : ing.name)}</div>
+                ${typeof ing === 'object' && ing.quantity ? `<div class="ingredient-qty">${escHtml(ing.quantity)}</div>` : ''}
+              </div>`).join('')}
+          </div>
+        </div>` : ''}
+        ${r.steps && r.steps.length ? `
+        <div class="steps-section">
+          <div class="detail-section-title">👨‍🍳 Étapes</div>
+          <div class="steps-list">
+            ${r.steps.map((step, i) => `
+              <div class="step-item">
+                <div class="step-num">${i+1}</div>
+                <div class="step-text">${escHtml(step)}</div>
+              </div>`).join('')}
+          </div>
+        </div>` : ''}
+      </div>
+    </div>`;
+}
+
+// ── Partage depuis l'onglet Recettes (bouton 🌍) ──
+async function shareRecipeToCommunity(index) {
+  const r = window._currentRecipes && window._currentRecipes[index];
+  if (!r) return;
+  const token = localStorage.getItem('auth_token');
+  if (!token) { showToast('Tu dois être connecté', 'error'); return; }
+  try {
+    const res = await fetch(API_URL + '/api/community', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipe: r })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast('✅ Recette partagée dans la communauté !', 'success');
+    } else {
+      showToast(data.error || 'Erreur', 'error');
+    }
+  } catch(e) { showToast('Erreur réseau', 'error'); }
+}
+
+// ── Modal partage manuel ──
+function openShareModal() {
+  document.getElementById('shareModalOverlay').classList.add('open');
+}
+function closeShareModal() {
+  document.getElementById('shareModalOverlay').classList.remove('open');
+  ['shareRecipeName','shareRecipeEmoji','shareRecipeDesc','shareRecipeTime','shareRecipeDiff','shareRecipeIngredients','shareRecipeSteps']
+    .forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+}
+async function submitShareModal() {
+  const name = (document.getElementById('shareRecipeName').value || '').trim();
+  const desc = (document.getElementById('shareRecipeDesc').value || '').trim();
+  if (!name || !desc) { showToast('Nom et description requis', 'error'); return; }
+  const emoji = document.getElementById('shareRecipeEmoji').value.trim() || '🍳';
+  const time = document.getElementById('shareRecipeTime').value.trim();
+  const diff = document.getElementById('shareRecipeDiff').value.trim();
+  const ingredientsRaw = document.getElementById('shareRecipeIngredients').value.trim();
+  const stepsRaw = document.getElementById('shareRecipeSteps').value.trim();
+  const ingredients = ingredientsRaw ? ingredientsRaw.split('\n').filter(Boolean).map(s => ({ name: s.trim(), quantity: '', have: true })) : [];
+  const steps = stepsRaw ? stepsRaw.split('\n').filter(Boolean).map(s => s.trim()) : [];
+  const recipe = { name, emoji, description: desc, time, difficulty: diff, ingredients, steps };
+  const token = localStorage.getItem('auth_token');
+  try {
+    const res = await fetch(API_URL + '/api/community', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipe })
+    });
+    const data = await res.json();
+    if (data.success) {
+      closeShareModal();
+      showToast('✅ Recette publiée !', 'success');
+      loadCommunity();
+    } else { showToast(data.error || 'Erreur', 'error'); }
+  } catch(e) { showToast('Erreur réseau', 'error'); }
+}
 
 // INIT
 renderFridge();
