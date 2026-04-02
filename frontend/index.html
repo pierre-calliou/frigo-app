@@ -296,6 +296,25 @@
     /* SETTINGS */
     #page-settings { padding: 64px 0 0; }
 
+
+    /* FAVORIS */
+    #page-favorites { padding: 64px 0 0; }
+    .favorites-layout { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
+    .favorites-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem; }
+    .favorites-tabs { display: flex; gap: 0.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0.3rem; }
+    .fav-tab { background: none; border: none; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 0.85rem; padding: 0.5rem 1.1rem; border-radius: 8px; color: var(--muted); transition: all 0.2s; }
+    .fav-tab.active { background: var(--surface2); color: var(--accent); font-weight: 600; }
+    .favorites-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.25rem; }
+    .fav-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.5rem; transition: all 0.3s; animation: fadeUp 0.4s ease both; position: relative; }
+    .fav-card:hover { border-color: rgba(245,158,11,0.4); transform: translateY(-3px); box-shadow: 0 12px 40px rgba(0,0,0,0.3); }
+    .fav-star-badge { position: absolute; top: 1rem; right: 1rem; background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); border-radius: 8px; padding: 0.2rem 0.5rem; font-size: 0.75rem; color: #f59e0b; }
+    .fav-empty { text-align: center; padding: 5rem 2rem; color: var(--muted); }
+    .fav-empty .icon { font-size: 3rem; margin-bottom: 1rem; }
+    .fav-card-actions { display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
+    .fav-btn { background: none; border: 1px solid var(--border); color: var(--muted); cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 0.78rem; padding: 0.35rem 0.8rem; border-radius: 8px; transition: all 0.2s; }
+    .fav-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .fav-btn.remove:hover { border-color: var(--danger); color: var(--danger); }
+
     /* COMMUNAUTÉ */
     #page-community { padding: 64px 0 0; }
     .community-layout { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
@@ -428,6 +447,7 @@
     <button class="nav-link" onclick="showPage('chat',this)">🤖 IA</button>
     <button class="nav-link" onclick="showPage('settings',this)">⚙️ Réglages</button>
     <button class="nav-link" onclick="showPage('community',this)">🌍 Communauté</button>
+    <button class="nav-link" onclick="showPage('favorites',this)">⭐ Favoris</button>
     <button class="nav-link" onclick="showPage('shopping',this)" id="navShopping">🛒 Courses <span id="shoppingBadge" style="display:none;background:var(--danger);color:#fff;border-radius:100px;font-size:0.65rem;padding:0.1rem 0.4rem;margin-left:0.25rem;font-weight:700;"></span></button>
   </div>
   <div class="nav-user">
@@ -709,6 +729,25 @@
   </div>
 </div>
 
+<div class="page" id="page-favorites">
+  <div class="favorites-layout">
+    <div class="favorites-header">
+      <div>
+        <div class="section-title" style="font-size:1.4rem">⭐ Mes Favoris</div>
+        <div style="color:var(--muted);font-size:0.9rem;margin-top:0.25rem">Toutes tes recettes likées</div>
+      </div>
+      <div class="favorites-tabs">
+        <button class="fav-tab active" onclick="switchFavTab('all',this)">Tout</button>
+        <button class="fav-tab" onclick="switchFavTab('ia',this)">🤖 IA</button>
+        <button class="fav-tab" onclick="switchFavTab('community',this)">🌍 Communauté</button>
+      </div>
+    </div>
+    <div class="favorites-grid" id="favoritesGrid">
+      <div class="fav-empty" style="grid-column:1/-1"><div class="icon">⭐</div><p>Aucun favori pour l'instant.<br/>Like des recettes IA ou de la communauté !</p></div>
+    </div>
+  </div>
+</div>
+
 <div class="page" id="page-community">
   <div class="community-layout">
     <div class="community-header">
@@ -840,7 +879,7 @@ function toggleMenu() {
 
 function buildMobileMenu() {
   const pages = [
-    ['home','🏠 Accueil'], ['scan','📷 Scanner'], ['recipes','🍳 Recettes'], ['community','🌍 Communauté'],
+    ['home','🏠 Accueil'], ['scan','📷 Scanner'], ['recipes','🍳 Recettes'], ['community','🌍 Communauté'], ['favorites','⭐ Favoris'],
     ['shopping','🛒 Courses'], ['chat','🤖 IA'], ['settings','⚙️ Réglages']
   ];
   const menu = document.getElementById('mobileMenu');
@@ -1735,6 +1774,7 @@ function displayRecipes(recipes) {
           <div style="display:flex;justify-content:space-between;align-items:flex-start;">
             <div class="recipe-emoji" style="cursor:pointer" onclick="showRecipeDetail(${i})">${r.emoji}</div>
             <div style="display:flex;gap:0.4rem;align-items:center;">
+              <button title="Ajouter aux favoris" onclick="toggleIAFavorite(${i},this)" id="favbtn-${i}" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.85rem;padding:0.2rem 0.55rem;border-radius:6px;transition:all 0.2s;">⭐</button>
               <button title="Partager dans la communauté" onclick="shareRecipeToCommunity(${i})" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:6px;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent2)';this.style.color='var(--accent2)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">🌍</button>
               <button onclick="deleteRecipe(${i})" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:1rem;padding:0.2rem 0.4rem;border-radius:6px;transition:color 0.2s;" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--muted)'">✕</button>
             </div>
@@ -1756,6 +1796,16 @@ function displayRecipes(recipes) {
 
   // Stocker les recettes pour le détail
   window._currentRecipes = recipes;
+  // Colorer les boutons ⭐ déjà en favori
+  setTimeout(() => {
+    recipes.forEach((r, i) => {
+      const btn = document.getElementById('favbtn-' + i);
+      if (btn && isFavIA(i)) {
+        btn.style.color = '#f59e0b';
+        btn.style.borderColor = '#f59e0b';
+      }
+    });
+  }, 50);
 }
 
 function addRecipeToShopping(index) {
@@ -1983,6 +2033,7 @@ window.showPage = function(name, btn) {
   }
   if (name === 'shopping') renderShoppingList();
   if (name === 'community') loadCommunity();
+  if (name === 'favorites') { renderFavorites(); }
   if (name === 'settings') {
     renderTools();
     const user = JSON.parse(localStorage.getItem('auth_user') || '{}');
@@ -2062,8 +2113,8 @@ function renderCommunity() {
           <button class="community-btn" onclick="toggleComments('${cr.id}')">
             💬 ${cr.comments.length}
           </button>
-          <button class="community-btn saved" onclick="saveToCookbook(${ci})">
-            📥 Sauvegarder
+          <button class="community-btn ${isFavCommunity(cr.id) ? 'liked' : ''}" id="cfavbtn-${cr.id}" onclick="toggleCommunityFavorite(${ci}, '${cr.id}')">
+            ⭐ ${isFavCommunity(cr.id) ? 'Favori' : 'Favoris'}
           </button>
           <button class="community-btn" onclick="showCommunityDetail(${ci})">
             👁️ Voir la recette
@@ -2257,6 +2308,175 @@ async function submitShareModal() {
       loadCommunity();
     } else { showToast(data.error || 'Erreur', 'error'); }
   } catch(e) { showToast('Erreur réseau', 'error'); }
+}
+
+// ============================
+// FAVORIS
+// ============================
+
+let favorites = JSON.parse(localStorage.getItem('favorites') || '[]');
+// format: { id, type:'ia'|'community', recipe:{...}, source_id, added_at }
+
+function saveFavorites() {
+  localStorage.setItem('favorites', JSON.stringify(favorites));
+  syncToServer('recipes', window._currentRecipes || []); // keep server in sync
+  updateFavBadge();
+}
+
+function updateFavBadge() {
+  // optionally update nav badge
+}
+
+function isFavIA(index) {
+  const r = window._currentRecipes && window._currentRecipes[index];
+  if (!r) return false;
+  return favorites.some(f => f.type === 'ia' && f.recipe.name === r.name);
+}
+
+function isFavCommunity(communityId) {
+  return favorites.some(f => f.type === 'community' && f.source_id === communityId);
+}
+
+function toggleIAFavorite(index, btn) {
+  const r = window._currentRecipes && window._currentRecipes[index];
+  if (!r) return;
+  const existIdx = favorites.findIndex(f => f.type === 'ia' && f.recipe.name === r.name);
+  if (existIdx >= 0) {
+    favorites.splice(existIdx, 1);
+    if (btn) { btn.style.color = ''; btn.style.borderColor = ''; btn.title = 'Ajouter aux favoris'; }
+    showToast('Retiré des favoris', 'success');
+  } else {
+    favorites.push({ id: 'ia_' + Date.now(), type: 'ia', recipe: r, source_id: null, added_at: new Date().toISOString() });
+    if (btn) { btn.style.color = '#f59e0b'; btn.style.borderColor = '#f59e0b'; btn.title = 'Retirer des favoris'; }
+    showToast('⭐ Ajouté aux favoris !', 'success');
+  }
+  saveFavorites();
+}
+
+function toggleCommunityFavorite(ci, communityId) {
+  const cr = communityRecipes[ci];
+  if (!cr) return;
+  const existIdx = favorites.findIndex(f => f.type === 'community' && f.source_id === communityId);
+  if (existIdx >= 0) {
+    favorites.splice(existIdx, 1);
+    showToast('Retiré des favoris', 'success');
+  } else {
+    favorites.push({ id: 'com_' + communityId, type: 'community', recipe: cr.recipe, source_id: communityId, author_name: cr.author_name, added_at: new Date().toISOString() });
+    showToast('⭐ Ajouté aux favoris !', 'success');
+  }
+  saveFavorites();
+  renderCommunity();
+}
+
+let currentFavTab = 'all';
+function switchFavTab(tab, btn) {
+  currentFavTab = tab;
+  document.querySelectorAll('.fav-tab').forEach(t => t.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderFavorites();
+}
+
+function renderFavorites() {
+  const grid = document.getElementById('favoritesGrid');
+  if (!grid) return;
+
+  let toShow = favorites;
+  if (currentFavTab === 'ia') toShow = favorites.filter(f => f.type === 'ia');
+  if (currentFavTab === 'community') toShow = favorites.filter(f => f.type === 'community');
+
+  if (toShow.length === 0) {
+    const msg = currentFavTab === 'ia'
+      ? 'Aucune recette IA en favori.<br/>Like des recettes depuis l\'onglet Recettes !'
+      : currentFavTab === 'community'
+        ? 'Aucune recette de la communauté en favori.<br/>Like des recettes depuis l\'onglet Communauté !'
+        : 'Aucun favori pour l\'instant.<br/>Like des recettes IA ou de la communauté !';
+    grid.innerHTML = `<div class="fav-empty" style="grid-column:1/-1"><div class="icon">⭐</div><p>${msg}</p></div>`;
+    return;
+  }
+
+  grid.innerHTML = toShow.map((fav, fi) => {
+    const r = fav.recipe;
+    const label = fav.type === 'ia' ? '🤖 IA' : '🌍 ' + (fav.author_name || 'Communauté');
+    return `
+      <div class="fav-card">
+        <div class="fav-star-badge">${label}</div>
+        <div style="font-size:2rem;margin-bottom:0.5rem">${r.emoji || '🍳'}</div>
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.05rem;margin-bottom:0.3rem">${escHtml(r.name)}</div>
+        <div style="color:var(--muted);font-size:0.85rem;line-height:1.5;margin-bottom:0.75rem">${escHtml(r.description || '')}</div>
+        <div class="recipe-meta" style="margin-bottom:0.75rem">
+          ${r.time ? `<span class="recipe-badge badge-time">⏱ ${escHtml(r.time)}</span>` : ''}
+          ${r.difficulty ? `<span class="recipe-badge badge-diff">📊 ${escHtml(r.difficulty)}</span>` : ''}
+        </div>
+        <div class="fav-card-actions">
+          <button class="fav-btn" onclick="showFavDetail(${fi})">👁️ Voir</button>
+          <button class="fav-btn remove" onclick="removeFavorite(${fi})">✕ Retirer</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function removeFavorite(fi) {
+  const toShow = currentFavTab === 'all' ? favorites
+    : currentFavTab === 'ia' ? favorites.filter(f => f.type === 'ia')
+    : favorites.filter(f => f.type === 'community');
+  const fav = toShow[fi];
+  if (!fav) return;
+  const realIdx = favorites.indexOf(fav);
+  if (realIdx >= 0) favorites.splice(realIdx, 1);
+  saveFavorites();
+  renderFavorites();
+  showToast('Retiré des favoris', 'success');
+}
+
+function showFavDetail(fi) {
+  const toShow = currentFavTab === 'all' ? favorites
+    : currentFavTab === 'ia' ? favorites.filter(f => f.type === 'ia')
+    : favorites.filter(f => f.type === 'community');
+  const fav = toShow[fi];
+  if (!fav) return;
+  const r = fav.recipe;
+  const grid = document.getElementById('favoritesGrid');
+  grid.innerHTML = `
+    <div style="grid-column:1/-1">
+      <button class="btn-back" style="margin-bottom:1.5rem" onclick="renderFavorites()">← Retour</button>
+      <div class="recipe-detail show">
+        <div class="recipe-detail-header">
+          <div class="recipe-detail-emoji">${r.emoji || '🍳'}</div>
+          <div>
+            <div class="recipe-detail-title">${escHtml(r.name)}</div>
+            <div class="recipe-detail-desc">${escHtml(r.description || '')}</div>
+            <div class="recipe-meta" style="margin-top:0.75rem">
+              ${r.time ? `<span class="recipe-badge badge-time">⏱ ${escHtml(r.time)}</span>` : ''}
+              ${r.difficulty ? `<span class="recipe-badge badge-diff">📊 ${escHtml(r.difficulty)}</span>` : ''}
+            </div>
+            ${fav.author_name ? `<div style="color:var(--muted);font-size:0.82rem;margin-top:0.4rem">par ${escHtml(fav.author_name)}</div>` : ''}
+          </div>
+        </div>
+        ${r.ingredients && r.ingredients.length ? `
+        <div class="ingredients-section">
+          <div class="detail-section-title">🥕 Ingrédients</div>
+          <div class="ingredient-list">
+            ${r.ingredients.map(ing => `
+              <div class="ingredient-item ${ing.have !== false ? 'have' : 'missing'}">
+                <div class="ingredient-dot"></div>
+                <div class="ingredient-name">${escHtml(typeof ing === 'string' ? ing : ing.name)}</div>
+                ${typeof ing === 'object' && ing.quantity ? `<div class="ingredient-qty">${escHtml(ing.quantity)}</div>` : ''}
+              </div>`).join('')}
+          </div>
+        </div>` : ''}
+        ${r.steps && r.steps.length ? `
+        <div class="steps-section">
+          <div class="detail-section-title">👨‍🍳 Étapes</div>
+          <div class="steps-list">
+            ${r.steps.map((step, i) => `
+              <div class="step-item">
+                <div class="step-num">${i+1}</div>
+                <div class="step-text">${escHtml(step)}</div>
+              </div>`).join('')}
+          </div>
+        </div>` : ''}
+      </div>
+    </div>`;
 }
 
 // INIT
