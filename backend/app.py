@@ -6,8 +6,47 @@ import hashlib
 import uuid
 from datetime import datetime
 import pg8000
-import urllib.parse
+import threading
 
+app = Flask(__name__)
+CORS(app)
+
+# ─────────────────────────────────────────────
+#  CACHE LOCAL (fichier JSON sur Railway)
+#  Rempli depuis Supabase au démarrage,
+#  remis à zéro à chaque redémarrage.
+# ─────────────────────────────────────────────
+
+CACHE_FILE = "cache.json"
+cache_lock = threading.Lock()
+
+EMPTY_CACHE = {
+    "users": {},       # username → {id, username, name, password_hash, created_at}
+    "sessions": {},    # token    → username
+    "user_data": {}    # username → {fridge_items, shopping_list, recipes, settings}
+}
+
+def load_cache():
+    """Charge le cache depuis le fichier local (repart vide si absent)."""
+    if os.path.exists(CACHE_FILE):
+        try:
+            with open(CACHE_FILE, "r") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return json.loads(json.dumps(EMPTY_CACHE))
+
+def save_cache(cache):
+    """Écrit le cache sur disque."""
+    with open(CACHE_FILE, "w") as f:
+        json.dump(cache, f)
+
+# Cache global chargé en mémoire
+cache = load_cache()
+
+# ─────────────────────────────────────────────
+#  CONNEXION SUPABASE
+# ─────────────────────────────────────────────
 
 def get_db():
     return pg8000.connect(
@@ -18,60 +57,6 @@ def get_db():
         password="Frigo$2024#Kx9mP",
         ssl_context=True
     )
-    return pg8000.connect(
-        host=db_host,
-        port=db_port,
-        database=db_name,
-        user=db_user,
-        password=db_password,
-        ssl_context=True
-    )
-
-
-app = Flask(__name__)
-CORS(app)
-
-
-
-
-
-    
-
-    # Séparer le schéma
-    scheme, rest = url.split("://", 1)
-
-    # Séparer userinfo (@dernier) du host
-    at_idx = rest.rfind("@")
-    userinfo = rest[:at_idx]
-    hostpart = rest[at_idx + 1:]
-
-    # Séparer user et password (premier ":")
-    colon_idx = userinfo.index(":")
-    db_user = urllib.parse.unquote(userinfo[:colon_idx])
-    db_password = urllib.parse.unquote(userinfo[colon_idx + 1:])
-
-    # Séparer host:port/dbname
-    slash_idx = hostpart.index("/")
-    host_port = hostpart[:slash_idx]
-    db_name = hostpart[slash_idx + 1:]
-
-    if ":" in host_port:
-        db_host, db_port_str = host_port.rsplit(":", 1)
-        db_port = int(db_port_str)
-    else:
-        db_host = host_port
-        db_port = 5432
-
-    conn = pg8000.connect(
-        host=db_host,
-        port=db_port,
-        database=db_name,
-        user=db_user,
-        password=db_password,
-        ssl_context=True
-    )
-    conn.autocommit = False
-    return conn
 
 def dict_row(cur, row):
     if row is None:
@@ -84,6 +69,10 @@ def dict_rows(cur, rows):
         return []
     cols = [d[0] for d in cur.description]
     return [dict(zip(cols, row)) for row in rows]
+
+# ─────────────────────────────────────────────
+#  INIT : création des tables + remplissage cache
+# ─────────────────────────────────────────────
 
 def init_db():
     conn = get_db()
@@ -114,33 +103,62 @@ def init_db():
         )
     """)
     conn.commit()
+
+    # ── Remplissage du cache depuis Supabase ──
+    global cache
+    with cache_lock:
+        cache = json.loads(json.dumps(EMPTY_CACHE))
+
+        cur.execute("SELECT * FROM users")
+        for row in dict_rows(cur, cur.fetchall()):
+            cache["users"][row["username"]] = row
+
+        cur.execute("SELECT * FROM sessions")
+        for row in dict_rows(cur, cur.fetchall()):
+            cache["sessions"][row["token"]] = row["username"]
+
+        cur.execute("SELECT * FROM user_data")
+        for row in dict_rows(cur, cur.fetchall()):
+            cache["user_data"][row["username"]] = {
+                "fridge_items": json.loads(row["fridge_items"] or "[]"),
+                "shopping_list": json.loads(row["shopping_list"] or "[]"),
+                "recipes":       json.loads(row["recipes"] or "[]"),
+                "settings":      json.loads(row["settings"] or "{}")
+            }
+
+        save_cache(cache)
+
     cur.close()
     conn.close()
+    print(f"DB initialized — {len(cache['users'])} users chargés dans le cache")
 
 try:
     init_db()
-    print("DB initialized")
 except Exception as e:
     print(f"DB init error: {e}")
+
+# ─────────────────────────────────────────────
+#  HELPERS
+# ─────────────────────────────────────────────
 
 def hash_password(password):
     return hashlib.sha256(password.encode()).hexdigest()
 
 def get_user_by_token(token):
-    try:
-        conn = get_db()
-        cur = conn.cursor()
-        cur.execute("SELECT username FROM sessions WHERE token = %s", (token,))
-        session = dict_row(cur, cur.fetchone())
-        if not session:
-            cur.close(); conn.close()
+    with cache_lock:
+        username = cache["sessions"].get(token)
+        if not username:
             return None
-        cur.execute("SELECT * FROM users WHERE username = %s", (session['username'],))
-        user = dict_row(cur, cur.fetchone())
-        cur.close(); conn.close()
-        return user
-    except:
-        return None
+        return cache["users"].get(username)
+
+def supabase_write(fn):
+    """Lance fn() dans un thread pour ne pas bloquer la réponse."""
+    t = threading.Thread(target=fn, daemon=True)
+    t.start()
+
+# ─────────────────────────────────────────────
+#  PRODUITS
+# ─────────────────────────────────────────────
 
 def get_product_info(barcode):
     import urllib.request
@@ -163,67 +181,113 @@ def get_product_info(barcode):
         print(f"API error: {e}")
     return None
 
+# ─────────────────────────────────────────────
+#  AUTH
+# ─────────────────────────────────────────────
+
 @app.route("/api/auth/register", methods=["POST"])
 def register():
     data = request.json
     username = (data.get("username") or data.get("email") or "").strip().lower()
     password = data.get("password") or ""
     name = (data.get("name") or "").strip()
+
     if not username or not password:
         return jsonify({"success": False, "error": "Identifiant et mot de passe requis"}), 400
     if len(password) < 4:
         return jsonify({"success": False, "error": "Mot de passe trop court (4 caractères minimum)"}), 400
-    try:
-        conn = get_db()
-        cur = conn.cursor()
-        cur.execute("SELECT id FROM users WHERE username = %s", (username,))
-        if dict_row(cur, cur.fetchone()):
-            cur.close(); conn.close()
+
+    with cache_lock:
+        if username in cache["users"]:
             return jsonify({"success": False, "error": "Cet identifiant est déjà utilisé"}), 409
+
         user_id = str(uuid.uuid4())
-        cur.execute("INSERT INTO users (id, username, name, password_hash, created_at) VALUES (%s, %s, %s, %s, %s)",
-            (user_id, username, name or username, hash_password(password), datetime.now().isoformat()))
-        cur.execute("INSERT INTO user_data (username) VALUES (%s) ON CONFLICT (username) DO NOTHING", (username,))
         token = str(uuid.uuid4())
-        cur.execute("INSERT INTO sessions (token, username, created_at) VALUES (%s, %s, %s)",
-            (token, username, datetime.now().isoformat()))
-        conn.commit(); cur.close(); conn.close()
-        return jsonify({"success": True, "token": token, "user": {"email": username, "name": name or username}})
-    except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        now = datetime.now().isoformat()
+        user = {
+            "id": user_id, "username": username,
+            "name": name or username,
+            "password_hash": hash_password(password),
+            "created_at": now
+        }
+        cache["users"][username] = user
+        cache["sessions"][token] = username
+        cache["user_data"][username] = {
+            "fridge_items": [], "shopping_list": [],
+            "recipes": [], "settings": {}
+        }
+        save_cache(cache)
+
+    # Écriture Supabase en arrière-plan
+    def write_to_supabase():
+        try:
+            conn = get_db(); cur = conn.cursor()
+            cur.execute(
+                "INSERT INTO users (id, username, name, password_hash, created_at) VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                (user_id, username, name or username, hash_password(password), now))
+            cur.execute(
+                "INSERT INTO user_data (username) VALUES (%s) ON CONFLICT DO NOTHING", (username,))
+            cur.execute(
+                "INSERT INTO sessions (token, username, created_at) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
+                (token, username, now))
+            conn.commit(); cur.close(); conn.close()
+        except Exception as e:
+            print(f"Supabase register error: {e}")
+
+    supabase_write(write_to_supabase)
+    return jsonify({"success": True, "token": token, "user": {"email": username, "name": name or username}})
+
 
 @app.route("/api/auth/login", methods=["POST"])
 def login():
     data = request.json
     username = (data.get("username") or data.get("email") or "").strip().lower()
     password = data.get("password") or ""
+
     if not username or not password:
         return jsonify({"success": False, "error": "Identifiant et mot de passe requis"}), 400
-    try:
-        conn = get_db()
-        cur = conn.cursor()
-        cur.execute("SELECT * FROM users WHERE username = %s", (username,))
-        user = dict_row(cur, cur.fetchone())
-        if not user or user['password_hash'] != hash_password(password):
-            cur.close(); conn.close()
+
+    with cache_lock:
+        user = cache["users"].get(username)
+        if not user or user["password_hash"] != hash_password(password):
             return jsonify({"success": False, "error": "Identifiant ou mot de passe incorrect"}), 401
+
         token = str(uuid.uuid4())
-        cur.execute("INSERT INTO sessions (token, username, created_at) VALUES (%s, %s, %s)",
-            (token, username, datetime.now().isoformat()))
-        conn.commit(); cur.close(); conn.close()
-        return jsonify({"success": True, "token": token, "user": {"email": username, "name": user['name']}})
-    except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        cache["sessions"][token] = username
+        save_cache(cache)
+
+    def write_to_supabase():
+        try:
+            conn = get_db(); cur = conn.cursor()
+            cur.execute(
+                "INSERT INTO sessions (token, username, created_at) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
+                (token, username, datetime.now().isoformat()))
+            conn.commit(); cur.close(); conn.close()
+        except Exception as e:
+            print(f"Supabase login error: {e}")
+
+    supabase_write(write_to_supabase)
+    return jsonify({"success": True, "token": token, "user": {"email": username, "name": user["name"]}})
+
 
 @app.route("/api/auth/logout", methods=["POST"])
 def logout():
     token = request.headers.get("Authorization", "").replace("Bearer ", "")
-    try:
-        conn = get_db(); cur = conn.cursor()
-        cur.execute("DELETE FROM sessions WHERE token = %s", (token,))
-        conn.commit(); cur.close(); conn.close()
-    except: pass
+    with cache_lock:
+        cache["sessions"].pop(token, None)
+        save_cache(cache)
+
+    def write_to_supabase():
+        try:
+            conn = get_db(); cur = conn.cursor()
+            cur.execute("DELETE FROM sessions WHERE token = %s", (token,))
+            conn.commit(); cur.close(); conn.close()
+        except Exception as e:
+            print(f"Supabase logout error: {e}")
+
+    supabase_write(write_to_supabase)
     return jsonify({"success": True})
+
 
 @app.route("/api/auth/me", methods=["GET"])
 def me():
@@ -231,7 +295,11 @@ def me():
     user = get_user_by_token(token)
     if not user:
         return jsonify({"success": False, "error": "Non connecté"}), 401
-    return jsonify({"success": True, "user": {"email": user['username'], "name": user['name']}})
+    return jsonify({"success": True, "user": {"email": user["username"], "name": user["name"]}})
+
+# ─────────────────────────────────────────────
+#  USER DATA (frigo, courses, recettes, réglages)
+# ─────────────────────────────────────────────
 
 @app.route("/api/userdata/<key>", methods=["GET"])
 def get_userdata(key):
@@ -239,18 +307,18 @@ def get_userdata(key):
     user = get_user_by_token(token)
     if not user:
         return jsonify({"success": False, "error": "Non connecté"}), 401
-    allowed = ['fridge_items', 'shopping_list', 'recipes', 'settings']
+
+    allowed = ["fridge_items", "shopping_list", "recipes", "settings"]
     if key not in allowed:
         return jsonify({"success": False, "error": "Clé non autorisée"}), 400
-    try:
-        conn = get_db(); cur = conn.cursor()
-        cur.execute(f"SELECT {key} FROM user_data WHERE username = %s", (user['username'],))
-        row = dict_row(cur, cur.fetchone())
-        cur.close(); conn.close()
-        value = json.loads(row[key]) if row and row[key] else ([] if key != 'settings' else {})
-        return jsonify({"success": True, "data": value})
-    except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+
+    with cache_lock:
+        udata = cache["user_data"].get(user["username"], {})
+        default = {} if key == "settings" else []
+        value = udata.get(key, default)
+
+    return jsonify({"success": True, "data": value})
+
 
 @app.route("/api/userdata/<key>", methods=["POST"])
 def set_userdata(key):
@@ -258,19 +326,38 @@ def set_userdata(key):
     user = get_user_by_token(token)
     if not user:
         return jsonify({"success": False, "error": "Non connecté"}), 401
-    allowed = ['fridge_items', 'shopping_list', 'recipes', 'settings']
+
+    allowed = ["fridge_items", "shopping_list", "recipes", "settings"]
     if key not in allowed:
         return jsonify({"success": False, "error": "Clé non autorisée"}), 400
-    try:
-        data = request.json.get("data")
-        conn = get_db(); cur = conn.cursor()
-        cur.execute(
-            f"INSERT INTO user_data (username, {key}) VALUES (%s, %s) ON CONFLICT (username) DO UPDATE SET {key} = %s",
-            (user['username'], json.dumps(data), json.dumps(data)))
-        conn.commit(); cur.close(); conn.close()
-        return jsonify({"success": True})
-    except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+
+    new_data = request.json.get("data")
+    username = user["username"]
+
+    with cache_lock:
+        if username not in cache["user_data"]:
+            cache["user_data"][username] = {
+                "fridge_items": [], "shopping_list": [], "recipes": [], "settings": {}
+            }
+        cache["user_data"][username][key] = new_data
+        save_cache(cache)
+
+    def write_to_supabase():
+        try:
+            conn = get_db(); cur = conn.cursor()
+            cur.execute(
+                f"INSERT INTO user_data (username, {key}) VALUES (%s, %s) ON CONFLICT (username) DO UPDATE SET {key} = %s",
+                (username, json.dumps(new_data), json.dumps(new_data)))
+            conn.commit(); cur.close(); conn.close()
+        except Exception as e:
+            print(f"Supabase userdata error: {e}")
+
+    supabase_write(write_to_supabase)
+    return jsonify({"success": True})
+
+# ─────────────────────────────────────────────
+#  SCAN
+# ─────────────────────────────────────────────
 
 @app.route("/api/scan/<barcode>", methods=["GET"])
 def scan_product(barcode):
@@ -278,6 +365,7 @@ def scan_product(barcode):
     if product:
         return jsonify({"success": True, "product": product})
     return jsonify({"success": False, "error": "Produit non trouvé"}), 404
+
 
 @app.route("/api/scan/image", methods=["POST"])
 def scan_image():
@@ -306,16 +394,20 @@ def scan_image():
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
 
+# ─────────────────────────────────────────────
+#  HEALTH
+# ─────────────────────────────────────────────
+
 @app.route("/api/health", methods=["GET"])
 def health():
-    try:
-        conn = get_db(); cur = conn.cursor()
-        cur.execute("SELECT COUNT(*) as count FROM users")
-        result = dict_row(cur, cur.fetchone())
-        cur.close(); conn.close()
-        return jsonify({"status": "ok", "users": result['count'], "db": "supabase", "timestamp": datetime.now().isoformat()})
-    except Exception as e:
-        return jsonify({"status": "error", "error": str(e)}), 500
+    with cache_lock:
+        nb_users = len(cache["users"])
+        nb_sessions = len(cache["sessions"])
+    return jsonify({
+        "status": "ok",
+        "cache": {"users": nb_users, "sessions": nb_sessions},
+        "timestamp": datetime.now().isoformat()
+    })
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
