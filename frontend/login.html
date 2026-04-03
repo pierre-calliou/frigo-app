@@ -132,7 +132,12 @@
 
     @keyframes fadeUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
     @keyframes spin { to { transform: rotate(360deg); } }
-  </style>
+  
+    .password-wrapper { position: relative; }
+    .password-wrapper input { padding-right: 2.75rem; width: 100%; }
+    .btn-eye { position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--muted); font-size: 1rem; padding: 0; line-height: 1; transition: color 0.2s; }
+    .btn-eye:hover { color: var(--text); }
+</style>
 </head>
 <body>
 <div class="bg-glow"></div>
@@ -155,8 +160,11 @@
     </div>
     <div class="field">
       <label>Mot de passe</label>
-      <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password"
-        onkeyup="if(event.key==='Enter') submitLogin()" />
+      <div class="password-wrapper">
+        <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password"
+          onkeyup="if(event.key='Enter') submitLogin()" />
+        <button type="button" class="btn-eye" onclick="togglePassword('login-password', this)" tabindex="-1">👁️</button>
+      </div>
     </div>
     <button class="btn-submit" id="btn-login" onclick="submitLogin()">Se connecter</button>
     <div class="divider">ou</div>
@@ -177,8 +185,11 @@
     </div>
     <div class="field">
       <label>Mot de passe (6 caractères min.)</label>
-      <input type="password" id="register-password" placeholder="••••••••" autocomplete="new-password"
-        onkeyup="if(event.key==='Enter') submitRegister()" />
+      <div class="password-wrapper">
+        <input type="password" id="register-password" placeholder="••••••••" autocomplete="new-password"
+          onkeyup="if(event.key='Enter') submitRegister()" />
+        <button type="button" class="btn-eye" onclick="togglePassword('register-password', this)" tabindex="-1">👁️</button>
+      </div>
     </div>
     <button class="btn-submit" id="btn-register" onclick="submitRegister()">Créer mon compte</button>
     <div class="divider">ou</div>
@@ -306,6 +317,18 @@ async function sha256(message) {
   const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
   return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function togglePassword(inputId, btn) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  if (input.type === 'password') {
+    input.type = 'text';
+    btn.textContent = '🙈';
+  } else {
+    input.type = 'password';
+    btn.textContent = '👁️';
+  }
 }
 </script>
 </body>
