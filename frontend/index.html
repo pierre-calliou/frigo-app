@@ -478,9 +478,9 @@
         <span class="stat-num" id="statFridge">0</span>
         <span class="stat-label">Produits dans le frigo</span>
       </div>
-      <div class="stat-item">
-        <span class="stat-num">0</span>
-        <span class="stat-label">Recettes possibles</span>
+      <div class="stat-item" onclick="showPage('shopping', document.querySelector('[onclick*=shopping]'))" style="cursor:pointer">
+        <span class="stat-num" id="statShopping">0</span>
+        <span class="stat-label">Articles en courses</span>
       </div>
     </div>
   </div>
@@ -1353,6 +1353,11 @@ function renderFridge() {
 function updateStats() {
   const el = document.getElementById('statFridge');
   if (el) el.textContent = fridgeItems.length;
+  const elS = document.getElementById('statShopping');
+  if (elS) {
+    const unchecked = shoppingList.filter(i => !i.checked).length;
+    elS.textContent = unchecked;
+  }
 }
 
 // ============================
@@ -1880,6 +1885,7 @@ let shoppingList = JSON.parse(localStorage.getItem('shoppingList') || '[]');
 function saveShoppingList() {
   localStorage.setItem('shoppingList', JSON.stringify(shoppingList));
   updateShoppingBadge();
+  updateStats();
   syncToServer('shopping_list', shoppingList);
 }
 
