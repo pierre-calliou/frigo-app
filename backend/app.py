@@ -338,6 +338,51 @@ def scan_image():
         return jsonify({"success": False, "error": str(e)}), 500
 
 # ─────────────────────────────────────────────
+#  MODÉRATION IA
+# ─────────────────────────────────────────────
+import os, json as _json, re, urllib.request
+
+def moderate_content(text, content_type="recette"):
+    """Retourne (ok: bool, reason: str). Appel Anthropic."""
+    api_key = os.environ.get("ANTHROPIC_API_KEY", "")
+    if not api_key:
+        return True, ""
+    prompt = (
+        "Tu es un modérateur pour une app de cuisine familiale. "
+        "Analyse ce contenu de type '" + content_type + "' et réponds UNIQUEMENT en JSON: "
+        '{\"ok\": true, \"reason\": \"\"}. '
+        "Refuse si: spam, contenu haineux, insultes, contenu adulte, hors-sujet total. "
+        "Accepte les recettes imparfaites et commentaires constructifs. "
+        "Contenu: " + text[:500]
+    )
+    try:
+        payload = _json.dumps({
+            "model": "claude-haiku-4-5-20251001",
+            "max_tokens": 100,
+            "messages": [{"role": "user", "content": prompt}]
+        }).encode()
+        req = urllib.request.Request(
+            "https://api.anthropic.com/v1/messages",
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "x-api-key": api_key,
+                "anthropic-version": "2023-06-01"
+            },
+            method="POST"
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = _json.loads(resp.read().decode())
+            result_text = data["content"][0]["text"].strip()
+            m = re.search(r'\{.*\}', result_text, re.DOTALL)
+            if m:
+                result = _json.loads(m.group())
+                return result.get("ok", True), result.get("reason", "")
+    except Exception as e:
+        print("Moderation error:", e)
+    return True, ""
+
+# ─────────────────────────────────────────────
 #  COMMUNAUTÉ
 # ─────────────────────────────────────────────
 
@@ -372,6 +417,10 @@ def post_community():
         recipe = request.json.get("recipe")
         if not recipe:
             return jsonify({"success": False, "error": "Recette manquante"}), 400
+        recipe_text = str(recipe.get("name","")) + " " + str(recipe.get("description","")) + " " + " ".join(recipe.get("steps",[]) if isinstance(recipe.get("steps",[]), list) else [])
+        ok_mod, reason_mod = moderate_content(recipe_text, "recette")
+        if not ok_mod:
+            return jsonify({"success": False, "error": "Recette refusée par la modération : " + (reason_mod or "contenu inapproprié")}), 400
         recipe_id = str(uuid.uuid4())
         now = datetime.now().isoformat()
         conn = get_db(); cur = conn.cursor()
@@ -419,6 +468,9 @@ def comment_community(recipe_id):
         text = (request.json.get("text") or "").strip()
         if not text:
             return jsonify({"success": False, "error": "Commentaire vide"}), 400
+        ok_mod, reason_mod = moderate_content(text, "commentaire")
+        if not ok_mod:
+            return jsonify({"success": False, "error": "Commentaire refusé par la modération : " + (reason_mod or "contenu inapproprié")}), 400
         conn = get_db(); cur = conn.cursor()
         cur.execute("SELECT comments FROM community_recipes WHERE id = %s", (recipe_id,))
         row = dict_row(cur, cur.fetchone())
