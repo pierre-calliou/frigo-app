@@ -291,6 +291,20 @@
 
     /* LISTE DE COURSES */
     #page-shopping { padding: 64px 0 0; }
+
+    .shopping-add-form { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
+    .shopping-add-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .shopping-add-input { flex: 2; min-width: 120px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 0.6rem 0.9rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.875rem; outline: none; transition: border 0.2s; }
+    .shopping-add-input:focus { border-color: var(--accent); }
+    .shopping-add-qty { width: 70px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 0.6rem 0.9rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.875rem; outline: none; transition: border 0.2s; text-align: center; }
+    .shopping-add-qty:focus { border-color: var(--accent); }
+    .shopping-add-unit { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 0.6rem 0.7rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.82rem; outline: none; cursor: pointer; }
+    .shopping-add-btn { background: var(--accent); color: var(--bg); border: none; border-radius: 10px; padding: 0.6rem 1.1rem; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.875rem; cursor: pointer; white-space: nowrap; transition: all 0.2s; }
+    .shopping-add-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 15px rgba(74,222,128,0.3); }
+    .shopping-qty { font-size: 0.8rem; color: var(--accent); background: rgba(74,222,128,0.1); border: 1px solid rgba(74,222,128,0.2); border-radius: 6px; padding: 0.15rem 0.5rem; white-space: nowrap; cursor: pointer; transition: all 0.2s; }
+    .shopping-qty:hover { border-color: var(--accent); }
+    .shopping-qty-merged { color: var(--accent3); background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3); }
+
     .shopping-layout { max-width: 700px; margin: 0 auto; padding: 2.5rem 2rem; }
     .shopping-empty { text-align: center; padding: 5rem 2rem; color: var(--muted); }
     .shopping-empty .icon { font-size: 3rem; opacity: 0.4; margin-bottom: 1rem; }
@@ -741,6 +755,25 @@
       <div>
         <div class="section-title">🛒 Liste de courses</div>
         <div class="section-sub">Ingrédients manquants de tes recettes</div>
+      </div>
+    </div>
+    <div class="shopping-add-form">
+      <div style="font-size:0.82rem;color:var(--muted);margin-bottom:0.6rem">➕ Ajouter un article</div>
+      <div class="shopping-add-row">
+        <input class="shopping-add-input" id="shoppingAddName" placeholder="Ex: Farine, Lait, Oeufs..." onkeydown="if(event.key==='Enter')addManualShoppingItem()" />
+        <input class="shopping-add-qty" id="shoppingAddQty" type="number" min="0" step="0.1" placeholder="Qté" />
+        <select class="shopping-add-unit" id="shoppingAddUnit">
+          <option value="pcs">pcs</option>
+          <option value="g">g</option>
+          <option value="kg">kg</option>
+          <option value="ml">ml</option>
+          <option value="L">L</option>
+          <option value="cl">cl</option>
+          <option value="càs">càs</option>
+          <option value="càc">càc</option>
+          <option value="pincée">pincée</option>
+        </select>
+        <button class="shopping-add-btn" onclick="addManualShoppingItem()">+ Ajouter</button>
       </div>
     </div>
     <div class="shopping-actions">
@@ -2008,20 +2041,128 @@ function updateShoppingBadge() {
   if (badge) { badge.textContent = unchecked; badge.style.display = unchecked > 0 ? 'inline' : 'none'; }
 }
 
+// Parseur de quantité : "100 g" → { num: 100, unit: "g" }
+function parseShoppingQty(qtyStr) {
+  if (!qtyStr && qtyStr !== 0) return { num: 1, unit: 'pcs' };
+  const s = String(qtyStr).trim();
+  const m = s.match(/^([0-9]+(?:[.,][0-9]+)?)\s*(.*)$/);
+  if (m) {
+    const num = parseFloat(m[1].replace(',', '.'));
+    const unit = m[2].trim() || 'pcs';
+    return { num: isNaN(num) ? 1 : num, unit };
+  }
+  return { num: 1, unit: s || 'pcs' };
+}
+
+// Formateur : { num: 150, unit: "g" } → "150 g"
+function formatShoppingQty(num, unit) {
+  const n = Math.round(num * 10) / 10;
+  if (!unit || unit === 'pcs') return n <= 1 ? '' : n + ' pcs';
+  return n + ' ' + unit;
+}
+
+// Vérifie si deux unités sont compatibles pour fusionner (même famille)
+function unitsCompatible(u1, u2) {
+  const weightUnits = ['g', 'kg'];
+  const volUnits = ['ml', 'l', 'L', 'cl', 'dl'];
+  const same = (arr) => arr.includes(u1.toLowerCase()) && arr.includes(u2.toLowerCase());
+  return u1 === u2 || same(weightUnits) || same(volUnits);
+}
+
+// Convertit en unité de base (g pour poids, ml pour volume)
+function toBaseUnit(num, unit) {
+  const u = unit.toLowerCase();
+  if (u === 'kg') return { num: num * 1000, unit: 'g' };
+  if (u === 'l') return { num: num * 1000, unit: 'ml' };
+  if (u === 'cl') return { num: num * 10, unit: 'ml' };
+  if (u === 'dl') return { num: num * 100, unit: 'ml' };
+  return { num, unit };
+}
+
+// Convertit depuis base vers unité la plus lisible
+function fromBaseUnit(num, baseUnit) {
+  if (baseUnit === 'g' && num >= 1000) return { num: Math.round(num / 100) / 10, unit: 'kg' };
+  if (baseUnit === 'ml' && num >= 1000) return { num: Math.round(num / 100) / 10, unit: 'L' };
+  return { num: Math.round(num * 10) / 10, unit: baseUnit };
+}
+
 function addToShoppingList(ingredients, recipeName) {
   let added = 0;
   ingredients.forEach(ing => {
-    if (!ing.have) {
-      // Éviter les doublons
-      const exists = shoppingList.find(i => i.name.toLowerCase() === ing.name.toLowerCase());
-      if (!exists) {
-        shoppingList.push({ id: Date.now() + Math.random(), name: ing.name, quantity: ing.quantity, recipe: recipeName, checked: false });
-        added++;
+    if (ing.have === true) return; // déjà dans le frigo → skip
+    const ingName = (ing.name || '').trim();
+    if (!ingName) return;
+
+    const { num: newNum, unit: newUnit } = parseShoppingQty(ing.quantity);
+    const exists = shoppingList.find(i => i.name.toLowerCase() === ingName.toLowerCase());
+
+    if (exists) {
+      // Fusionner les quantités si unités compatibles
+      const { num: exNum, unit: exUnit } = parseShoppingQty(exists.quantity);
+      if (unitsCompatible(exUnit, newUnit)) {
+        const base1 = toBaseUnit(exNum, exUnit);
+        const base2 = toBaseUnit(newNum, newUnit);
+        if (base1.unit === base2.unit) {
+          const merged = fromBaseUnit(base1.num + base2.num, base1.unit);
+          exists.quantity = formatShoppingQty(merged.num, merged.unit) || exists.quantity;
+          exists.merged = true;
+          exists.recipe = exists.recipe === recipeName ? recipeName : (exists.recipe + ' + ' + recipeName);
+        }
+        // si unités compatibles mais base différente (ex: g+kg) → déjà géré ci-dessus
       }
+      // Si unités incompatibles → on laisse l'existant, pas de doublon quand même
+      added++; // on compte quand même comme "traité"
+    } else {
+      shoppingList.push({
+        id: Date.now() + Math.random(),
+        name: ingName,
+        quantity: formatShoppingQty(newNum, newUnit) || (ing.quantity || ''),
+        recipe: recipeName,
+        checked: false,
+        merged: false
+      });
+      added++;
     }
   });
   saveShoppingList();
   return added;
+}
+
+// Ajout manuel depuis le formulaire de la page Courses
+function addManualShoppingItem() {
+  const nameEl = document.getElementById('shoppingAddName');
+  const qtyEl = document.getElementById('shoppingAddQty');
+  const unitEl = document.getElementById('shoppingAddUnit');
+  const name = (nameEl ? nameEl.value : '').trim();
+  if (!name) { showToast('Entre un nom de produit', 'error'); return; }
+  const qtyNum = qtyEl ? parseFloat(qtyEl.value) || 1 : 1;
+  const unit = unitEl ? unitEl.value : 'pcs';
+  const qtyStr = formatShoppingQty(qtyNum, unit) || String(qtyNum);
+
+  // Fusionner si l'article existe déjà
+  const exists = shoppingList.find(i => i.name.toLowerCase() === name.toLowerCase());
+  if (exists) {
+    const { num: exNum, unit: exUnit } = parseShoppingQty(exists.quantity);
+    const { num: newNum, unit: newUnit } = parseShoppingQty(qtyStr);
+    if (unitsCompatible(exUnit, newUnit)) {
+      const base1 = toBaseUnit(exNum, exUnit);
+      const base2 = toBaseUnit(newNum, newUnit);
+      if (base1.unit === base2.unit) {
+        const merged = fromBaseUnit(base1.num + base2.num, base1.unit);
+        exists.quantity = formatShoppingQty(merged.num, merged.unit) || exists.quantity;
+        exists.merged = true;
+      }
+    }
+    showToast('Quantité mise à jour pour ' + name + ' !', 'success');
+  } else {
+    shoppingList.push({ id: Date.now() + Math.random(), name, quantity: qtyStr, recipe: 'Manuel', checked: false, merged: false });
+    showToast('➕ ' + name + ' ajouté !', 'success');
+  }
+
+  saveShoppingList();
+  renderShoppingList();
+  if (nameEl) nameEl.value = '';
+  if (qtyEl) qtyEl.value = '';
 }
 
 function renderShoppingList() {
@@ -2051,7 +2192,7 @@ function renderShoppingList() {
               ${item.checked ? '✓' : ''}
             </div>
             <div class="shopping-name">${item.name}</div>
-            <div class="shopping-qty">${item.quantity}</div>
+            <div class="shopping-qty ${item.merged ? 'shopping-qty-merged' : ''}" title="${item.merged ? 'Quantité cumulée de plusieurs recettes' : ''}">${item.quantity}${item.merged ? ' ✦' : ''}</div>
             <button class="btn-remove-shopping" onclick="removeShoppingItem(${item.id})">✕</button>
           </div>
         `).join('')}
