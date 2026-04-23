@@ -36,6 +36,7 @@
     .nav-username { font-size: 0.85rem; color: var(--muted); }
     .nav-logout { background: none; border: 1px solid var(--border); color: var(--muted); cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; padding: 0.4rem 0.85rem; border-radius: 8px; transition: all 0.2s; }
     .nav-logout:hover { border-color: var(--danger); color: var(--danger); }
+    .nav-settings-btn { font-size: 1.1rem; padding: 0.45rem 0.6rem; border-radius: 8px; margin-left: 0.25rem; }
 
     /* PAGES */
     .page { display: none; min-height: 100vh; padding-top: 64px; }
@@ -292,6 +293,15 @@
     /* LISTE DE COURSES */
     #page-shopping { padding: 64px 0 0; }
 
+
+    .shopping-autocomplete { position: absolute; z-index: 200; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,0.4); max-height: 240px; overflow-y: auto; width: 100%; left: 0; top: 100%; margin-top: 3px; }
+    .shopping-autocomplete-item { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.9rem; cursor: pointer; transition: background 0.15s; font-size: 0.875rem; }
+    .shopping-autocomplete-item:hover { background: var(--surface2); }
+    .shopping-autocomplete-thumb { width: 32px; height: 32px; border-radius: 6px; object-fit: contain; background: var(--surface2); flex-shrink: 0; }
+    .shopping-autocomplete-name { font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .shopping-autocomplete-brand { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+    .shopping-add-wrapper { position: relative; flex: 2; min-width: 120px; }
+
     .shopping-add-form { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
     .shopping-add-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
     .shopping-add-input { flex: 2; min-width: 120px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 0.6rem 0.9rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.875rem; outline: none; transition: border 0.2s; }
@@ -353,6 +363,25 @@
     .stats-legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
     .stats-tip { background: rgba(74,222,128,0.08); border: 1px solid rgba(74,222,128,0.2); border-radius: 12px; padding: 1rem 1.25rem; font-size: 0.88rem; color: var(--text); line-height: 1.6; }
     .stats-tip-icon { font-size: 1.2rem; margin-bottom: 0.3rem; }
+
+
+    /* JOURNAL GASPILLAGE */
+    .journal-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.5rem; margin-bottom: 1.5rem; }
+    .journal-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.05rem; margin-bottom: 0.25rem; }
+    .journal-sub { color: var(--muted); font-size: 0.82rem; margin-bottom: 1.25rem; }
+    .journal-q { margin-bottom: 1.1rem; }
+    .journal-q-label { font-size: 0.88rem; color: var(--text); margin-bottom: 0.5rem; }
+    .journal-slider { width: 100%; accent-color: var(--accent); height: 4px; cursor: pointer; }
+    .journal-slider-val { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.1rem; color: var(--accent); margin-left: 0.5rem; }
+    .journal-note { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 0.6rem 0.9rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.875rem; outline: none; resize: none; transition: border 0.2s; }
+    .journal-note:focus { border-color: var(--accent); }
+    .journal-submit { background: var(--accent); color: var(--bg); border: none; border-radius: 10px; padding: 0.7rem 1.5rem; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.9rem; cursor: pointer; transition: all 0.2s; margin-top: 0.5rem; }
+    .journal-submit:hover { transform: translateY(-1px); box-shadow: 0 4px 15px rgba(74,222,128,0.3); }
+    .journal-already { background: rgba(74,222,128,0.08); border: 1px solid rgba(74,222,128,0.2); border-radius: 12px; padding: 1rem 1.25rem; font-size: 0.9rem; color: var(--accent); }
+    .journal-history-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+    .journal-history-date { color: var(--muted); min-width: 80px; font-size: 0.8rem; }
+    .journal-waste-score { font-family: 'Syne', sans-serif; font-weight: 700; color: var(--accent3); }
+    .waste-chart-bar { height: 10px; border-radius: 100px; background: var(--accent3); transition: width 0.5s; }
 
     /* FAVORIS */
     #page-favorites { padding: 64px 0 0; }
@@ -502,11 +531,11 @@
     <button class="nav-link" onclick="showPage('recipes',this)">🍳 Recettes</button>
     <button class="nav-link" onclick="showPage('stats',this)">📊 Stats</button>
     <button class="nav-link" onclick="showPage('chat',this)">🤖 IA</button>
-    <button class="nav-link" onclick="showPage('settings',this)">⚙️ Réglages</button>
     <button class="nav-link" onclick="showPage('community',this)">🌍 Communauté</button>
     <button class="nav-link" onclick="showPage('favorites',this)">⭐ Favoris</button>
     <button class="nav-link" onclick="showPage('shopping',this)" id="navShopping">🛒 Courses <span id="shoppingBadge" style="display:none;background:var(--danger);color:#fff;border-radius:100px;font-size:0.65rem;padding:0.1rem 0.4rem;margin-left:0.25rem;font-weight:700;"></span></button>
   </div>
+  <button class="nav-link nav-settings-btn" onclick="showPage('settings',document.querySelector('.nav-settings-btn'))">⚙️</button>
   <div class="nav-user">
     <span class="nav-username" id="navUsername"></span>
     <button class="nav-logout" onclick="logout()">Déconnexion</button>
@@ -760,7 +789,14 @@
     <div class="shopping-add-form">
       <div style="font-size:0.82rem;color:var(--muted);margin-bottom:0.6rem">➕ Ajouter un article</div>
       <div class="shopping-add-row">
-        <input class="shopping-add-input" id="shoppingAddName" placeholder="Ex: Farine, Lait, Oeufs..." onkeydown="if(event.key==='Enter')addManualShoppingItem()" />
+        <div class="shopping-add-wrapper">
+          <input class="shopping-add-input" id="shoppingAddName" placeholder="Ex: Farine, Lait, Oeufs..."
+            autocomplete="off"
+            oninput="onShoppingAddInput(this)"
+            onkeydown="onShoppingAddKey(event)"
+          />
+          <div class="shopping-autocomplete" id="shoppingAutocomplete" style="display:none"></div>
+        </div>
         <input class="shopping-add-qty" id="shoppingAddQty" type="number" min="0" step="0.1" placeholder="Qté" />
         <select class="shopping-add-unit" id="shoppingAddUnit">
           <option value="pcs">pcs</option>
@@ -911,6 +947,15 @@
       <div class="stats-section-title">🛒 Liste de courses</div>
       <div id="statsShoppingContent"></div>
     </div>
+    <div class="journal-card" id="journalSection">
+      <div class="journal-title">📝 Journal quotidien</div>
+      <div class="journal-sub" id="journalSubtitle">Réponds en 30 secondes pour suivre tes habitudes</div>
+      <div id="journalFormArea"></div>
+    </div>
+    <div class="stats-section" id="journalHistory" style="display:none">
+      <div class="stats-section-title">📅 Historique gaspillage (7 derniers jours)</div>
+      <div id="journalHistoryContent"></div>
+    </div>
     <div class="stats-tip" id="statsTip"></div>
   </div>
 </div>
@@ -984,7 +1029,7 @@ function toggleMenu() {
 
 function buildMobileMenu() {
   const pages = [
-    ['home','🏠 Accueil'], ['scan','📷 Scanner'], ['recipes','🍳 Recettes'], ['community','🌍 Communauté'], ['favorites','⭐ Favoris'],
+    ['home','🏠 Accueil'], ['scan','📷 Scanner'], ['recipes','🍳 Recettes'], ['community','🌍 Communauté'], ['favorites','⭐ Favoris'], ['settings','⚙️ Réglages'],
     ['shopping','🛒 Courses'], ['chat','🤖 IA'], ['settings','⚙️ Réglages']
   ];
   const menu = document.getElementById('mobileMenu');
@@ -2853,12 +2898,136 @@ function applyQtyEdit(idx) {
 // STATISTIQUES
 // ============================
 
+
+// ============================
+// JOURNAL QUOTIDIEN GASPILLAGE
+// ============================
+
+function getTodayKey() {
+  return 'journal_' + new Date().toISOString().slice(0,10);
+}
+
+function getJournalHistory() {
+  return JSON.parse(localStorage.getItem('journalHistory') || '[]');
+}
+
+function saveJournalEntry(entry) {
+  const history = getJournalHistory();
+  // Remplacer si même jour
+  const idx = history.findIndex(e => e.date === entry.date);
+  if (idx >= 0) history[idx] = entry; else history.unshift(entry);
+  // Garder 30 jours
+  localStorage.setItem('journalHistory', JSON.stringify(history.slice(0, 30)));
+}
+
+function renderJournal() {
+  const formArea = document.getElementById('journalFormArea');
+  const subtitle = document.getElementById('journalSubtitle');
+  if (!formArea) return;
+
+  const todayKey = getTodayKey();
+  const history = getJournalHistory();
+  const todayEntry = history.find(e => e.date === todayKey);
+
+  if (todayEntry) {
+    subtitle.textContent = "✅ Déjà rempli aujourd'hui";
+    formArea.innerHTML = `
+      <div class="journal-already">
+        🗑️ Jeté : <strong>${todayEntry.thrown} produit(s)</strong> —
+        ⚠️ Gaspillé : <strong>${todayEntry.wasted} portion(s)</strong> —
+        🛒 Acheté : <strong>${todayEntry.bought} produit(s)</strong>
+        ${todayEntry.note ? `<div style="margin-top:0.5rem;color:var(--muted)">"${todayEntry.note}"</div>` : ''}
+      </div>`;
+  } else {
+    subtitle.textContent = "Réponds en 30 secondes pour suivre tes habitudes";
+    formArea.innerHTML = `
+      <div class="journal-q">
+        <div class="journal-q-label">🗑️ Combien de produits as-tu <strong>jetés</strong> aujourd'hui ?
+          <span class="journal-slider-val" id="valThrown">0</span>
+        </div>
+        <input type="range" class="journal-slider" id="slThrown" min="0" max="10" value="0"
+          oninput="document.getElementById('valThrown').textContent=this.value" />
+      </div>
+      <div class="journal-q">
+        <div class="journal-q-label">⚠️ Combien de <strong>portions gaspillées</strong> (pas mangées, jetées dans l'assiette) ?
+          <span class="journal-slider-val" id="valWasted">0</span>
+        </div>
+        <input type="range" class="journal-slider" id="slWasted" min="0" max="10" value="0"
+          oninput="document.getElementById('valWasted').textContent=this.value" />
+      </div>
+      <div class="journal-q">
+        <div class="journal-q-label">🛒 Combien de <strong>produits achetés</strong> aujourd'hui ?
+          <span class="journal-slider-val" id="valBought">0</span>
+        </div>
+        <input type="range" class="journal-slider" id="slBought" min="0" max="20" value="0"
+          oninput="document.getElementById('valBought').textContent=this.value" />
+      </div>
+      <div class="journal-q">
+        <div class="journal-q-label">📝 Note (optionnel)</div>
+        <textarea class="journal-note" id="journalNote" rows="2" placeholder="Ex: Ai jeté des tomates oubliées..."></textarea>
+      </div>
+      <button class="journal-submit" onclick="submitJournal()">💾 Enregistrer</button>`;
+  }
+
+  renderJournalHistory();
+}
+
+function submitJournal() {
+  const entry = {
+    date: getTodayKey(),
+    thrown: parseInt(document.getElementById('slThrown')?.value || 0),
+    wasted: parseInt(document.getElementById('slWasted')?.value || 0),
+    bought: parseInt(document.getElementById('slBought')?.value || 0),
+    note: (document.getElementById('journalNote')?.value || '').trim()
+  };
+  saveJournalEntry(entry);
+  showToast('📝 Journal enregistré !', 'success');
+  renderJournal();
+  renderStatsCards(); // mettre à jour les cartes
+}
+
+function renderJournalHistory() {
+  const history = getJournalHistory();
+  const section = document.getElementById('journalHistory');
+  const content = document.getElementById('journalHistoryContent');
+  if (!section || !content) return;
+
+  const last7 = history.slice(0, 7);
+  if (last7.length === 0) { section.style.display = 'none'; return; }
+  section.style.display = 'block';
+
+  const maxWaste = Math.max(...last7.map(e => e.thrown + e.wasted), 1);
+
+  content.innerHTML = last7.map(e => {
+    const total = e.thrown + e.wasted;
+    const pct = Math.round((total / maxWaste) * 100);
+    const dateStr = new Date(e.date.replace('journal_','')).toLocaleDateString('fr-FR', {weekday:'short', day:'numeric', month:'short'});
+    return `
+      <div class="journal-history-row">
+        <div class="journal-history-date">${dateStr}</div>
+        <div style="flex:1">
+          <div class="stats-bar-track">
+            <div class="waste-chart-bar" style="width:${pct}%"></div>
+          </div>
+        </div>
+        <div class="journal-waste-score">${total > 0 ? total + ' 🗑️' : '✅ 0'}</div>
+        <div style="font-size:0.78rem;color:var(--muted)">${e.bought} achetés</div>
+      </div>`;
+  }).join('');
+
+  // Score moyen
+  const avgWaste = last7.reduce((s, e) => s + e.thrown + e.wasted, 0) / last7.length;
+  const badge = avgWaste === 0 ? '🏆 Zéro gaspillage !' : avgWaste < 1 ? '🌟 Très bien !' : avgWaste < 3 ? '👍 Correct' : '⚠️ À améliorer';
+  content.innerHTML += `<div style="margin-top:1rem;font-size:0.85rem;color:var(--muted)">Moyenne 7j : <strong style="color:var(--text)">${Math.round(avgWaste*10)/10} gaspillé(s)/jour</strong> — ${badge}</div>`;
+}
+
 function renderStats() {
   renderStatsCards();
   renderStatsTopProducts();
   renderStatsCategories();
   renderStatsShopping();
   renderStatsTip();
+  renderJournal();
 }
 
 function renderStatsCards() {
@@ -2872,6 +3041,7 @@ function renderStatsCards() {
     { icon: '🛒', num: unchecked, label: 'Articles en courses', color: 'var(--accent3)' },
     { icon: '⭐', num: favCount, label: 'Recettes favorites', color: '#f59e0b' },
     { icon: '🍳', num: recipeCount, label: 'Recettes générées', color: 'var(--accent)' },
+    { icon: '🗑️', num: (() => { const h = getJournalHistory(); const w = h.slice(0,7).reduce((s,e)=>s+e.thrown+e.wasted,0); return w; })(), label: 'Gaspillé (7j)', color: '#f87171' },
   ];
   grid.innerHTML = cards.map(c => `
     <div class="stat-card">
@@ -2976,6 +3146,116 @@ function renderStatsTip() {
   const tip = tips[Math.floor(Math.random() * tips.length)];
   el.innerHTML = `<div class="stats-tip-icon">${tip.icon} Conseil du jour</div>${tip.text}`;
 }
+
+// ============================
+// AUTOCOMPLETE LISTE DE COURSES (Open Food Facts)
+// ============================
+let _acTimer = null;
+let _acResults = [];
+let _acIdx = -1;
+
+async function onShoppingAddInput(input) {
+  const q = input.value.trim();
+  clearTimeout(_acTimer);
+  const box = document.getElementById('shoppingAutocomplete');
+  if (q.length < 2) { if(box) box.style.display = 'none'; return; }
+
+  _acTimer = setTimeout(async () => {
+    try {
+      const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=8&fields=product_name,brands,image_small_url,quantity`;
+      const res = await fetch(url);
+      const data = await res.json();
+      _acResults = (data.products || []).filter(p => p.product_name);
+      _acIdx = -1;
+      renderAutocomplete(q);
+    } catch(e) { /* silencieux */ }
+  }, 300);
+}
+
+function renderAutocomplete(q) {
+  const box = document.getElementById('shoppingAutocomplete');
+  if (!box) return;
+  if (_acResults.length === 0) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  box.innerHTML = _acResults.map((p, i) => `
+    <div class="shopping-autocomplete-item" id="acitem-${i}" onclick="selectAutocomplete(${i})">
+      ${p.image_small_url
+        ? `<img class="shopping-autocomplete-thumb" src="${p.image_small_url}" alt="" onerror="this.style.display='none'">`
+        : `<div class="shopping-autocomplete-thumb" style="display:flex;align-items:center;justify-content:center;font-size:1.2rem">🛒</div>`}
+      <div class="shopping-autocomplete-name">${escHtml(p.product_name)}</div>
+      ${p.brands ? `<div class="shopping-autocomplete-brand">${escHtml(p.brands.split(',')[0].trim())}</div>` : ''}
+      ${p.quantity ? `<div class="shopping-autocomplete-brand" style="color:var(--accent2)">${escHtml(p.quantity)}</div>` : ''}
+    </div>`).join('');
+}
+
+function selectAutocomplete(i) {
+  const p = _acResults[i];
+  if (!p) return;
+  const input = document.getElementById('shoppingAddName');
+  if (input) {
+    // Mettre le nom propre dans l'input
+    const name = p.product_name + (p.brands ? ' – ' + p.brands.split(',')[0].trim() : '');
+    input.value = name;
+    // Pré-remplir la quantité si disponible
+    if (p.quantity) {
+      const m = p.quantity.match(/([0-9]+(?:[.,][0-9]+)?)/);
+      const unitM = p.quantity.match(/[a-zA-Z]+/);
+      if (m) {
+        const qtyEl = document.getElementById('shoppingAddQty');
+        const unitEl = document.getElementById('shoppingAddUnit');
+        if (qtyEl) qtyEl.value = parseFloat(m[1].replace(',','.'));
+        if (unitEl && unitM) {
+          const u = unitM[0].toLowerCase();
+          const map = { g:'g', kg:'kg', ml:'ml', l:'L', cl:'cl' };
+          if (map[u]) unitEl.value = map[u];
+        }
+      }
+    }
+  }
+  const box = document.getElementById('shoppingAutocomplete');
+  if (box) box.style.display = 'none';
+  _acResults = [];
+}
+
+function onShoppingAddKey(e) {
+  const box = document.getElementById('shoppingAutocomplete');
+  if (!box || box.style.display === 'none') {
+    if (e.key === 'Enter') addManualShoppingItem();
+    return;
+  }
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    _acIdx = Math.min(_acIdx + 1, _acResults.length - 1);
+    highlightAc();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    _acIdx = Math.max(_acIdx - 1, -1);
+    highlightAc();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (_acIdx >= 0) selectAutocomplete(_acIdx);
+    else { box.style.display = 'none'; addManualShoppingItem(); }
+  } else if (e.key === 'Escape') {
+    box.style.display = 'none'; _acIdx = -1;
+  }
+}
+
+function highlightAc() {
+  document.querySelectorAll('[id^="acitem-"]').forEach((el, i) => {
+    el.style.background = i === _acIdx ? 'var(--surface2)' : '';
+  });
+  if (_acIdx >= 0 && _acResults[_acIdx]) {
+    const input = document.getElementById('shoppingAddName');
+    if (input) input.value = _acResults[_acIdx].product_name;
+  }
+}
+
+// Fermer l'autocomplete si clic extérieur
+document.addEventListener('click', e => {
+  const box = document.getElementById('shoppingAutocomplete');
+  const wrapper = document.querySelector('.shopping-add-wrapper');
+  if (box && wrapper && !wrapper.contains(e.target)) box.style.display = 'none';
+});
 
 // INIT
 renderFridge();
