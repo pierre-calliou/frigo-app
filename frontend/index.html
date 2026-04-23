@@ -190,7 +190,7 @@
     .qty-display { min-width: 52px; text-align: center; font-size: 0.82rem; font-weight: 600; color: var(--text); background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 0.2rem 0.35rem; cursor: pointer; white-space: nowrap; }
     .qty-display:hover { border-color: var(--accent); }
     .qty-unit-select { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.78rem; padding: 0.2rem 0.4rem; cursor: pointer; outline: none; }
-    .qty-edit-popup { position: absolute; z-index: 50; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0.75rem; box-shadow: 0 8px 30px rgba(0,0,0,0.4); display: flex; gap: 0.4rem; align-items: center; }
+    .qty-edit-popup { position: fixed; z-index: 500; background: var(--surface); border: 1px solid var(--accent); border-radius: 12px; padding: 0.75rem; box-shadow: 0 8px 30px rgba(0,0,0,0.6); display: flex; gap: 0.4rem; align-items: center; width: 230px; flex-wrap: wrap; }
     .qty-edit-popup input { width: 70px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.6rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.9rem; outline: none; text-align: center; }
     .qty-edit-popup input:focus { border-color: var(--accent); }
     .qty-edit-popup select { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.5rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.82rem; outline: none; cursor: pointer; }
@@ -232,6 +232,11 @@
     .fridge-empty-warn { color: var(--danger); font-size: 0.85rem; }
 
     /* Suggestions recettes */
+
+    .recipe-category-section { margin-bottom: 2rem; }
+    .recipe-category-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1rem; color: var(--accent); margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    .recipe-category-badge { background: rgba(74,222,128,0.1); border: 1px solid rgba(74,222,128,0.25); border-radius: 6px; padding: 0.15rem 0.6rem; font-size: 0.75rem; }
+
     .recipes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.25rem; margin-bottom: 2rem; }
     .recipe-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.5rem; cursor: pointer; transition: all 0.3s; animation: fadeUp 0.4s ease both; }
     .recipe-card:hover { border-color: rgba(74,222,128,0.4); transform: translateY(-3px); box-shadow: 0 12px 40px rgba(0,0,0,0.3); }
@@ -311,6 +316,29 @@
     /* SETTINGS */
     #page-settings { padding: 64px 0 0; }
 
+
+
+    /* STATS PAGE */
+    #page-stats { padding: 64px 0 0; }
+    .stats-layout { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.25rem; margin-bottom: 2.5rem; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.5rem; text-align: center; }
+    .stat-card-num { font-family: 'Syne', sans-serif; font-size: 2.5rem; font-weight: 800; }
+    .stat-card-label { color: var(--muted); font-size: 0.85rem; margin-top: 0.3rem; }
+    .stat-card-icon { font-size: 1.75rem; margin-bottom: 0.5rem; }
+    .stats-section-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.05rem; margin-bottom: 1rem; color: var(--text); }
+    .stats-bar-row { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.6rem; }
+    .stats-bar-label { font-size: 0.85rem; color: var(--text); min-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stats-bar-track { flex: 1; height: 8px; background: var(--surface2); border-radius: 100px; overflow: hidden; }
+    .stats-bar-fill { height: 100%; border-radius: 100px; background: var(--accent); transition: width 0.6s ease; }
+    .stats-bar-count { font-size: 0.8rem; color: var(--muted); min-width: 30px; text-align: right; }
+    .stats-section { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.5rem; margin-bottom: 1.5rem; }
+    .stats-donut-row { display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap; }
+    .stats-legend { display: flex; flex-direction: column; gap: 0.5rem; }
+    .stats-legend-item { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
+    .stats-legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .stats-tip { background: rgba(74,222,128,0.08); border: 1px solid rgba(74,222,128,0.2); border-radius: 12px; padding: 1rem 1.25rem; font-size: 0.88rem; color: var(--text); line-height: 1.6; }
+    .stats-tip-icon { font-size: 1.2rem; margin-bottom: 0.3rem; }
 
     /* FAVORIS */
     #page-favorites { padding: 64px 0 0; }
@@ -832,7 +860,26 @@
 </div>
 
 <div class="page" id="page-stats">
-  <div class="coming-soon"><div class="coming-badge">⏳ Bientôt</div><h2>📊 Statistiques</h2><p>Suivi du gaspillage et des habitudes. En développement.</p></div>
+  <div class="stats-layout">
+    <div style="margin-bottom:2rem">
+      <div class="section-title" style="font-size:1.4rem">📊 Statistiques</div>
+      <div style="color:var(--muted);font-size:0.9rem;margin-top:0.25rem">Vue d'ensemble de ton frigo et tes habitudes</div>
+    </div>
+    <div class="stats-grid" id="statsCardsGrid"></div>
+    <div class="stats-section" id="statsTopProducts">
+      <div class="stats-section-title">🏆 Produits les plus présents</div>
+      <div id="statsTopProductsContent"></div>
+    </div>
+    <div class="stats-section" id="statsCategories">
+      <div class="stats-section-title">📦 Répartition par catégorie</div>
+      <div id="statsCategoriesContent"></div>
+    </div>
+    <div class="stats-section" id="statsShopping">
+      <div class="stats-section-title">🛒 Liste de courses</div>
+      <div id="statsShoppingContent"></div>
+    </div>
+    <div class="stats-tip" id="statsTip"></div>
+  </div>
 </div>
 <div class="page" id="page-settings">
   <div class="settings-layout">
@@ -1690,6 +1737,7 @@ async function generateRecipes() {
 Type de plat souhaité : ${mealType}.
 ${constraintsText}
 ${toolsText}
+Pour chaque recette, ajoute un champ "category" parmi : "Entrée", "Plat principal", "Dessert", "Snack / Apéro", "Soupe", "Petit-déjeuner", "Boisson".
 IMPORTANT : Propose UNIQUEMENT des recettes classiques et bien connues (ex: carbonara, ratatouille, quiche lorraine, tarte tatin, boeuf bourguignon, crêpes, gratin dauphinois, etc.). Évite les recettes inventées ou trop originales. Les recettes doivent être fiables et éprouvées.
 
 Génère exactement 5 suggestions de recettes variées. Chaque recette doit avoir au minimum 6 étapes détaillées avec des conseils de chef. Pour chaque ingrédient, indique s'il est disponible dans le frigo ou non.
@@ -1708,6 +1756,7 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
         {"name": "ingredient", "quantity": "100g", "have": true},
         {"name": "ingredient manquant", "quantity": "1", "have": false}
       ],
+      "category": "Plat principal",
       "steps": [
         "Étape 1 détaillée avec conseil...",
         "Étape 2 détaillée avec conseil...",
@@ -1798,39 +1847,69 @@ function clearSavedRecipes() {
   document.getElementById('recipesRight').innerHTML = '<div class="recipes-placeholder"><div class="icon">🍳</div><p>Configure tes filtres et appuie sur<br/><strong>"Générer des recettes"</strong></p></div>';
 }
 
+const CATEGORY_ORDER = ['Entrée','Soupe','Plat principal','Dessert','Snack / Apéro','Petit-déjeuner','Boisson','Autre'];
+const CATEGORY_ICONS = {'Entrée':'🥗','Soupe':'🍲','Plat principal':'🍽️','Dessert':'🍰','Snack / Apéro':'🧀','Petit-déjeuner':'🥐','Boisson':'🥤','Autre':'🍳'};
+
+function recipeCardHtml(r, i) {
+  const missingCount = r.ingredients ? r.ingredients.filter(x => !x.have).length : 0;
+  return `
+    <div class="recipe-card" id="rcard-${i}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+        <div class="recipe-emoji" style="cursor:pointer" onclick="showRecipeDetail(${i})">${r.emoji}</div>
+        <div style="display:flex;gap:0.4rem;align-items:center;">
+          <button title="Ajouter aux favoris" onclick="toggleIAFavorite(${i},this)" id="favbtn-${i}" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.85rem;padding:0.2rem 0.55rem;border-radius:6px;transition:all 0.2s;">⭐</button>
+          <button title="Partager dans la communauté" onclick="shareRecipeToCommunity(${i})" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:6px;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent2)';this.style.color='var(--accent2)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">🌍</button>
+          <button onclick="deleteRecipe(${i})" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:1rem;padding:0.2rem 0.4rem;border-radius:6px;transition:color 0.2s;" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--muted)'">✕</button>
+        </div>
+      </div>
+      <div class="recipe-name" style="cursor:pointer" onclick="showRecipeDetail(${i})">${r.name}</div>
+      <div class="recipe-desc" style="cursor:pointer" onclick="showRecipeDetail(${i})">${r.description}</div>
+      <div class="recipe-meta">
+        <span class="recipe-badge badge-time">⏱ ${r.time}</span>
+        <span class="recipe-badge badge-diff">📊 ${r.difficulty}</span>
+        ${missingCount === 0
+          ? '<span class="recipe-badge badge-ok">✅ Tout dispo</span>'
+          : `<span class="recipe-badge badge-missing">🛒 ${missingCount} manquant${missingCount > 1 ? 's' : ''}</span>`
+        }
+      </div>
+    </div>`;
+}
+
 function displayRecipes(recipes) {
   const right = document.getElementById('recipesRight');
-  const missingCount = (r) => r.ingredients.filter(i => !i.have).length;
+
+  // Grouper par catégorie
+  const byCategory = {};
+  recipes.forEach((r, i) => {
+    const cat = r.category || 'Autre';
+    if (!byCategory[cat]) byCategory[cat] = [];
+    byCategory[cat].push({ r, i });
+  });
+
+  // Trier les catégories selon l'ordre défini
+  const sortedCats = Object.keys(byCategory).sort((a, b) => {
+    const ia = CATEGORY_ORDER.indexOf(a); const ib = CATEGORY_ORDER.indexOf(b);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  });
+
+  const sectionsHtml = sortedCats.map(cat => `
+    <div class="recipe-category-section">
+      <div class="recipe-category-title">
+        ${CATEGORY_ICONS[cat] || '🍳'} ${cat}
+        <span class="recipe-category-badge">${byCategory[cat].length}</span>
+      </div>
+      <div class="recipes-grid">
+        ${byCategory[cat].map(({ r, i }) => recipeCardHtml(r, i)).join('')}
+      </div>
+    </div>
+  `).join('');
 
   right.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:0.75rem;">
-      <div class="section-title" style="font-size:1.2rem">✨ ${recipes.length} recettes générées</div>
+      <div class="section-title" style="font-size:1.2rem">✨ ${recipes.length} recette${recipes.length > 1 ? 's' : ''} générée${recipes.length > 1 ? 's' : ''}</div>
       <button onclick="clearSavedRecipes()" style="background:none;border:1px solid var(--border);color:var(--muted);cursor:pointer;padding:0.4rem 0.9rem;border-radius:8px;font-size:0.8rem;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--danger)';this.style.color='var(--danger)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">🗑️ Effacer</button>
     </div>
-    <div class="recipes-grid">
-      ${recipes.map((r, i) => `
-        <div class="recipe-card" id="rcard-${i}">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-            <div class="recipe-emoji" style="cursor:pointer" onclick="showRecipeDetail(${i})">${r.emoji}</div>
-            <div style="display:flex;gap:0.4rem;align-items:center;">
-              <button title="Ajouter aux favoris" onclick="toggleIAFavorite(${i},this)" id="favbtn-${i}" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.85rem;padding:0.2rem 0.55rem;border-radius:6px;transition:all 0.2s;">⭐</button>
-              <button title="Partager dans la communauté" onclick="shareRecipeToCommunity(${i})" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:6px;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent2)';this.style.color='var(--accent2)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">🌍</button>
-              <button onclick="deleteRecipe(${i})" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:1rem;padding:0.2rem 0.4rem;border-radius:6px;transition:color 0.2s;" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--muted)'">✕</button>
-            </div>
-          </div>
-          <div class="recipe-name" style="cursor:pointer" onclick="showRecipeDetail(${i})">${r.name}</div>
-          <div class="recipe-desc" style="cursor:pointer" onclick="showRecipeDetail(${i})">${r.description}</div>
-          <div class="recipe-meta">
-            <span class="recipe-badge badge-time">⏱ ${r.time}</span>
-            <span class="recipe-badge badge-diff">📊 ${r.difficulty}</span>
-            ${missingCount(r) === 0
-              ? '<span class="recipe-badge badge-ok">✅ Tout dispo</span>'
-              : `<span class="recipe-badge badge-missing">🛒 ${missingCount(r)} manquant${missingCount(r) > 1 ? 's' : ''}</span>`
-            }
-          </div>
-        </div>
-      `).join('')}
-    </div>
+    ${sectionsHtml}
   `;
 
   // Stocker les recettes pour le détail
@@ -2074,6 +2153,7 @@ window.showPage = function(name, btn) {
   if (name === 'shopping') renderShoppingList();
   if (name === 'community') loadCommunity();
   if (name === 'favorites') { renderFavorites(); }
+  if (name === 'stats') { renderStats(); }
   if (name === 'settings') {
     renderTools();
     const user = JSON.parse(localStorage.getItem('auth_user') || '{}');
@@ -2155,6 +2235,9 @@ function renderCommunity() {
           </button>
           <button class="community-btn ${isFavCommunity(cr.id) ? 'liked' : ''}" id="cfavbtn-${cr.id}" onclick="toggleCommunityFavorite(${ci}, '${cr.id}')">
             ⭐ ${isFavCommunity(cr.id) ? 'Favori' : 'Favoris'}
+          </button>
+          <button class="community-btn" onclick="addCommunityToShopping(${ci})">
+            🛒 Courses
           </button>
           <button class="community-btn" onclick="showCommunityDetail(${ci})">
             👁️ Voir la recette
@@ -2393,6 +2476,21 @@ function toggleIAFavorite(index, btn) {
   saveFavorites();
 }
 
+
+function addCommunityToShopping(ci) {
+  const cr = communityRecipes[ci];
+  if (!cr || !cr.recipe || !cr.recipe.ingredients) {
+    showToast('Aucun ingrédient trouvé', 'error'); return;
+  }
+  const ingredients = cr.recipe.ingredients.map(ing => {
+    if (typeof ing === 'string') return { name: ing, quantity: '', have: false };
+    return { ...ing, have: false };
+  });
+  const added = addToShoppingList(ingredients, cr.recipe.name);
+  if (added > 0) showToast('🛒 ' + added + ' ingrédient(s) ajouté(s) !', 'success');
+  else showToast('Déjà dans ta liste !', 'success');
+}
+
 function toggleCommunityFavorite(ci, communityId) {
   const cr = communityRecipes[ci];
   if (!cr) return;
@@ -2575,8 +2673,12 @@ function openQtyEdit(idx, el) {
   // Positionner sous l'élément
   const rect = el.getBoundingClientRect();
   popup.style.position = 'fixed';
+  // Positionner aligné à droite pour éviter débordement
   popup.style.top = (rect.bottom + 6) + 'px';
-  popup.style.left = (rect.left) + 'px';
+  const popupWidth = 230;
+  const rightEdge = rect.right;
+  const leftPos = Math.max(8, Math.min(rightEdge - popupWidth, window.innerWidth - popupWidth - 8));
+  popup.style.left = leftPos + 'px';
   document.body.appendChild(popup);
   _qtyEditOpen = popup;
   popup.querySelector('#qtyEditNum').focus();
@@ -2604,6 +2706,134 @@ function applyQtyEdit(idx) {
   saveFridge();
   renderFridge();
   showToast('Quantité mise à jour', 'success');
+}
+
+// ============================
+// STATISTIQUES
+// ============================
+
+function renderStats() {
+  renderStatsCards();
+  renderStatsTopProducts();
+  renderStatsCategories();
+  renderStatsShopping();
+  renderStatsTip();
+}
+
+function renderStatsCards() {
+  const grid = document.getElementById('statsCardsGrid');
+  if (!grid) return;
+  const unchecked = shoppingList.filter(i => !i.checked).length;
+  const favCount = (JSON.parse(localStorage.getItem('favorites') || '[]')).length;
+  const recipeCount = (window._currentRecipes || []).length;
+  const cards = [
+    { icon: '🧊', num: fridgeItems.length, label: 'Produits dans le frigo', color: 'var(--accent2)' },
+    { icon: '🛒', num: unchecked, label: 'Articles en courses', color: 'var(--accent3)' },
+    { icon: '⭐', num: favCount, label: 'Recettes favorites', color: '#f59e0b' },
+    { icon: '🍳', num: recipeCount, label: 'Recettes générées', color: 'var(--accent)' },
+  ];
+  grid.innerHTML = cards.map(c => `
+    <div class="stat-card">
+      <div class="stat-card-icon">${c.icon}</div>
+      <div class="stat-card-num" style="color:${c.color}">${c.num}</div>
+      <div class="stat-card-label">${c.label}</div>
+    </div>`).join('');
+}
+
+function renderStatsTopProducts() {
+  const el = document.getElementById('statsTopProductsContent');
+  if (!el) return;
+  if (fridgeItems.length === 0) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:0.9rem">Ton frigo est vide.</div>';
+    return;
+  }
+  const sorted = [...fridgeItems].sort((a, b) => (b.qty || 1) - (a.qty || 1)).slice(0, 6);
+  const max = sorted[0] ? (sorted[0].qty || 1) : 1;
+  el.innerHTML = sorted.map(item => `
+    <div class="stats-bar-row">
+      <div class="stats-bar-label" title="${item.name}">${item.emoji || '🍽️'} ${item.name}</div>
+      <div class="stats-bar-track"><div class="stats-bar-fill" style="width:${Math.round(((item.qty||1)/max)*100)}%"></div></div>
+      <div class="stats-bar-count">${item.qtyStr || (item.qty || 1) + ' pcs'}</div>
+    </div>`).join('');
+}
+
+function renderStatsCategories() {
+  const el = document.getElementById('statsCategoriesContent');
+  if (!el) return;
+  if (fridgeItems.length === 0) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:0.9rem">Aucun produit.</div>';
+    return;
+  }
+  // Catégoriser par mots-clés simples
+  const catMap = {
+    '🥛 Produits laitiers': ['lait','fromage','yaourt','beurre','crème','yogurt'],
+    '🥩 Viandes & Poissons': ['viande','poulet','boeuf','porc','saumon','poisson','thon','jambon','steak'],
+    '🥦 Légumes': ['tomate','carotte','poivron','courgette','salade','épinard','brocoli','oignon','ail','poireau'],
+    '🍎 Fruits': ['pomme','poire','banane','orange','citron','fraise','raisin','pêche','abricot'],
+    '🥚 Œufs & Dérivés': ['œuf','oeuf','egg'],
+    '🍞 Féculents': ['pain','pâtes','riz','farine','céréale','avoine'],
+    '🧂 Condiments': ['sauce','moutarde','ketchup','mayonnaise','huile','vinaigre','sel','poivre'],
+    '🧃 Boissons': ['jus','eau','lait','soda','bière','vin'],
+    '🍫 Autres': []
+  };
+  const counts = {};
+  fridgeItems.forEach(item => {
+    const name = item.name.toLowerCase();
+    let found = false;
+    for (const [cat, kws] of Object.entries(catMap)) {
+      if (cat === '🍫 Autres') continue;
+      if (kws.some(kw => name.includes(kw))) {
+        counts[cat] = (counts[cat] || 0) + 1;
+        found = true; break;
+      }
+    }
+    if (!found) counts['🍫 Autres'] = (counts['🍫 Autres'] || 0) + 1;
+  });
+  const total = fridgeItems.length;
+  const colors = ['#4ade80','#22d3ee','#f59e0b','#f87171','#a78bfa','#fb923c','#34d399','#60a5fa'];
+  const entries = Object.entries(counts).filter(([,v]) => v > 0).sort((a,b) => b[1]-a[1]);
+  el.innerHTML = entries.map(([cat, count], i) => `
+    <div class="stats-bar-row">
+      <div class="stats-bar-label">${cat}</div>
+      <div class="stats-bar-track"><div class="stats-bar-fill" style="width:${Math.round((count/total)*100)}%;background:${colors[i%colors.length]}"></div></div>
+      <div class="stats-bar-count">${count}</div>
+    </div>`).join('');
+}
+
+function renderStatsShopping() {
+  const el = document.getElementById('statsShoppingContent');
+  if (!el) return;
+  const total = shoppingList.length;
+  const checked = shoppingList.filter(i => i.checked).length;
+  const unchecked = total - checked;
+  if (total === 0) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:0.9rem">Ta liste de courses est vide.</div>';
+    return;
+  }
+  const pct = total > 0 ? Math.round((checked/total)*100) : 0;
+  el.innerHTML = `
+    <div style="display:flex;gap:2rem;flex-wrap:wrap;margin-bottom:1rem">
+      <div><span style="font-family:Syne,sans-serif;font-size:1.8rem;font-weight:800;color:var(--accent)">${unchecked}</span><div style="color:var(--muted);font-size:0.82rem">À acheter</div></div>
+      <div><span style="font-family:Syne,sans-serif;font-size:1.8rem;font-weight:800;color:var(--muted)">${checked}</span><div style="color:var(--muted);font-size:0.82rem">Déjà achetés</div></div>
+      <div><span style="font-family:Syne,sans-serif;font-size:1.8rem;font-weight:800;color:var(--accent3)">${pct}%</span><div style="color:var(--muted);font-size:0.82rem">Complété</div></div>
+    </div>
+    <div class="stats-bar-track" style="height:12px">
+      <div class="stats-bar-fill" style="width:${pct}%;background:var(--accent3)"></div>
+    </div>`;
+}
+
+function renderStatsTip() {
+  const el = document.getElementById('statsTip');
+  if (!el) return;
+  const tips = [
+    { icon: '♻️', text: 'Pense à vérifier les dates de péremption de tes produits régulièrement pour éviter le gaspillage.' },
+    { icon: '🧊', text: 'Tu peux congeler la plupart des viandes et poissons pour prolonger leur durée de conservation.' },
+    { icon: '🥦', text: 'Les légumes se conservent mieux dans le bac à légumes du frigo, séparés des fruits.' },
+    { icon: '🛒', text: 'Fais tes courses avec une liste pour éviter les achats impulsifs et réduire les déchets.' },
+    { icon: '🍳', text: 'Cuisine en grande quantité et congèle les portions : ça fait gagner du temps et réduit les déchets.' },
+  ];
+  const tip = tips[Math.floor(Math.random() * tips.length)];
+  el.innerHTML = `<div class="stats-tip-icon">${tip.icon} Conseil du jour</div>${tip.text}`;
 }
 
 // INIT
