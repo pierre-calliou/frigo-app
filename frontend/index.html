@@ -174,14 +174,29 @@
     .fridge-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
     .item-count { background: var(--surface2); border: 1px solid var(--border); color: var(--muted); padding: 0.3rem 0.75rem; border-radius: 100px; font-size: 0.75rem; }
     .fridge-list { display: flex; flex-direction: column; gap: 0.6rem; }
-    .fridge-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0.85rem 1rem; display: flex; align-items: center; gap: 0.85rem; transition: all 0.2s; animation: fadeUp 0.3s ease; }
+    .fridge-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0.85rem 1rem; display: flex; align-items: center; gap: 0.85rem; transition: all 0.2s; animation: fadeUp 0.3s ease; position: relative; }
     .fridge-item:hover { border-color: rgba(74,222,128,0.2); }
     .item-thumb { width: 44px; height: 44px; object-fit: contain; border-radius: 8px; background: var(--surface2); flex-shrink: 0; }
     .item-emoji { font-size: 1.5rem; width: 44px; text-align: center; flex-shrink: 0; }
     .item-info { flex: 1; min-width: 0; }
     .item-name { font-family: 'Syne', sans-serif; font-weight: 600; font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .item-meta { color: var(--muted); font-size: 0.75rem; margin-top: 0.1rem; }
-    .item-qty { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 0.2rem 0.5rem; font-size: 0.75rem; color: var(--accent); font-weight: 600; flex-shrink: 0; }
+
+    /* QUANTITÉS */
+    .item-qty-controls { display: flex; align-items: center; gap: 0.3rem; flex-shrink: 0; }
+    .qty-btn { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text); font-size: 0.9rem; font-weight: 700; transition: all 0.2s; flex-shrink: 0; }
+    .qty-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .qty-btn.minus:hover { border-color: var(--danger); color: var(--danger); }
+    .qty-display { min-width: 52px; text-align: center; font-size: 0.82rem; font-weight: 600; color: var(--text); background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 0.2rem 0.35rem; cursor: pointer; white-space: nowrap; }
+    .qty-display:hover { border-color: var(--accent); }
+    .qty-unit-select { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.78rem; padding: 0.2rem 0.4rem; cursor: pointer; outline: none; }
+    .qty-edit-popup { position: absolute; z-index: 50; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0.75rem; box-shadow: 0 8px 30px rgba(0,0,0,0.4); display: flex; gap: 0.4rem; align-items: center; }
+    .qty-edit-popup input { width: 70px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.6rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.9rem; outline: none; text-align: center; }
+    .qty-edit-popup input:focus { border-color: var(--accent); }
+    .qty-edit-popup select { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.5rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.82rem; outline: none; cursor: pointer; }
+    .qty-edit-popup button { background: var(--accent); color: var(--bg); border: none; border-radius: 8px; padding: 0.4rem 0.8rem; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
+    .fridge-item { position: relative; }
+
     .btn-remove { background: none; border: none; cursor: pointer; color: var(--muted); font-size: 1rem; padding: 0.2rem 0.4rem; border-radius: 6px; transition: color 0.2s; flex-shrink: 0; }
     .btn-remove:hover { color: var(--danger); }
     .empty-fridge { text-align: center; padding: 4rem 2rem; color: var(--muted); }
@@ -561,7 +576,17 @@
         <div class="form-row-inline">
           <div class="form-row" style="flex:1">
             <div class="form-label">Quantité</div>
-            <input class="form-input" id="manualQty" placeholder="Ex: 500g, 1kg, 6..." />
+            <div style="display:flex;gap:0.4rem">
+              <input class="form-input" id="manualQtyNum" type="number" min="0.1" step="0.1" placeholder="Ex: 500" style="flex:1" />
+              <select class="qty-unit-select" id="manualQtyUnit" style="margin-top:0">
+                <option value="">pcs</option>
+                <option value="g">g</option>
+                <option value="kg">kg</option>
+                <option value="ml">ml</option>
+                <option value="L">L</option>
+                <option value="cl">cl</option>
+              </select>
+            </div>
           </div>
           <div class="form-row" style="flex:1">
             <div class="form-label">Marque (optionnel)</div>
@@ -1248,7 +1273,9 @@ function addManualProduct() {
   const name = document.getElementById('manualName').value.trim();
   if (!name) { showToast('Entre un nom de produit', 'error'); return; }
 
-  const qty = document.getElementById('manualQty').value.trim();
+  const qtyNum = document.getElementById('manualQtyNum').value.trim();
+  const qtyUnit = document.getElementById('manualQtyUnit').value.trim();
+  const qty = qtyNum ? (qtyUnit ? qtyNum + ' ' + qtyUnit : qtyNum + ' pcs') : '';
   const brand = document.getElementById('manualBrand').value.trim();
 
   const product = {
@@ -1267,7 +1294,7 @@ function addManualProduct() {
   if (existing) {
     existing.qty = (existing.qty || 1) + 1;
   } else {
-    fridgeItems.push({ ...product, qty: 1, added_at: new Date().toISOString() });
+    fridgeItems.push({ ...product, qty: 1, qtyStr: qty, added_at: new Date().toISOString() });
   }
 
   saveFridge();
@@ -1276,7 +1303,8 @@ function addManualProduct() {
 
   // Réinitialiser le formulaire
   document.getElementById('manualName').value = '';
-  document.getElementById('manualQty').value = '';
+  document.getElementById('manualQtyNum').value = '';
+  document.getElementById('manualQtyUnit').value = '';
   document.getElementById('manualBrand').value = '';
   document.getElementById('manualForm').classList.remove('show');
 }
@@ -1334,20 +1362,26 @@ function renderFridge() {
     return;
   }
 
-  list.innerHTML = fridgeItems.map(item => `
-    <div class="fridge-item">
+  list.innerHTML = fridgeItems.map((item, idx) => {
+    const qtyLabel = item.qtyStr ? item.qtyStr : (item.quantity ? item.quantity : item.qty + ' pcs');
+    return `
+    <div class="fridge-item" id="fitem-${idx}">
       ${item.image
         ? `<img class="item-thumb" src="${item.image}" alt="" onerror="this.style.display='none';this.nextSibling.style.display='block'">`
         : ''}
       <div class="item-emoji" style="${item.image ? 'display:none' : ''}">${getEmoji(item)}</div>
-      <div class="item-info">
+      <div class="item-info" style="flex:1;min-width:0">
         <div class="item-name">${item.name}</div>
         <div class="item-meta">${item.brand || 'Marque inconnue'} · ${new Date(item.added_at).toLocaleDateString('fr-FR')}</div>
       </div>
-      ${item.qty > 1 ? `<div class="item-qty">×${item.qty}</div>` : ''}
+      <div class="item-qty-controls">
+        <button class="qty-btn minus" onclick="changeQty(${idx}, -1)" title="Retirer 1">−</button>
+        <span class="qty-display" onclick="openQtyEdit(${idx}, this)" title="Cliquer pour modifier">${qtyLabel}</span>
+        <button class="qty-btn" onclick="changeQty(${idx}, 1)" title="Ajouter 1">+</button>
+      </div>
       <button class="btn-remove" onclick="removeFromFridge('${item.barcode}')">✕</button>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 }
 
 function updateStats() {
@@ -2483,6 +2517,93 @@ function showFavDetail(fi) {
         </div>` : ''}
       </div>
     </div>`;
+}
+
+// ============================
+// GESTION DES QUANTITÉS
+// ============================
+
+const QTY_UNITS = ['pcs', 'g', 'kg', 'ml', 'L', 'cl', 'tranches', 'portions'];
+
+function parseQty(qtyStr) {
+  // Retourne { num, unit } depuis "500 g", "3 pcs", "1.5 kg", "6" etc.
+  if (!qtyStr) return { num: 1, unit: 'pcs' };
+  const m = String(qtyStr).trim().match(/^([0-9]+(?:[.,][0-9]+)?)\s*(.*)$/);
+  if (m) return { num: parseFloat(m[1].replace(',', '.')), unit: m[2].trim() || 'pcs' };
+  return { num: 1, unit: qtyStr };
+}
+
+function formatQty(num, unit) {
+  const n = Math.round(num * 10) / 10;
+  return unit ? n + ' ' + unit : String(n);
+}
+
+function changeQty(idx, delta) {
+  const item = fridgeItems[idx];
+  if (!item) return;
+  const { num, unit } = parseQty(item.qtyStr || item.quantity || String(item.qty || 1));
+  let newNum = Math.max(0.1, num + delta);
+  // Si on descend à 0 ou moins → supprimer
+  if (newNum <= 0) {
+    removeFromFridge(item.barcode);
+    return;
+  }
+  item.qtyStr = formatQty(newNum, unit);
+  item.qty = Math.round(newNum);
+  saveFridge();
+  renderFridge();
+}
+
+let _qtyEditOpen = null;
+
+function openQtyEdit(idx, el) {
+  // Fermer si déjà ouvert
+  if (_qtyEditOpen) { _qtyEditOpen.remove(); _qtyEditOpen = null; }
+  const item = fridgeItems[idx];
+  if (!item) return;
+  const { num, unit } = parseQty(item.qtyStr || item.quantity || String(item.qty || 1));
+
+  const popup = document.createElement('div');
+  popup.className = 'qty-edit-popup';
+  popup.innerHTML = `
+    <input type="number" id="qtyEditNum" value="${num}" min="0.1" step="0.1" style="width:65px" />
+    <select id="qtyEditUnit">
+      ${QTY_UNITS.map(u => `<option value="${u}" ${u === unit ? 'selected' : ''}>${u}</option>`).join('')}
+    </select>
+    <button onclick="applyQtyEdit(${idx})">OK</button>`;
+
+  // Positionner sous l'élément
+  const rect = el.getBoundingClientRect();
+  popup.style.position = 'fixed';
+  popup.style.top = (rect.bottom + 6) + 'px';
+  popup.style.left = (rect.left) + 'px';
+  document.body.appendChild(popup);
+  _qtyEditOpen = popup;
+  popup.querySelector('#qtyEditNum').focus();
+  popup.querySelector('#qtyEditNum').select();
+
+  // Fermer si clic extérieur
+  setTimeout(() => {
+    document.addEventListener('click', function closePopup(e) {
+      if (!popup.contains(e.target) && e.target !== el) {
+        popup.remove(); _qtyEditOpen = null;
+        document.removeEventListener('click', closePopup);
+      }
+    });
+  }, 100);
+}
+
+function applyQtyEdit(idx) {
+  const item = fridgeItems[idx];
+  if (!item) return;
+  const num = parseFloat(document.getElementById('qtyEditNum').value) || 1;
+  const unit = document.getElementById('qtyEditUnit').value;
+  item.qtyStr = formatQty(num, unit);
+  item.qty = Math.round(num);
+  if (_qtyEditOpen) { _qtyEditOpen.remove(); _qtyEditOpen = null; }
+  saveFridge();
+  renderFridge();
+  showToast('Quantité mise à jour', 'success');
 }
 
 // INIT
