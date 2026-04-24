@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FrigoSmart — Mon Frigo Intelligent</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#4ade80" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FrigoSmart" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -3257,6 +3262,57 @@ document.addEventListener('click', e => {
   if (box && wrapper && !wrapper.contains(e.target)) box.style.display = 'none';
 });
 
+// ── PWA : Service Worker + Install Prompt ──────────────────────────────────
+
+// Enregistrement du Service Worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+
+// Gestion de la bannière d'installation
+let _deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  _deferredInstallPrompt = e;
+
+  // Afficher seulement sur mobile et si pas déjà installée
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const dismissed = sessionStorage.getItem('pwa-banner-dismissed');
+
+  if (isMobile && !isStandalone && !dismissed) {
+    setTimeout(() => showInstallBanner(), 1500);
+  }
+});
+
+function showInstallBanner() {
+  const banner = document.getElementById('pwaInstallBanner');
+  if (banner) {
+    banner.classList.add('pwa-visible');
+  }
+}
+
+function installPWA() {
+  if (!_deferredInstallPrompt) return;
+  _deferredInstallPrompt.prompt();
+  _deferredInstallPrompt.userChoice.then(choice => {
+    _deferredInstallPrompt = null;
+    dismissInstallBanner();
+  });
+}
+
+function dismissInstallBanner() {
+  const banner = document.getElementById('pwaInstallBanner');
+  if (banner) banner.classList.remove('pwa-visible');
+  sessionStorage.setItem('pwa-banner-dismissed', '1');
+}
+
+// Masquer la bannière si l'app est installée
+window.addEventListener('appinstalled', dismissInstallBanner);
+
 // INIT
 renderFridge();
 updateStats();
@@ -3273,5 +3329,61 @@ loadFromServer();
     </a>
   </p>
 </div>
+
+<!-- ── Bannière installation PWA ── -->
+<div id="pwaInstallBanner" style="
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  z-index: 9999;
+  background: var(--surface);
+  border-top: 1px solid rgba(74,222,128,0.25);
+  padding: 1rem 1.25rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  box-shadow: 0 -8px 40px rgba(0,0,0,0.5);
+  transform: translateY(110%);
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+">
+  <div style="font-size: 2.2rem; flex-shrink: 0;">🥦</div>
+  <div style="flex: 1; min-width: 0;">
+    <div style="font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; color: var(--text); margin-bottom: 0.15rem;">
+      Installer FrigoSmart
+    </div>
+    <div style="font-size: 0.78rem; color: var(--muted); line-height: 1.4;">
+      Accès rapide depuis votre écran d'accueil, sans navigateur.
+    </div>
+  </div>
+  <div style="display: flex; gap: 0.5rem; flex-shrink: 0;">
+    <button onclick="dismissInstallBanner()" style="
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.8rem;
+      padding: 0.45rem 0.85rem;
+      border-radius: 10px;
+      cursor: pointer;
+    ">Plus tard</button>
+    <button onclick="installPWA()" style="
+      background: var(--accent);
+      border: none;
+      color: var(--bg);
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 0.85rem;
+      padding: 0.45rem 1.1rem;
+      border-radius: 10px;
+      cursor: pointer;
+    ">Installer</button>
+  </div>
+</div>
+
+<style>
+  #pwaInstallBanner.pwa-visible {
+    transform: translateY(0);
+  }
+</style>
+
 </body>
 </html>
