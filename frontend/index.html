@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FrigoSmart — Mon Frigo Intelligent</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥦</text></svg>" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#4ade80" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -3276,7 +3277,7 @@ if ('serviceWorker' in navigator) {
 let _deferredInstallPrompt = null;
 
 window.addEventListener('beforeinstallprompt', e => {
-  e.preventDefault();
+  // On stocke l'event pour pouvoir déclencher le prompt au clic
   _deferredInstallPrompt = e;
 
   // Afficher seulement sur mobile et si pas déjà installée
@@ -3285,6 +3286,8 @@ window.addEventListener('beforeinstallprompt', e => {
   const dismissed = sessionStorage.getItem('pwa-banner-dismissed');
 
   if (isMobile && !isStandalone && !dismissed) {
+    // On empêche la mini-barre native SEULEMENT si on va afficher la nôtre
+    e.preventDefault();
     setTimeout(() => showInstallBanner(), 1500);
   }
 });
