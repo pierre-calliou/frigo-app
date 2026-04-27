@@ -3313,21 +3313,17 @@ function _showBanner(mode) {
   const banner  = document.getElementById('pwaInstallBanner');
   const desc    = document.getElementById('pwaBannerDesc');
   const btnInst = document.getElementById('pwaBtnInstall');
-  const iosBlk  = document.getElementById('pwaIosInstructions');
-  const fab     = document.getElementById('pwaFab');
   if (!banner) return;
 
   if (mode === 'ios') {
-    if (desc)    desc.textContent = "Ajouter à l'écran d'accueil :";
+    if (desc)    desc.textContent = 'Appuie sur ⬆️ Partager → ➕ Sur l\'écran d\'accueil';
     if (btnInst) btnInst.style.display = 'none';
-    if (iosBlk)  iosBlk.style.display  = 'flex';
   } else {
-    if (desc)    desc.textContent = "Installez l'app pour un accès rapide.";
+    if (desc)    desc.textContent = "Installe l'app sur ton téléphone !";
     if (btnInst) btnInst.style.display = '';
-    if (iosBlk)  iosBlk.style.display  = 'none';
   }
   banner.classList.add('pwa-visible');
-  if (fab) fab.style.display = 'none'; // cacher le FAB quand la bannière est ouverte
+  document.body.classList.add('pwa-banner-open');
 }
 
 // Clic sur le bouton flottant
@@ -3354,11 +3350,10 @@ function installPWA() {
 }
 
 function dismissInstallBanner() {
-  const b   = document.getElementById('pwaInstallBanner');
-  const fab = document.getElementById('pwaFab');
+  const b = document.getElementById('pwaInstallBanner');
   if (b) b.classList.remove('pwa-visible');
+  document.body.classList.remove('pwa-banner-open');
   localStorage.setItem('pwa-dismissed', '1');
-  if (fab) fab.style.display = 'none';
 }
 
 window.addEventListener('appinstalled', dismissInstallBanner);
@@ -3380,86 +3375,88 @@ loadFromServer();
   </p>
 </div>
 
-<!-- ── Bouton flottant installation PWA ── -->
-<button id="pwaFab" onclick="openInstallBanner()" style="
-  display: none;
-  position: fixed;
-  bottom: 24px;
-  right: 20px;
-  z-index: 9998;
-  align-items: center;
-  gap: 0.5rem;
-  background: var(--accent, #4ade80);
-  color: #0a0f0d;
-  border: none;
-  border-radius: 50px;
-  padding: 0.65rem 1.1rem 0.65rem 0.85rem;
-  font-family: 'Syne', sans-serif;
-  font-weight: 700;
-  font-size: 0.85rem;
-  cursor: pointer;
-  box-shadow: 0 4px 20px rgba(74,222,128,0.35);
-  transition: transform 0.2s, box-shadow 0.2s;
-" onmouseenter="this.style.transform='scale(1.05)'" onmouseleave="this.style.transform='scale(1)'">
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-    <polyline points="7 10 12 15 17 10"/>
-    <line x1="12" y1="15" x2="12" y2="3"/>
-  </svg>
-  Installer l'app
-</button>
-
-<!-- ── Bannière installation PWA ── -->
-<!-- Bannière PWA : Android + iOS -->
+<!-- ── Bandeau installation PWA (haut de page) ── -->
 <div id="pwaInstallBanner" style="
   position: fixed;
-  bottom: 0; left: 0; right: 0;
-  z-index: 9999;
-  background: var(--surface);
-  border-top: 1px solid rgba(74,222,128,0.25);
-  padding: 1rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
-  box-shadow: 0 -8px 40px rgba(0,0,0,0.5);
-  transform: translateY(110%);
-  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  top: 0; left: 0; right: 0;
+  z-index: 10000;
+  background: #1a1f1c;
+  border-bottom: 1px solid rgba(74,222,128,0.2);
+  padding: 0.6rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  box-shadow: 0 2px 20px rgba(0,0,0,0.4);
+  transform: translateY(-110%);
+  transition: transform 0.35s cubic-bezier(0.34, 1.3, 0.64, 1);
 ">
-  <!-- Ligne principale -->
-  <div style="display:flex; align-items:center; gap:1rem;">
-    <div style="font-size: 2.2rem; flex-shrink: 0;">🥦</div>
-    <div style="flex: 1; min-width: 0;">
-      <div style="font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; color: var(--text); margin-bottom: 0.15rem;">
-        Installer FrigoSmart
-      </div>
-      <div id="pwaBannerDesc" style="font-size: 0.78rem; color: var(--muted); line-height: 1.4;">
-        Accès rapide depuis votre écran d'accueil.
-      </div>
+  <!-- Icône app -->
+  <div style="
+    width: 46px; height: 46px; flex-shrink: 0;
+    background: linear-gradient(135deg, #4ade80, #22c55e);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem;
+    box-shadow: 0 2px 8px rgba(74,222,128,0.3);
+  ">🥦</div>
+
+  <!-- Texte -->
+  <div style="flex: 1; min-width: 0;">
+    <div style="font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.9rem; color: #fff; line-height: 1.2;">
+      FrigoSmart
     </div>
-    <div style="display: flex; gap: 0.5rem; flex-shrink: 0; align-items:center;">
-      <button onclick="dismissInstallBanner()" style="
-        background: none; border: 1px solid var(--border); color: var(--muted);
-        font-family: 'DM Sans', sans-serif; font-size: 0.8rem;
-        padding: 0.45rem 0.85rem; border-radius: 10px; cursor: pointer;
-      ">Plus tard</button>
-      <button id="pwaBtnInstall" onclick="installPWA()" style="
-        background: var(--accent); border: none; color: var(--bg);
-        font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.85rem;
-        padding: 0.45rem 1.1rem; border-radius: 10px; cursor: pointer;
-      ">Installer</button>
+    <div id="pwaBannerDesc" style="font-size: 0.75rem; color: rgba(255,255,255,0.55); line-height: 1.3; margin-top: 0.1rem;">
+      Installe l'app sur ton téléphone !
     </div>
   </div>
+
+  <!-- Bouton Installer -->
+  <button id="pwaBtnInstall" onclick="installPWA()" style="
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #4ade80, #22c55e);
+    border: none;
+    color: #0a0f0d;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.85rem;
+    padding: 0.5rem 1.15rem;
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(74,222,128,0.35);
+    transition: transform 0.15s, box-shadow 0.15s;
+    white-space: nowrap;
+  " onmouseenter="this.style.transform='scale(1.05)'" onmouseleave="this.style.transform='scale(1)'">
+    Installer
+  </button>
+
+  <!-- Croix fermeture -->
+  <button onclick="dismissInstallBanner()" style="
+    flex-shrink: 0;
+    background: none; border: none;
+    color: rgba(255,255,255,0.4);
+    font-size: 1.1rem;
+    cursor: pointer;
+    padding: 0.25rem 0.35rem;
+    line-height: 1;
+    transition: color 0.15s;
+  " onmouseenter="this.style.color='rgba(255,255,255,0.8)'" onmouseleave="this.style.color='rgba(255,255,255,0.4)'">✕</button>
+
   <!-- Instructions iOS (masquées par défaut) -->
-  <div id="pwaIosInstructions" style="display:none; align-items:center; gap:0.5rem; margin-top:0.85rem; padding:0.75rem 1rem; background:rgba(74,222,128,0.07); border-radius:10px; border:1px solid rgba(74,222,128,0.2);">
-    <span style="font-size:1.3rem;">1️⃣</span>
-    <span style="font-size:0.78rem; color:var(--muted);">Appuie sur</span>
-    <span style="font-size:1.2rem;">⬆️</span>
-    <span style="font-size:0.78rem; color:var(--muted);">"Partager"</span>
-    <span style="font-size:0.78rem; color:var(--muted); margin:0 0.25rem;">→</span>
-    <span style="font-size:1.2rem;">➕</span>
-    <span style="font-size:0.78rem; color:var(--muted);">"Sur l'écran d'accueil"</span>
-  </div>
+  <div id="pwaIosInstructions" style="display:none;"></div>
 </div>
 
+<!-- Quand le bandeau est visible, pousser le contenu vers le bas -->
 <style>
-  #pwaInstallBanner.pwa-visible { transform: translateY(0); }
+  #pwaInstallBanner.pwa-visible {
+    transform: translateY(0);
+  }
+  body.pwa-banner-open nav {
+    top: 65px;
+    transition: top 0.35s cubic-bezier(0.34, 1.3, 0.64, 1);
+  }
+  body.pwa-banner-open .page-wrapper, body.pwa-banner-open main {
+    padding-top: calc(64px + 65px) !important;
+  }
 </style>
 
 </body>
