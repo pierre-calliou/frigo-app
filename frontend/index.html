@@ -1715,7 +1715,7 @@ async function _getOfflinePipeline() {
   _offlineLoading = true;
 
   const loadMsgId = 'offline-load-' + Date.now();
-  appendMessage('assistant', `<span id="${loadMsgId}">⏳ Chargement du modèle IA hors-ligne… (première fois ~400 Mo, puis en cache)</span>`);
+  appendMessage('assistant', `<span id="${loadMsgId}">⏳ Chargement du modèle IA hors-ligne… (première fois ~150 Mo, puis en cache)</span>`);
 
   try {
     const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2/dist/transformers.min.js');
@@ -1726,9 +1726,9 @@ async function _getOfflinePipeline() {
 
     _offlinePipeline = await pipeline(
       'text-generation',
-      'onnx-community/Qwen2.5-1.5B-Instruct',
+      'onnx-community/Qwen2.5-0.5B-Instruct',
       {
-        dtype: 'q4f16',
+        dtype: 'q4',
         progress_callback: (p) => {
           if (p.status === 'progress') {
             const pct = Math.round((p.loaded / p.total) * 100);
@@ -1758,17 +1758,8 @@ async function _askOffline(userText) {
   const pipe = await _getOfflinePipeline();
   if (!pipe) throw new Error('Modèle hors-ligne non disponible');
 
-  const ctx = getChatContext().slice(0, 600);
-
-  const systemPrompt = `Tu es un assistant culinaire. Réponds uniquement en français, de façon courte et utile.
-Contexte de l'utilisateur (frigo, ustensiles) :
-${ctx}
-
-Règles strictes :
-- Réponds UNIQUEMENT à la question posée
-- Maximum 3-4 phrases
-- Pas de hors-sujet, pas de poésie, pas de blabla
-- Si tu ne sais pas, dis-le simplement`;
+  const systemPrompt = `Tu es FrigoBot, assistant culinaire. Réponds en français, en 1 à 3 phrases maximum. Sois direct et utile. Ne répète pas la question. N'invente rien.
+Contenu du frigo de l'utilisateur : ${getChatContext().slice(0, 300)}`;
 
   const messages = [
     { role: 'system', content: systemPrompt },
