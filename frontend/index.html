@@ -1037,8 +1037,9 @@ function toggleMenu() {
 
 function buildMobileMenu() {
   const pages = [
-    ['home','🏠 Accueil'], ['scan','📷 Scanner'], ['recipes','🍳 Recettes'], ['community','🌍 Communauté'], ['favorites','⭐ Favoris'], ['settings','⚙️ Réglages'],
-    ['shopping','🛒 Courses'], ['chat','🤖 IA'], ['settings','⚙️ Réglages']
+    ['home','🏠 Accueil'], ['scan','📷 Scanner'], ['recipes','🍳 Recettes'],
+    ['stats','📊 Stats'], ['chat','🤖 IA'], ['community','🌍 Communauté'],
+    ['favorites','⭐ Favoris'], ['shopping','🛒 Courses'], ['settings','⚙️ Réglages']
   ];
   const menu = document.getElementById('mobileMenu');
   menu.innerHTML = pages.map(([name, label]) =>
@@ -3317,12 +3318,12 @@ function _showBanner(mode) {
   const btnInst = document.getElementById('pwaBtnInstall');
   if (!banner) return;
 
-  if (mode === 'ios') {
-    if (desc)    desc.textContent = 'Appuie sur ⬆️ Partager → ➕ Sur l\'écran d\'accueil';
-    if (btnInst) btnInst.style.display = 'none';
-  } else {
-    if (desc)    desc.textContent = "Installe l'app sur ton téléphone !";
-    if (btnInst) btnInst.style.display = '';
+  // Sur iOS comme Android : même bouton "Installer"
+  if (desc)    desc.textContent = "Installe l'app sur ton téléphone !";
+  if (btnInst) btnInst.style.display = '';
+  // Sur iOS le bouton ouvre un tooltip avec les instructions
+  if (mode === 'ios' && btnInst) {
+    btnInst.onclick = showIosInstructions;
   }
   banner.classList.add('pwa-visible');
 
@@ -3355,6 +3356,42 @@ function installPWA() {
     _pwa.deferredPrompt = null;
     dismissInstallBanner();
   });
+}
+
+function showIosInstructions() {
+  // Affiche un tooltip sous le bandeau avec les étapes iOS
+  let tip = document.getElementById('pwaIosTip');
+  if (tip) { tip.remove(); return; }
+  tip = document.createElement('div');
+  tip.id = 'pwaIosTip';
+  tip.style.cssText = `
+    position: fixed; top: var(--pwa-banner-h, 66px); left: 0; right: 0;
+    z-index: 9999; background: #0f1a14;
+    border-bottom: 1px solid rgba(74,222,128,0.2);
+    padding: 0.85rem 1.2rem; display: flex; flex-direction: column; gap: 0.55rem;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  `;
+  tip.innerHTML = \`
+    <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:0.82rem;color:#4ade80;">
+      Comment installer sur iPhone :
+    </div>
+    <div style="display:flex;flex-direction:column;gap:0.4rem;">
+      <div style="font-size:0.8rem;color:rgba(255,255,255,0.75);display:flex;align-items:center;gap:0.5rem;">
+        <span style="font-size:1rem;">1️⃣</span> Appuie sur <strong style="color:#fff;">⬆️ Partager</strong> en bas de Safari
+      </div>
+      <div style="font-size:0.8rem;color:rgba(255,255,255,0.75);display:flex;align-items:center;gap:0.5rem;">
+        <span style="font-size:1rem;">2️⃣</span> Fais défiler et appuie sur <strong style="color:#fff;">Sur l'écran d'accueil</strong>
+      </div>
+      <div style="font-size:0.8rem;color:rgba(255,255,255,0.75);display:flex;align-items:center;gap:0.5rem;">
+        <span style="font-size:1rem;">3️⃣</span> Appuie sur <strong style="color:#fff;">Ajouter</strong> en haut à droite
+      </div>
+    </div>
+  \`;
+  document.body.appendChild(tip);
+  // Fermer en cliquant ailleurs
+  setTimeout(() => document.addEventListener('click', function h(e) {
+    if (!tip.contains(e.target)) { tip.remove(); document.removeEventListener('click', h); }
+  }), 100);
 }
 
 function dismissInstallBanner() {
