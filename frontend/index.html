@@ -44,7 +44,7 @@
     .nav-username { font-size: 0.85rem; color: var(--muted); }
     .nav-logout { background: none; border: 1px solid var(--border); color: var(--muted); cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; padding: 0.4rem 0.85rem; border-radius: 8px; transition: all 0.2s; }
     .nav-logout:hover { border-color: var(--danger); color: var(--danger); }
-    .nav-settings-btn { font-size: 1.1rem; padding: 0.45rem 0.6rem; border-radius: 8px; margin-left: 0.25rem; }
+    .nav-settings-btn { font-size: 0.875rem; padding: 0.5rem 1rem; }
 
     /* PAGES */
     .page { display: none; min-height: 100vh; padding-top: 64px; transition: padding-top 0.35s cubic-bezier(0.34, 1.3, 0.64, 1); }
@@ -542,8 +542,8 @@
     <button class="nav-link" onclick="showPage('community',this)">🌍 Communauté</button>
     <button class="nav-link" onclick="showPage('favorites',this)">⭐ Favoris</button>
     <button class="nav-link" onclick="showPage('shopping',this)" id="navShopping">🛒 Courses <span id="shoppingBadge" style="display:none;background:var(--danger);color:#fff;border-radius:100px;font-size:0.65rem;padding:0.1rem 0.4rem;margin-left:0.25rem;font-weight:700;"></span></button>
+    <button class="nav-link nav-settings-btn" onclick="showPage('settings',this)">⚙️ Réglages</button>
   </div>
-  <button class="nav-link nav-settings-btn" onclick="showPage('settings',document.querySelector('.nav-settings-btn'))">⚙️</button>
   <div class="nav-user">
     <span class="nav-username" id="navUsername"></span>
     <button class="nav-logout" onclick="logout()">Déconnexion</button>
@@ -1696,77 +1696,83 @@ function removeTyping() {
   if (el) el.remove();
 }
 
-// ── IA hors-ligne (WebLLM — modèle local dans le navigateur) ──────────────
-let _webllmEngine = null;
-let _webllmLoading = false;
-let _webllmLoadError = null;
-const WEBLLM_MODEL = 'Llama-3.2-1B-Instruct-q4f16_1-MLC';
+// ── IA hors-ligne (transformers.js v3 — WASM, sans GPU requis) ────────────
+let _offlinePipeline = null;
+let _offlineLoading  = false;
+let _offlineLoadError = null;
 
-async function _getWebLLMEngine() {
-  if (_webllmEngine) return _webllmEngine;
-  if (_webllmLoading) {
-    // attendre que le chargement finisse
+async function _getOfflinePipeline() {
+  if (_offlinePipeline) return _offlinePipeline;
+  if (_offlineLoading) {
     await new Promise(resolve => {
-      const interval = setInterval(() => {
-        if (!_webllmLoading) { clearInterval(interval); resolve(); }
-      }, 200);
+      const iv = setInterval(() => { if (!_offlineLoading) { clearInterval(iv); resolve(); } }, 300);
     });
-    if (_webllmLoadError) throw new Error(_webllmLoadError);
-    return _webllmEngine;
+    if (_offlineLoadError) throw new Error(_offlineLoadError);
+    return _offlinePipeline;
   }
-  if (_webllmLoadError) throw new Error(_webllmLoadError);
+  if (_offlineLoadError) throw new Error(_offlineLoadError);
 
-  _webllmLoading = true;
+  _offlineLoading = true;
 
-  // Message de chargement avec barre de progression
-  const loadMsgId = 'webllm-load-' + Date.now();
-  appendMessage('assistant', `<span id="${loadMsgId}">⏳ Chargement du modèle IA hors-ligne… (première fois ~600 Mo, puis en cache)</span>`);
+  const loadMsgId = 'offline-load-' + Date.now();
+  appendMessage('assistant', `<span id="${loadMsgId}">⏳ Chargement du modèle IA hors-ligne… (première fois ~150 Mo, puis en cache)</span>`);
 
   try {
-    const webllm = await import('https://esm.run/@mlc-ai/web-llm@0.2.79');
-    _webllmEngine = await webllm.CreateMLCEngine(WEBLLM_MODEL, {
-      initProgressCallback: (report) => {
-        const el = document.getElementById(loadMsgId);
-        if (el) {
-          const pct = Math.round((report.progress || 0) * 100);
-          el.textContent = `⏳ Chargement IA hors-ligne… ${pct}% — ${report.text || ''}`;
+    const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2/dist/transformers.min.js');
+
+    // Forcer le backend WASM — fonctionne sans GPU
+    env.backends.onnx.wasm.proxy = false;
+    env.allowLocalModels = false;
+
+    _offlinePipeline = await pipeline(
+      'text-generation',
+      'onnx-community/Qwen2.5-0.5B-Instruct',
+      {
+        dtype: 'q4',
+        progress_callback: (p) => {
+          if (p.status === 'progress') {
+            const pct = Math.round((p.loaded / p.total) * 100);
+            const el = document.getElementById(loadMsgId);
+            if (el) el.textContent = `⏳ Chargement IA hors-ligne… ${pct}%`;
+          }
         }
       }
-    });
-    // Supprimer le message de chargement
+    );
+
     const loadMsg = document.getElementById(loadMsgId)?.closest('.msg-ai');
     if (loadMsg) loadMsg.remove();
+
   } catch(err) {
-    _webllmLoadError = err.message || 'Erreur WebLLM';
+    _offlineLoadError = err.message || 'Erreur chargement modèle';
     const loadMsg = document.getElementById(loadMsgId)?.closest('.msg-ai');
     if (loadMsg) loadMsg.remove();
-    _webllmLoading = false;
+    _offlineLoading = false;
     throw err;
   }
 
-  _webllmLoading = false;
-  return _webllmEngine;
+  _offlineLoading = false;
+  return _offlinePipeline;
 }
 
 async function _askOffline(userText) {
-  const engine = await _getWebLLMEngine();
+  const pipe = await _getOfflinePipeline();
+  if (!pipe) throw new Error('Modèle hors-ligne non disponible');
 
-  const ctx = getChatContext();
-  const systemPrompt = ctx.slice(0, 600);
+  const ctx = getChatContext().slice(0, 500);
 
   const messages = [
-    { role: 'system', content: systemPrompt },
-    ...chatHistory.slice(-6),
+    { role: 'system', content: ctx },
+    ...chatHistory.slice(-4),
     { role: 'user', content: userText }
   ];
 
-  const reply = await engine.chat.completions.create({
-    messages,
+  const out = await pipe(messages, {
+    max_new_tokens: 300,
     temperature: 0.7,
-    max_tokens: 400,
+    do_sample: true,
   });
 
-  return reply.choices[0].message.content.trim();
+  return out[0].generated_text.at(-1).content.trim();
 }
 
 async function sendChat() {
@@ -1880,7 +1886,7 @@ if (_savedRecipes) {
   try { window._currentRecipes = JSON.parse(_savedRecipes); } catch(e) {}
 }
 
-const GROQ_API_KEY = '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';
+const GROQ_API_KEY = '';
 
 function toggleChip(el, group) {
   el.closest('.filter-chips').querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
