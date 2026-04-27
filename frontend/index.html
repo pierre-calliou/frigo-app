@@ -1690,6 +1690,54 @@ function removeTyping() {
   if (el) el.remove();
 }
 
+// ── IA hors-ligne (modèle local via transformers.js) ──────────────────────
+let _offlinePipeline = null;
+let _offlineLoading  = false;
+
+async function _getOfflinePipeline() {
+  if (_offlinePipeline) return _offlinePipeline;
+  if (_offlineLoading) return null;
+  _offlineLoading = true;
+
+  // Import dynamique transformers.js
+  const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/transformers.min.js');
+  env.allowLocalModels = false;
+
+  appendMessage('assistant', '⏳ Chargement du modèle IA hors-ligne... (première fois ~150 Mo, puis en cache)');
+  _offlinePipeline = await pipeline('text-generation', 'Xenova/Qwen1.5-0.5B-Chat', {
+    quantized: true,
+    progress_callback: (p) => {
+      if (p.status === 'progress') {
+        const pct = Math.round((p.loaded / p.total) * 100);
+        const msg = document.querySelector('.msg-ai:last-child');
+        if (msg) msg.querySelector('p').textContent = '⏳ Chargement IA hors-ligne… ' + pct + '%';
+      }
+    }
+  });
+  // Supprimer le message de chargement
+  const loadMsg = document.querySelector('.msg-ai:last-child');
+  if (loadMsg) loadMsg.remove();
+  _offlineLoading = false;
+  return _offlinePipeline;
+}
+
+async function _askOffline(userText) {
+  const pipe = await _getOfflinePipeline();
+  if (!pipe) throw new Error('Modèle hors-ligne non disponible');
+
+  const ctx = getChatContext();
+  const prompt = ctx.slice(0, 400) + '\n\nUtilisateur: ' + userText + '\nAssistant:';
+
+  const out = await pipe(prompt, {
+    max_new_tokens: 300,
+    temperature: 0.7,
+    do_sample: true,
+    repetition_penalty: 1.3
+  });
+  const full = out[0].generated_text || '';
+  return full.split('Assistant:').pop().trim();
+}
+
 async function sendChat() {
   const input = document.getElementById('chatInput');
   const text = input.value.trim();
@@ -1703,26 +1751,42 @@ async function sendChat() {
 
   appendMessage('user', text);
   chatHistory.push({ role: 'user', content: text });
-
   showTyping();
 
+  // Détecter si on est hors-ligne
+  const isOffline = !navigator.onLine;
+
   try {
-    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + GROQ_API_KEY },
-      body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
-        messages: [
-          { role: 'system', content: getChatContext() },
-          ...chatHistory.slice(-10)
-        ],
-        temperature: 0.7,
-        max_tokens: 1024
-      })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error?.message || 'Erreur API');
-    const rawReply = data.choices[0].message.content;
+    let rawReply;
+
+    if (isOffline) {
+      // Mode hors-ligne : modèle local
+      removeTyping();
+      appendMessage('assistant', '📵 <em>Mode hors-ligne — IA locale activée</em>');
+      rawReply = await _askOffline(text);
+      // Remplacer le message de statut
+      const statusMsg = document.querySelector('.msg-ai:last-child');
+      if (statusMsg) statusMsg.remove();
+    } else {
+      // Mode en ligne : Groq API
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + GROQ_API_KEY },
+        body: JSON.stringify({
+          model: 'llama-3.3-70b-versatile',
+          messages: [
+            { role: 'system', content: getChatContext() },
+            ...chatHistory.slice(-10)
+          ],
+          temperature: 0.7,
+          max_tokens: 1024
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || 'Erreur API');
+      rawReply = data.choices[0].message.content;
+    }
+
     chatHistory.push({ role: 'assistant', content: rawReply });
     removeTyping();
 
@@ -1741,7 +1805,21 @@ async function sendChat() {
     appendMessage('assistant', cleanReply);
   } catch(e) {
     removeTyping();
-    appendMessage('assistant', '❌ Erreur : ' + e.message);
+    // Si l'erreur est réseau, tenter le fallback hors-ligne
+    if (!navigator.onLine || e.name === 'TypeError') {
+      try {
+        appendMessage('assistant', '📵 Connexion perdue — basculement sur IA locale…');
+        const offlineReply = await _askOffline(text);
+        chatHistory.push({ role: 'assistant', content: offlineReply });
+        const fallbackMsg = document.querySelector('.msg-ai:last-child');
+        if (fallbackMsg) fallbackMsg.remove();
+        appendMessage('assistant', offlineReply);
+      } catch(e2) {
+        appendMessage('assistant', '❌ IA indisponible hors-ligne : ' + e2.message);
+      }
+    } else {
+      appendMessage('assistant', '❌ Erreur : ' + e.message);
+    }
   }
 
   chatTyping = false;
@@ -3359,39 +3437,55 @@ function installPWA() {
 }
 
 function showIosInstructions() {
-  // Affiche un tooltip sous le bandeau avec les étapes iOS
-  let tip = document.getElementById('pwaIosTip');
+  var tip = document.getElementById('pwaIosTip');
   if (tip) { tip.remove(); return; }
   tip = document.createElement('div');
   tip.id = 'pwaIosTip';
-  tip.style.cssText = `
-    position: fixed; top: var(--pwa-banner-h, 66px); left: 0; right: 0;
-    z-index: 9999; background: #0f1a14;
-    border-bottom: 1px solid rgba(74,222,128,0.2);
-    padding: 0.85rem 1.2rem; display: flex; flex-direction: column; gap: 0.55rem;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
-  `;
-  tip.innerHTML = \`
-    <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:0.82rem;color:#4ade80;">
-      Comment installer sur iPhone :
-    </div>
-    <div style="display:flex;flex-direction:column;gap:0.4rem;">
-      <div style="font-size:0.8rem;color:rgba(255,255,255,0.75);display:flex;align-items:center;gap:0.5rem;">
-        <span style="font-size:1rem;">1️⃣</span> Appuie sur <strong style="color:#fff;">⬆️ Partager</strong> en bas de Safari
-      </div>
-      <div style="font-size:0.8rem;color:rgba(255,255,255,0.75);display:flex;align-items:center;gap:0.5rem;">
-        <span style="font-size:1rem;">2️⃣</span> Fais défiler et appuie sur <strong style="color:#fff;">Sur l'écran d'accueil</strong>
-      </div>
-      <div style="font-size:0.8rem;color:rgba(255,255,255,0.75);display:flex;align-items:center;gap:0.5rem;">
-        <span style="font-size:1rem;">3️⃣</span> Appuie sur <strong style="color:#fff;">Ajouter</strong> en haut à droite
-      </div>
-    </div>
-  \`;
+  tip.setAttribute('style', 'position:fixed;top:var(--pwa-banner-h,66px);left:0;right:0;z-index:9999;background:#0f1a14;border-bottom:1px solid rgba(74,222,128,0.2);padding:0.85rem 1.2rem;display:flex;flex-direction:column;gap:0.55rem;box-shadow:0 4px 20px rgba(0,0,0,0.5);');
+
+  var title = document.createElement('div');
+  title.setAttribute('style', 'font-family:Syne,sans-serif;font-weight:700;font-size:0.82rem;color:#4ade80;');
+  title.textContent = 'Comment installer sur iPhone :';
+
+  var steps = [
+    ['1️⃣', 'Appuie sur ', '⬆️ Partager', ' en bas de Safari'],
+    ['2️⃣', 'Fais défiler et appuie sur ', "Sur l'écran d'accueil", ''],
+    ['3️⃣', 'Appuie sur ', 'Ajouter', ' en haut à droite']
+  ];
+
+  var list = document.createElement('div');
+  list.setAttribute('style', 'display:flex;flex-direction:column;gap:0.4rem;');
+
+  steps.forEach(function(s) {
+    var row = document.createElement('div');
+    row.setAttribute('style', 'font-size:0.8rem;color:rgba(255,255,255,0.75);display:flex;align-items:center;gap:0.5rem;');
+    var num = document.createElement('span');
+    num.setAttribute('style', 'font-size:1rem;');
+    num.textContent = s[0];
+    var txt = document.createTextNode(s[1]);
+    var bold = document.createElement('strong');
+    bold.setAttribute('style', 'color:#fff;');
+    bold.textContent = s[2];
+    var after = document.createTextNode(s[3]);
+    row.appendChild(num);
+    row.appendChild(txt);
+    row.appendChild(bold);
+    row.appendChild(after);
+    list.appendChild(row);
+  });
+
+  tip.appendChild(title);
+  tip.appendChild(list);
   document.body.appendChild(tip);
-  // Fermer en cliquant ailleurs
-  setTimeout(() => document.addEventListener('click', function h(e) {
-    if (!tip.contains(e.target)) { tip.remove(); document.removeEventListener('click', h); }
-  }), 100);
+
+  setTimeout(function() {
+    document.addEventListener('click', function handler(e) {
+      if (!tip.contains(e.target)) {
+        tip.remove();
+        document.removeEventListener('click', handler);
+      }
+    });
+  }, 100);
 }
 
 function dismissInstallBanner() {
