@@ -542,8 +542,9 @@
     <button class="nav-link" onclick="showPage('community',this)">🌍 Communauté</button>
     <button class="nav-link" onclick="showPage('favorites',this)">⭐ Favoris</button>
     <button class="nav-link" onclick="showPage('shopping',this)" id="navShopping">🛒 Courses <span id="shoppingBadge" style="display:none;background:var(--danger);color:#fff;border-radius:100px;font-size:0.65rem;padding:0.1rem 0.4rem;margin-left:0.25rem;font-weight:700;"></span></button>
+    <button class="nav-link nav-settings-btn" onclick="showPage('settings',document.querySelector('.nav-settings-btn'))">⚙️ Réglages</button>
   </div>
-  <button class="nav-link nav-settings-btn" onclick="showPage('settings',document.querySelector('.nav-settings-btn'))">⚙️</button>
+  
   <div class="nav-user">
     <span class="nav-username" id="navUsername"></span>
     <button class="nav-logout" onclick="logout()">Déconnexion</button>
