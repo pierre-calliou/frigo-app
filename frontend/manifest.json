@@ -3,21 +3,22 @@
   "short_name": "FrigoSmart",
   "description": "Gérez votre frigo intelligemment",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#0a0f0d",
   "theme_color": "#4ade80",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='24' fill='%230a0f0d'/><text y='130' x='50%' text-anchor='middle' font-size='100'>🥦</text></svg>",
+      "src": "icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='64' fill='%230a0f0d'/><text y='360' x='50%' text-anchor='middle' font-size='280'>🥦</text></svg>",
+      "src": "icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ],
