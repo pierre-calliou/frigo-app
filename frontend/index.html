@@ -3266,44 +3266,64 @@ document.addEventListener('click', e => {
 
 // ── PWA : Service Worker + Install Prompt ──────────────────────────────────
 
-// Enregistrement du Service Worker
+// 1. Enregistrement du Service Worker
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  });
+  navigator.serviceWorker.register('/sw.js')
+    .then(reg => console.log('[PWA] SW OK:', reg.scope))
+    .catch(err => console.warn('[PWA] SW erreur:', err));
 }
 
-// Gestion de la bannière d'installation
-let _deferredInstallPrompt = null;
+// 2. Détection plateforme
+const _isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) && !window.MSStream;
+const _isAndroid = /Android/i.test(navigator.userAgent);
+const _isMobile = _isIOS || _isAndroid;
+const _isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const _wasDismissed = () => localStorage.getItem('pwa-dismissed') === '1';
 
+let _deferredPrompt = null;
+
+// 3. Android/Chrome — intercepter beforeinstallprompt
 window.addEventListener('beforeinstallprompt', e => {
-  // On stocke l'event pour pouvoir déclencher le prompt au clic
-  _deferredInstallPrompt = e;
-
-  // Afficher seulement sur mobile et si pas déjà installée
-  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const dismissed = sessionStorage.getItem('pwa-banner-dismissed');
-
-  if (isMobile && !isStandalone && !dismissed) {
-    // On empêche la mini-barre native SEULEMENT si on va afficher la nôtre
-    e.preventDefault();
-    setTimeout(() => showInstallBanner(), 1500);
+  e.preventDefault();
+  _deferredPrompt = e;
+  console.log('[PWA] beforeinstallprompt reçu');
+  if (_isMobile && !_isStandalone && !_wasDismissed()) {
+    setTimeout(() => _showBanner('android'), 1500);
   }
 });
 
-function showInstallBanner() {
-  const banner = document.getElementById('pwaInstallBanner');
-  if (banner) {
-    banner.classList.add('pwa-visible');
+// 4. iOS/Safari — pas de beforeinstallprompt, détection manuelle
+document.addEventListener('DOMContentLoaded', () => {
+  if (_isIOS && !_isStandalone && !_wasDismissed()) {
+    setTimeout(() => _showBanner('ios'), 1500);
   }
+});
+
+function _showBanner(mode) {
+  const banner = document.getElementById('pwaInstallBanner');
+  const desc = document.getElementById('pwaBannerDesc');
+  const btnInstall = document.getElementById('pwaBtnInstall');
+  const iosBlock = document.getElementById('pwaIosInstructions');
+  if (!banner) return;
+
+  if (mode === 'ios') {
+    if (desc) desc.textContent = "Ajouter à l'écran d'accueil :";
+    if (btnInstall) btnInstall.style.display = 'none';
+    if (iosBlock) iosBlock.style.display = 'flex';
+  } else {
+    if (desc) desc.textContent = "Installez l'app pour un accès rapide.";
+    if (btnInstall) btnInstall.style.display = '';
+    if (iosBlock) iosBlock.style.display = 'none';
+  }
+  banner.classList.add('pwa-visible');
 }
 
 function installPWA() {
-  if (!_deferredInstallPrompt) return;
-  _deferredInstallPrompt.prompt();
-  _deferredInstallPrompt.userChoice.then(choice => {
-    _deferredInstallPrompt = null;
+  if (!_deferredPrompt) return;
+  _deferredPrompt.prompt();
+  _deferredPrompt.userChoice.then(choice => {
+    console.log('[PWA] Choix:', choice.outcome);
+    _deferredPrompt = null;
     dismissInstallBanner();
   });
 }
@@ -3311,11 +3331,13 @@ function installPWA() {
 function dismissInstallBanner() {
   const banner = document.getElementById('pwaInstallBanner');
   if (banner) banner.classList.remove('pwa-visible');
-  sessionStorage.setItem('pwa-banner-dismissed', '1');
+  localStorage.setItem('pwa-dismissed', '1');
 }
 
-// Masquer la bannière si l'app est installée
-window.addEventListener('appinstalled', dismissInstallBanner);
+window.addEventListener('appinstalled', () => {
+  console.log('[PWA] Installée !');
+  dismissInstallBanner();
+});
 
 // INIT
 renderFridge();
@@ -3335,58 +3357,56 @@ loadFromServer();
 </div>
 
 <!-- ── Bannière installation PWA ── -->
+<!-- Bannière PWA : Android + iOS -->
 <div id="pwaInstallBanner" style="
   position: fixed;
   bottom: 0; left: 0; right: 0;
   z-index: 9999;
   background: var(--surface);
   border-top: 1px solid rgba(74,222,128,0.25);
-  padding: 1rem 1.25rem 1.5rem;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
+  padding: 1rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
   box-shadow: 0 -8px 40px rgba(0,0,0,0.5);
   transform: translateY(110%);
   transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
 ">
-  <div style="font-size: 2.2rem; flex-shrink: 0;">🥦</div>
-  <div style="flex: 1; min-width: 0;">
-    <div style="font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; color: var(--text); margin-bottom: 0.15rem;">
-      Installer FrigoSmart
+  <!-- Ligne principale -->
+  <div style="display:flex; align-items:center; gap:1rem;">
+    <div style="font-size: 2.2rem; flex-shrink: 0;">🥦</div>
+    <div style="flex: 1; min-width: 0;">
+      <div style="font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; color: var(--text); margin-bottom: 0.15rem;">
+        Installer FrigoSmart
+      </div>
+      <div id="pwaBannerDesc" style="font-size: 0.78rem; color: var(--muted); line-height: 1.4;">
+        Accès rapide depuis votre écran d'accueil.
+      </div>
     </div>
-    <div style="font-size: 0.78rem; color: var(--muted); line-height: 1.4;">
-      Accès rapide depuis votre écran d'accueil, sans navigateur.
+    <div style="display: flex; gap: 0.5rem; flex-shrink: 0; align-items:center;">
+      <button onclick="dismissInstallBanner()" style="
+        background: none; border: 1px solid var(--border); color: var(--muted);
+        font-family: 'DM Sans', sans-serif; font-size: 0.8rem;
+        padding: 0.45rem 0.85rem; border-radius: 10px; cursor: pointer;
+      ">Plus tard</button>
+      <button id="pwaBtnInstall" onclick="installPWA()" style="
+        background: var(--accent); border: none; color: var(--bg);
+        font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.85rem;
+        padding: 0.45rem 1.1rem; border-radius: 10px; cursor: pointer;
+      ">Installer</button>
     </div>
   </div>
-  <div style="display: flex; gap: 0.5rem; flex-shrink: 0;">
-    <button onclick="dismissInstallBanner()" style="
-      background: none;
-      border: 1px solid var(--border);
-      color: var(--muted);
-      font-family: 'DM Sans', sans-serif;
-      font-size: 0.8rem;
-      padding: 0.45rem 0.85rem;
-      border-radius: 10px;
-      cursor: pointer;
-    ">Plus tard</button>
-    <button onclick="installPWA()" style="
-      background: var(--accent);
-      border: none;
-      color: var(--bg);
-      font-family: 'Syne', sans-serif;
-      font-weight: 700;
-      font-size: 0.85rem;
-      padding: 0.45rem 1.1rem;
-      border-radius: 10px;
-      cursor: pointer;
-    ">Installer</button>
+  <!-- Instructions iOS (masquées par défaut) -->
+  <div id="pwaIosInstructions" style="display:none; align-items:center; gap:0.5rem; margin-top:0.85rem; padding:0.75rem 1rem; background:rgba(74,222,128,0.07); border-radius:10px; border:1px solid rgba(74,222,128,0.2);">
+    <span style="font-size:1.3rem;">1️⃣</span>
+    <span style="font-size:0.78rem; color:var(--muted);">Appuie sur</span>
+    <span style="font-size:1.2rem;">⬆️</span>
+    <span style="font-size:0.78rem; color:var(--muted);">"Partager"</span>
+    <span style="font-size:0.78rem; color:var(--muted); margin:0 0.25rem;">→</span>
+    <span style="font-size:1.2rem;">➕</span>
+    <span style="font-size:0.78rem; color:var(--muted);">"Sur l'écran d'accueil"</span>
   </div>
 </div>
 
 <style>
-  #pwaInstallBanner.pwa-visible {
-    transform: translateY(0);
-  }
+  #pwaInstallBanner.pwa-visible { transform: translateY(0); }
 </style>
 
 </body>
