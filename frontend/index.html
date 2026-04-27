@@ -996,12 +996,12 @@
 // ============================
 // AUTH
 // ============================
-const token = localStorage.getItem('auth_token');
+let token = localStorage.getItem('auth_token');
 if (!token || token === 'undefined' || token === 'null' || token === '') {
-  localStorage.removeItem('auth_token');
-  localStorage.removeItem('auth_user');
-  window.location.replace('login.html');
-  throw new Error('not authenticated');
+  // Première visite : connexion automatique en mode invité
+  localStorage.setItem('auth_token', 'guest');
+  localStorage.setItem('auth_user', JSON.stringify({ name: 'Invité', identifiant: 'guest' }));
+  token = 'guest';
 }
 
 const authUser = JSON.parse(localStorage.getItem('auth_user') || '{}');
