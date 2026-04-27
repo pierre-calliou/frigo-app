@@ -3385,20 +3385,7 @@ loadFromServer();
 </div>
 
 <!-- ── Bandeau installation PWA (haut de page) ── -->
-<div id="pwaInstallBanner" style="
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 10000;
-  background: #1a1f1c;
-  border-bottom: 1px solid rgba(74,222,128,0.2);
-  padding: 0.6rem 1rem;
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  box-shadow: 0 2px 20px rgba(0,0,0,0.4);
-  transform: translateY(-110%);
-  transition: transform 0.35s cubic-bezier(0.34, 1.3, 0.64, 1);
-">
+<div id="pwaInstallBanner">
   <!-- Icône app -->
   <div style="
     width: 46px; height: 46px; flex-shrink: 0;
@@ -3455,22 +3442,33 @@ loadFromServer();
 </div>
 
 <style>
-  /* Bandeau visible */
-  #pwaInstallBanner.pwa-visible {
-    transform: translateY(0);
+  #pwaInstallBanner {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 10000;
+    background: #1a1f1c;
+    border-bottom: 1px solid rgba(74,222,128,0.2);
+    padding: 0.6rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    box-shadow: 0 2px 20px rgba(0,0,0,0.4);
+    transform: translateY(-110%);
+    transition: transform 0.35s cubic-bezier(0.34, 1.3, 0.64, 1);
   }
 
-  /* La nav se décale sous le bandeau (hauteur dynamique via JS) */
+  #pwaInstallBanner.pwa-visible {
+    transform: translateY(0) !important;
+  }
+
   body.pwa-banner-open nav {
     top: var(--pwa-banner-h, 66px) !important;
   }
 
-  /* Les pages se décalent pour compenser nav (64px) + bandeau */
   body.pwa-banner-open .page {
     padding-top: calc(64px + var(--pwa-banner-h, 66px)) !important;
   }
 
-  /* Mobile menu */
   @media (max-width: 768px) {
     body.pwa-banner-open .mobile-menu {
       top: calc(64px + var(--pwa-banner-h, 66px)) !important;
