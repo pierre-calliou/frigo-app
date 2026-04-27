@@ -3279,20 +3279,33 @@ const _pwa = {
   wasDismissed: () => localStorage.getItem('pwa-dismissed') === '1',
 };
 
-// Android + PC Chrome : beforeinstallprompt
+// Bouton flottant : toujours visible si pas installé et pas rejeté
+function _updateFab() {
+  const fab = document.getElementById('pwaFab');
+  if (!fab) return;
+  if (!_pwa.isStandalone && !_pwa.wasDismissed()) {
+    fab.style.display = 'flex';
+  } else {
+    fab.style.display = 'none';
+  }
+}
+
+// Android + PC Chrome
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   _pwa.deferredPrompt = e;
   console.log('[PWA] prompt prêt');
   if (!_pwa.isStandalone && !_pwa.wasDismissed()) {
-    setTimeout(() => _showBanner('chrome'), 1500);
+    // Afficher la bannière automatiquement
+    setTimeout(() => _showBanner('chrome'), 1000);
   }
 });
 
-// iOS Safari : pas de beforeinstallprompt
+// iOS Safari
 document.addEventListener('DOMContentLoaded', () => {
+  _updateFab();
   if (_pwa.isIOS && !_pwa.isStandalone && !_pwa.wasDismissed()) {
-    setTimeout(() => _showBanner('ios'), 1500);
+    setTimeout(() => _showBanner('ios'), 1000);
   }
 });
 
@@ -3301,7 +3314,9 @@ function _showBanner(mode) {
   const desc    = document.getElementById('pwaBannerDesc');
   const btnInst = document.getElementById('pwaBtnInstall');
   const iosBlk  = document.getElementById('pwaIosInstructions');
+  const fab     = document.getElementById('pwaFab');
   if (!banner) return;
+
   if (mode === 'ios') {
     if (desc)    desc.textContent = "Ajouter à l'écran d'accueil :";
     if (btnInst) btnInst.style.display = 'none';
@@ -3312,6 +3327,21 @@ function _showBanner(mode) {
     if (iosBlk)  iosBlk.style.display  = 'none';
   }
   banner.classList.add('pwa-visible');
+  if (fab) fab.style.display = 'none'; // cacher le FAB quand la bannière est ouverte
+}
+
+// Clic sur le bouton flottant
+function openInstallBanner() {
+  if (_pwa.deferredPrompt) {
+    _showBanner('chrome');
+  } else if (_pwa.isIOS) {
+    _showBanner('ios');
+  } else {
+    // Déclencher directement le prompt natif si disponible
+    if (_pwa.deferredPrompt) {
+      installPWA();
+    }
+  }
 }
 
 function installPWA() {
@@ -3324,14 +3354,14 @@ function installPWA() {
 }
 
 function dismissInstallBanner() {
-  const b = document.getElementById('pwaInstallBanner');
+  const b   = document.getElementById('pwaInstallBanner');
+  const fab = document.getElementById('pwaFab');
   if (b) b.classList.remove('pwa-visible');
   localStorage.setItem('pwa-dismissed', '1');
+  if (fab) fab.style.display = 'none';
 }
 
 window.addEventListener('appinstalled', dismissInstallBanner);
-  dismissInstallBanner();
-});
 
 // INIT
 renderFridge();
@@ -3349,6 +3379,35 @@ loadFromServer();
     </a>
   </p>
 </div>
+
+<!-- ── Bouton flottant installation PWA ── -->
+<button id="pwaFab" onclick="openInstallBanner()" style="
+  display: none;
+  position: fixed;
+  bottom: 24px;
+  right: 20px;
+  z-index: 9998;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--accent, #4ade80);
+  color: #0a0f0d;
+  border: none;
+  border-radius: 50px;
+  padding: 0.65rem 1.1rem 0.65rem 0.85rem;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(74,222,128,0.35);
+  transition: transform 0.2s, box-shadow 0.2s;
+" onmouseenter="this.style.transform='scale(1.05)'" onmouseleave="this.style.transform='scale(1)'">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+    <polyline points="7 10 12 15 17 10"/>
+    <line x1="12" y1="15" x2="12" y2="3"/>
+  </svg>
+  Installer l'app
+</button>
 
 <!-- ── Bannière installation PWA ── -->
 <!-- Bannière PWA : Android + iOS -->
