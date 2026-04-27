@@ -3266,76 +3266,70 @@ document.addEventListener('click', e => {
 
 // ── PWA : Service Worker + Install Prompt ──────────────────────────────────
 
-// 1. Enregistrement du Service Worker
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js')
-    .then(reg => console.log('[PWA] SW OK:', reg.scope))
-    .catch(err => console.warn('[PWA] SW erreur:', err));
+    .then(r => console.log('[PWA] SW OK', r.scope))
+    .catch(e => console.warn('[PWA] SW fail', e));
 }
 
-// 2. Détection plateforme
-const _isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) && !window.MSStream;
-const _isAndroid = /Android/i.test(navigator.userAgent);
-const _isMobile = _isIOS || _isAndroid;
-const _isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const _wasDismissed = () => localStorage.getItem('pwa-dismissed') === '1';
+const _pwa = {
+  deferredPrompt: null,
+  isIOS:        /iPhone|iPad|iPod/i.test(navigator.userAgent) && !window.MSStream,
+  isStandalone: window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+  wasDismissed: () => localStorage.getItem('pwa-dismissed') === '1',
+};
 
-let _deferredPrompt = null;
-
-// 3. Android/Chrome — intercepter beforeinstallprompt
+// Android + PC Chrome : beforeinstallprompt
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
-  _deferredPrompt = e;
-  console.log('[PWA] beforeinstallprompt reçu');
-  if (_isMobile && !_isStandalone && !_wasDismissed()) {
-    setTimeout(() => _showBanner('android'), 1500);
+  _pwa.deferredPrompt = e;
+  console.log('[PWA] prompt prêt');
+  if (!_pwa.isStandalone && !_pwa.wasDismissed()) {
+    setTimeout(() => _showBanner('chrome'), 1500);
   }
 });
 
-// 4. iOS/Safari — pas de beforeinstallprompt, détection manuelle
+// iOS Safari : pas de beforeinstallprompt
 document.addEventListener('DOMContentLoaded', () => {
-  if (_isIOS && !_isStandalone && !_wasDismissed()) {
+  if (_pwa.isIOS && !_pwa.isStandalone && !_pwa.wasDismissed()) {
     setTimeout(() => _showBanner('ios'), 1500);
   }
 });
 
 function _showBanner(mode) {
-  const banner = document.getElementById('pwaInstallBanner');
-  const desc = document.getElementById('pwaBannerDesc');
-  const btnInstall = document.getElementById('pwaBtnInstall');
-  const iosBlock = document.getElementById('pwaIosInstructions');
+  const banner  = document.getElementById('pwaInstallBanner');
+  const desc    = document.getElementById('pwaBannerDesc');
+  const btnInst = document.getElementById('pwaBtnInstall');
+  const iosBlk  = document.getElementById('pwaIosInstructions');
   if (!banner) return;
-
   if (mode === 'ios') {
-    if (desc) desc.textContent = "Ajouter à l'écran d'accueil :";
-    if (btnInstall) btnInstall.style.display = 'none';
-    if (iosBlock) iosBlock.style.display = 'flex';
+    if (desc)    desc.textContent = "Ajouter à l'écran d'accueil :";
+    if (btnInst) btnInst.style.display = 'none';
+    if (iosBlk)  iosBlk.style.display  = 'flex';
   } else {
-    if (desc) desc.textContent = "Installez l'app pour un accès rapide.";
-    if (btnInstall) btnInstall.style.display = '';
-    if (iosBlock) iosBlock.style.display = 'none';
+    if (desc)    desc.textContent = "Installez l'app pour un accès rapide.";
+    if (btnInst) btnInst.style.display = '';
+    if (iosBlk)  iosBlk.style.display  = 'none';
   }
   banner.classList.add('pwa-visible');
 }
 
 function installPWA() {
-  if (!_deferredPrompt) return;
-  _deferredPrompt.prompt();
-  _deferredPrompt.userChoice.then(choice => {
-    console.log('[PWA] Choix:', choice.outcome);
-    _deferredPrompt = null;
+  if (!_pwa.deferredPrompt) return;
+  _pwa.deferredPrompt.prompt();
+  _pwa.deferredPrompt.userChoice.then(() => {
+    _pwa.deferredPrompt = null;
     dismissInstallBanner();
   });
 }
 
 function dismissInstallBanner() {
-  const banner = document.getElementById('pwaInstallBanner');
-  if (banner) banner.classList.remove('pwa-visible');
+  const b = document.getElementById('pwaInstallBanner');
+  if (b) b.classList.remove('pwa-visible');
   localStorage.setItem('pwa-dismissed', '1');
 }
 
-window.addEventListener('appinstalled', () => {
-  console.log('[PWA] Installée !');
+window.addEventListener('appinstalled', dismissInstallBanner);
   dismissInstallBanner();
 });
 
