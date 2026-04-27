@@ -1759,8 +1759,11 @@ async function sendChat() {
   try {
     let rawReply;
 
-    if (isOffline) {
-      // Mode hors-ligne : modèle local
+    // Basculer immédiatement sur l'IA locale si clé absente ou hors-ligne
+    const useLocal = isOffline || !GROQ_API_KEY;
+
+    if (useLocal) {
+      // Mode local : modèle transformers.js
       removeTyping();
       appendMessage('assistant', '📵 <em>Mode hors-ligne — IA locale activée</em>');
       rawReply = await _askOffline(text);
@@ -1783,8 +1786,17 @@ async function sendChat() {
         })
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || 'Erreur API');
-      rawReply = data.choices[0].message.content;
+      // Si la clé est invalide (401/403), basculer sur l'IA locale
+      if (res.status === 401 || res.status === 403) {
+        removeTyping();
+        appendMessage('assistant', '🔑 <em>Clé API invalide — basculement sur IA locale…</em>');
+        rawReply = await _askOffline(text);
+        const statusMsg = document.querySelector('.msg-ai:last-child');
+        if (statusMsg) statusMsg.remove();
+      } else {
+        if (!res.ok) throw new Error(data.error?.message || 'Erreur API');
+        rawReply = data.choices[0].message.content;
+      }
     }
 
     chatHistory.push({ role: 'assistant', content: rawReply });
