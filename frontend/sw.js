@@ -1,10 +1,7 @@
-const CACHE_NAME = 'frigosmart-v1';
-const STATIC_ASSETS = [
-  '/',
-  '/index.html',
-  '/login.html'
-];
+const CACHE_NAME = 'frigosmart-v3';
+const STATIC_ASSETS = ['/', '/index.html', '/login.html', '/manifest.json'];
 
+// Cache des ressources statiques à l'install
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => cache.addAll(STATIC_ASSETS))
@@ -12,6 +9,7 @@ self.addEventListener('install', event => {
   self.skipWaiting();
 });
 
+// Nettoyer les anciens caches
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
@@ -22,11 +20,27 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
-  // On passe les requêtes API directement (pas de cache)
-  if (event.request.url.includes('/api/')) return;
+  const url = event.request.url;
 
+  // Ne pas intercepter les appels API (Groq, backend)
+  if (url.includes('api.groq.com') || url.includes('/api/')) return;
+
+  // Mettre en cache transformers.js et les modèles Xenova (cache-first)
+  if (url.includes('xenova') || url.includes('transformers') || url.includes('cdn.jsdelivr.net')) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async cache => {
+        const cached = await cache.match(event.request);
+        if (cached) return cached;
+        const response = await fetch(event.request);
+        if (response.ok) cache.put(event.request, response.clone());
+        return response;
+      })
+    );
+    return;
+  }
+
+  // Pour le reste : réseau d'abord, cache en fallback
   event.respondWith(
-    fetch(event.request)
-      .catch(() => caches.match(event.request))
+    fetch(event.request).catch(() => caches.match(event.request))
   );
 });
