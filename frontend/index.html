@@ -104,6 +104,15 @@
 
     /* SCANNER PAGE */
     #page-scan { padding: 64px 0 0; }
+
+    /* FRIGO PAGE */
+    .frigo-page-layout { padding: 2rem; max-width: 860px; margin: 0 auto; }
+    .frigo-page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; }
+    .frigo-stats-row { display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .frigo-stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1rem 1.5rem; flex: 1; min-width: 120px; }
+    .frigo-stat-card .num { font-family: 'Syne', sans-serif; font-size: 1.6rem; font-weight: 800; color: var(--accent); }
+    .frigo-stat-card .lbl { color: var(--muted); font-size: 0.78rem; margin-top: 0.2rem; }
+    @media (max-width: 768px) { .frigo-page-layout { padding: 1rem; } }
     .scan-layout { display: grid; grid-template-columns: 1fr 1fr; min-height: calc(100vh - 64px); }
     .scan-left { background: var(--surface); border-right: 1px solid var(--border); padding: 2rem; display: flex; flex-direction: column; gap: 1.25rem; }
     .scan-right { padding: 2rem; overflow-y: auto; }
@@ -535,6 +544,7 @@
   <div class="nav-logo">Frigo<span>Smart</span></div>
   <div class="nav-links">
     <button class="nav-link active" onclick="showPage('home',this)">🏠 Accueil</button>
+    <button class="nav-link" onclick="showPage('frigo',this)">❄️ Frigo</button>
     <button class="nav-link" onclick="showPage('scan',this)">📷 Scanner</button>
     <button class="nav-link" onclick="showPage('recipes',this)">🍳 Recettes</button>
     <button class="nav-link" onclick="showPage('stats',this)">📊 Stats</button>
@@ -579,27 +589,60 @@
     </div>
   </div>
   <div class="features-section">
-    <button class="nav-link" onclick="showPage('scan',this)">
+    <button class="nav-link" onclick="showPage('scan',document.querySelector('[onclick*=\'scan\']'))">
       <div class="feature-card">
         <div class="feature-icon" style="background:rgba(74,222,128,0.1)">📷</div>
         <h3>Scan Instantané</h3>
         <p>Scanne n'importe quel code-barres avec ta caméra ou entre-le manuellement.</p>
       </div>
     </button>
-    <div class="feature-card">
-      <button class="nav-link" onclick="showPage('recipes',this)">
-      <div class="feature-icon" style="background:rgba(34,211,238,0.1)">🍳</div>
-      <h3>Recettes Suggérées</h3>
-      <p>Des recettes basées sur ce que tu as dans ton frigo et générée par IA.</p>
-    </div>
+    <button class="nav-link" onclick="showPage('recipes',document.querySelector('[onclick*=\'recipes\']'))">
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(34,211,238,0.1)">🍳</div>
+        <h3>Recettes Suggérées</h3>
+        <p>Des recettes basées sur ce que tu as dans ton frigo et générées par IA.</p>
+      </div>
     </button>
-    <div class="feature-card">
-      <button  class="nav-link" onclick="showPage('stats',this)">
-      <div class="feature-icon" style="background:rgba(245,158,11,0.1)">📊</div>
-      <h3>Suivi Anti-Gaspi</h3>
-      <p>Visualise tes habitudes et réduis ton gaspillage alimentaire. Ensemble tous contre le gaspillage !</p>
+    <button class="nav-link" onclick="showPage('stats',document.querySelector('[onclick*=\'stats\']'))">
+      <div class="feature-card">
+        <div class="feature-icon" style="background:rgba(245,158,11,0.1)">📊</div>
+        <h3>Suivi Anti-Gaspi</h3>
+        <p>Visualise tes habitudes et réduis ton gaspillage alimentaire. Ensemble tous contre le gaspillage !</p>
+      </div>
+    </button>
+  </div>
+</div>
+
+<!-- PAGE FRIGO -->
+<div class="page" id="page-frigo">
+  <div class="frigo-page-layout">
+    <div class="frigo-page-header">
+      <div>
+        <div class="section-title">❄️ Mon Frigo</div>
+        <div class="section-sub">Tout ce que tu as en stock</div>
+      </div>
+      <div style="display:flex;gap:0.75rem;align-items:center;">
+        <div class="item-count" id="frigoBadge">0 produit</div>
+        <button class="btn-scan" style="padding:0.6rem 1.1rem;font-size:0.85rem;width:auto;" onclick="showPage('scan',document.querySelector('[onclick*=\'scan\']'))">+ Ajouter</button>
+      </div>
     </div>
-  </button>
+
+    <!-- Barre de recherche -->
+    <div style="position:relative;margin-bottom:1.25rem;">
+      <input type="text" id="frigoSearch" placeholder="🔍 Rechercher un produit…"
+        style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:0.75rem 1rem 0.75rem 1rem;color:var(--text);font-family:'DM Sans',sans-serif;font-size:0.9rem;outline:none;box-sizing:border-box;transition:border-color 0.2s;"
+        oninput="renderFrigoPage()"
+        onfocus="this.style.borderColor='var(--accent)'"
+        onblur="this.style.borderColor='var(--border)'"/>
+    </div>
+
+    <!-- Stats rapides -->
+    <div class="frigo-stats-row" id="frigoStatsRow"></div>
+
+    <!-- Liste -->
+    <div class="fridge-list" id="frigoPageList">
+      <div class="empty-fridge"><div class="icon">🧊</div><p>Ton frigo est vide.<br/>Commence à scanner !</p></div>
+    </div>
   </div>
 </div>
 
@@ -1043,7 +1086,7 @@ function toggleMenu() {
 
 function buildMobileMenu() {
   const pages = [
-    ['home','🏠 Accueil'], ['scan','📷 Scanner'], ['recipes','🍳 Recettes'],
+    ['home','🏠 Accueil'], ['frigo','❄️ Frigo'], ['scan','📷 Scanner'], ['recipes','🍳 Recettes'],
     ['stats','📊 Stats'], ['chat','🤖 IA'], ['community','🌍 Communauté'],
     ['favorites','⭐ Favoris'], ['shopping','🛒 Courses'], ['settings','⚙️ Réglages']
   ];
@@ -1491,39 +1534,68 @@ function getEmoji(item) {
   return '🛒';
 }
 
+function renderFridgeItem(item, idx) {
+  const qtyLabel = item.qtyStr ? item.qtyStr : (item.quantity ? item.quantity : item.qty + ' pcs');
+  return `
+  <div class="fridge-item" id="fitem-${idx}">
+    ${item.image ? `<img class="item-thumb" src="${item.image}" alt="" onerror="this.style.display='none';this.nextSibling.style.display='block'">` : ''}
+    <div class="item-emoji" style="${item.image ? 'display:none' : ''}">${getEmoji(item)}</div>
+    <div class="item-info" style="flex:1;min-width:0">
+      <div class="item-name">${item.name}</div>
+      <div class="item-meta">${item.brand || 'Marque inconnue'} · ${new Date(item.added_at).toLocaleDateString('fr-FR')}</div>
+    </div>
+    <div class="item-qty-controls">
+      <button class="qty-btn minus" onclick="changeQty(${idx}, -1)" title="Retirer 1">−</button>
+      <span class="qty-display" onclick="openQtyEdit(${idx}, this)" title="Cliquer pour modifier">${qtyLabel}</span>
+      <button class="qty-btn" onclick="changeQty(${idx}, 1)" title="Ajouter 1">+</button>
+    </div>
+    <button class="btn-remove" onclick="removeFromFridge('${item.barcode}')">&#x2715;</button>
+  </div>`;
+}
+
 function renderFridge() {
   const list = document.getElementById('fridgeList');
   const count = document.getElementById('fridgeCount');
   const n = fridgeItems.length;
-  count.textContent = n === 0 ? '0 produit' : n === 1 ? '1 produit' : n + ' produits';
-
+  if (count) count.textContent = n === 0 ? '0 produit' : n === 1 ? '1 produit' : n + ' produits';
+  if (!list) { renderFrigoPage(); return; }
   if (n === 0) {
     list.innerHTML = '<div class="empty-fridge"><div class="icon">🧊</div><p>Ton frigo est vide.<br/>Commence à scanner !</p></div>';
-    return;
+  } else {
+    list.innerHTML = fridgeItems.map((item, idx) => renderFridgeItem(item, idx)).join('');
   }
-
-  list.innerHTML = fridgeItems.map((item, idx) => {
-    const qtyLabel = item.qtyStr ? item.qtyStr : (item.quantity ? item.quantity : item.qty + ' pcs');
-    return `
-    <div class="fridge-item" id="fitem-${idx}">
-      ${item.image
-        ? `<img class="item-thumb" src="${item.image}" alt="" onerror="this.style.display='none';this.nextSibling.style.display='block'">`
-        : ''}
-      <div class="item-emoji" style="${item.image ? 'display:none' : ''}">${getEmoji(item)}</div>
-      <div class="item-info" style="flex:1;min-width:0">
-        <div class="item-name">${item.name}</div>
-        <div class="item-meta">${item.brand || 'Marque inconnue'} · ${new Date(item.added_at).toLocaleDateString('fr-FR')}</div>
-      </div>
-      <div class="item-qty-controls">
-        <button class="qty-btn minus" onclick="changeQty(${idx}, -1)" title="Retirer 1">−</button>
-        <span class="qty-display" onclick="openQtyEdit(${idx}, this)" title="Cliquer pour modifier">${qtyLabel}</span>
-        <button class="qty-btn" onclick="changeQty(${idx}, 1)" title="Ajouter 1">+</button>
-      </div>
-      <button class="btn-remove" onclick="removeFromFridge('${item.barcode}')">✕</button>
-    </div>`;
-  }).join('');
+  renderFrigoPage();
 }
 
+function renderFrigoPage() {
+  const list = document.getElementById('frigoPageList');
+  const badge = document.getElementById('frigoBadge');
+  const statsRow = document.getElementById('frigoStatsRow');
+  if (!list) return;
+  const query = (document.getElementById('frigoSearch')?.value || '').toLowerCase().trim();
+  const items = query
+    ? fridgeItems.filter(i => i.name.toLowerCase().includes(query) || (i.brand || '').toLowerCase().includes(query))
+    : fridgeItems;
+  const n = fridgeItems.length;
+  if (badge) badge.textContent = n === 0 ? '0 produit' : n === 1 ? '1 produit' : n + ' produits';
+  if (statsRow) {
+    const cats = [...new Set(fridgeItems.map(i => i.category || 'Autre'))].length;
+    const total = fridgeItems.reduce((s, i) => s + (i.qty || 1), 0);
+    const recent = fridgeItems.filter(i => (Date.now() - new Date(i.added_at)) < 7*24*3600*1000).length;
+    statsRow.innerHTML = `
+      <div class="frigo-stat-card"><div class="num">${n}</div><div class="lbl">Produits</div></div>
+      <div class="frigo-stat-card"><div class="num">${total}</div><div class="lbl">Quantité totale</div></div>
+      <div class="frigo-stat-card"><div class="num">${cats}</div><div class="lbl">Catégories</div></div>
+      <div class="frigo-stat-card"><div class="num">${recent}</div><div class="lbl">Ajoutés cette semaine</div></div>`;
+  }
+  if (items.length === 0) {
+    list.innerHTML = query
+      ? '<div class="empty-fridge"><div class="icon">🔍</div><p>Aucun produit trouvé.</p></div>'
+      : '<div class="empty-fridge"><div class="icon">🧊</div><p>Ton frigo est vide.<br/>Commence à scanner !</p></div>';
+    return;
+  }
+  list.innerHTML = items.map(item => renderFridgeItem(item, fridgeItems.indexOf(item))).join('');
+}
 function updateStats() {
   const el = document.getElementById('statFridge');
   if (el) el.textContent = fridgeItems.length;
