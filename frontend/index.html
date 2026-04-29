@@ -3607,6 +3607,9 @@ function forceInstallPrompt() {
       Clique sur l'icône <strong>⊕</strong> ou <strong>⋮ Menu → Installer l'application</strong> dans la barre d'adresse de ton navigateur.`;
   }
 }
+
+function installPWA() {
+  if (!_pwa.deferredPrompt) return;
   _pwa.deferredPrompt.prompt();
   _pwa.deferredPrompt.userChoice.then(() => {
     _pwa.deferredPrompt = null;
