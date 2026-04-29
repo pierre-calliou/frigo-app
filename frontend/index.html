@@ -1098,15 +1098,8 @@ function buildMobileMenu() {
 }
 
 function showPage(name, btn) {
-  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
-  const page = document.getElementById('page-' + name);
-  if (page) page.classList.add('active');
-  // Toujours trouver le vrai bouton nav correspondant
-  const navBtn = document.querySelector(`.nav-link[onclick*="'${name}'"]`);
-  if (navBtn) navBtn.classList.add('active');
-  else if (btn && btn.classList && btn.classList.contains('nav-link')) btn.classList.add('active');
-  updateStats();
+  // implémentation complète plus bas (window.showPage)
+  window.showPage(name, btn);
 }
 
 // ============================
@@ -2486,7 +2479,6 @@ function clearAllItems() {
 }
 
 // Mettre à jour les tags frigo quand on arrive sur la page recettes
-const _origShowPage = window.showPage || function(){};
 // ============================
 // USTENSILES & APPAREILS
 // ============================
@@ -2546,18 +2538,27 @@ function addCustomTool() {
 }
 
 window.showPage = function(name, btn) {
-  _origShowPage(name, btn);
+  // Navigation
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  const page = document.getElementById('page-' + name);
+  if (page) page.classList.add('active');
+  const navBtn = document.querySelector('.nav-link[onclick*="\'' + name + '\'"]');
+  if (navBtn) navBtn.classList.add('active');
+  updateStats();
+  // Hooks par page
   if (name === 'recipes') {
     updateRecipeFridgeTags();
     const right = document.getElementById('recipesRight');
-    if (window._currentRecipes && window._currentRecipes.length > 0 && right.querySelector('.recipes-placeholder')) {
+    if (window._currentRecipes && window._currentRecipes.length > 0 && right && right.querySelector('.recipes-placeholder')) {
       displayRecipes(window._currentRecipes);
     }
   }
+  if (name === 'frigo') renderFrigoPage();
   if (name === 'shopping') renderShoppingList();
   if (name === 'community') loadCommunity();
-  if (name === 'favorites') { renderFavorites(); }
-  if (name === 'stats') { renderStats(); }
+  if (name === 'favorites') renderFavorites();
+  if (name === 'stats') renderStats();
   if (name === 'settings') {
     renderTools();
     const user = JSON.parse(localStorage.getItem('auth_user') || '{}');
