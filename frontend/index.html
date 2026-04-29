@@ -589,27 +589,21 @@
     </div>
   </div>
   <div class="features-section">
-    <button class="nav-link" onclick="showPage('scan',document.querySelector('[onclick*=\'scan\']'))">
-      <div class="feature-card">
-        <div class="feature-icon" style="background:rgba(74,222,128,0.1)">📷</div>
-        <h3>Scan Instantané</h3>
-        <p>Scanne n'importe quel code-barres avec ta caméra ou entre-le manuellement.</p>
-      </div>
-    </button>
-    <button class="nav-link" onclick="showPage('recipes',document.querySelector('[onclick*=\'recipes\']'))">
-      <div class="feature-card">
-        <div class="feature-icon" style="background:rgba(34,211,238,0.1)">🍳</div>
-        <h3>Recettes Suggérées</h3>
-        <p>Des recettes basées sur ce que tu as dans ton frigo et générées par IA.</p>
-      </div>
-    </button>
-    <button class="nav-link" onclick="showPage('stats',document.querySelector('[onclick*=\'stats\']'))">
-      <div class="feature-card">
-        <div class="feature-icon" style="background:rgba(245,158,11,0.1)">📊</div>
-        <h3>Suivi Anti-Gaspi</h3>
-        <p>Visualise tes habitudes et réduis ton gaspillage alimentaire. Ensemble tous contre le gaspillage !</p>
-      </div>
-    </button>
+    <div class="feature-card" onclick="showPage('scan',document.querySelector('[onclick*=\'scan\']'))" style="cursor:pointer">
+      <div class="feature-icon" style="background:rgba(74,222,128,0.1)">📷</div>
+      <h3>Scan Instantané</h3>
+      <p>Scanne n'importe quel code-barres avec ta caméra ou entre-le manuellement.</p>
+    </div>
+    <div class="feature-card" onclick="showPage('recipes',document.querySelector('[onclick*=\'recipes\']'))" style="cursor:pointer">
+      <div class="feature-icon" style="background:rgba(34,211,238,0.1)">🍳</div>
+      <h3>Recettes Suggérées</h3>
+      <p>Des recettes basées sur ce que tu as dans ton frigo et générées par IA.</p>
+    </div>
+    <div class="feature-card" onclick="showPage('stats',document.querySelector('[onclick*=\'stats\']'))" style="cursor:pointer">
+      <div class="feature-icon" style="background:rgba(245,158,11,0.1)">📊</div>
+      <h3>Suivi Anti-Gaspi</h3>
+      <p>Visualise tes habitudes et réduis ton gaspillage alimentaire. Ensemble tous contre le gaspillage !</p>
+    </div>
   </div>
 </div>
 
@@ -1037,6 +1031,13 @@
       <div class="settings-card-title">👤 Mon compte</div>
       <div class="settings-card-sub" id="settingsUserInfo"></div>
       <button class="btn-scan" style="margin-top:1rem;padding:0.65rem 1.25rem;font-size:0.875rem;" onclick="logout()">🚪 Se déconnecter</button>
+    </div>
+
+    <div class="settings-card">
+      <div class="settings-card-title">📲 Installer l'application</div>
+      <div class="settings-card-sub">Ajoute FrigoSmart sur ton écran d'accueil pour un accès rapide, même hors-ligne.</div>
+      <button class="btn-scan" id="settingsInstallBtn" style="margin-top:0.25rem;padding:0.65rem 1.25rem;font-size:0.875rem;" onclick="forceInstallPrompt()">📲 Installer l'app</button>
+      <div id="settingsInstallMsg" style="display:none;margin-top:0.75rem;background:rgba(74,222,128,0.08);border:1px solid rgba(74,222,128,0.25);border-radius:10px;padding:0.75rem 1rem;font-size:0.85rem;line-height:1.6;color:var(--text);"></div>
     </div>
   </div>
 </div>
@@ -3553,8 +3554,54 @@ function openInstallBanner() {
   }
 }
 
-function installPWA() {
-  if (!_pwa.deferredPrompt) return;
+function forceInstallPrompt() {
+  const btn = document.getElementById('settingsInstallBtn');
+  const msg = document.getElementById('settingsInstallMsg');
+
+  // Réinitialiser le flag "rejeté" pour permettre une nouvelle tentative
+  localStorage.removeItem('pwa-dismissed');
+
+  // Cas 1 : prompt Android/Chrome disponible
+  if (_pwa.deferredPrompt) {
+    _pwa.deferredPrompt.prompt();
+    _pwa.deferredPrompt.userChoice.then(choice => {
+      if (choice.outcome === 'accepted') {
+        if (msg) { msg.style.display = 'block'; msg.innerHTML = '✅ Application installée avec succès !'; }
+      } else {
+        if (msg) { msg.style.display = 'block'; msg.innerHTML = '⚠️ Installation annulée. Réessaie quand tu veux.'; }
+      }
+      _pwa.deferredPrompt = null;
+    });
+    return;
+  }
+
+  // Cas 2 : iOS Safari
+  if (_pwa.isIOS) {
+    if (msg) {
+      msg.style.display = 'block';
+      msg.innerHTML = `
+        <strong style="color:var(--accent)">📱 Pour installer sur iPhone :</strong><br>
+        1️⃣ Appuie sur <strong>⬆️ Partager</strong> en bas de Safari<br>
+        2️⃣ Fais défiler et appuie sur <strong>Sur l'écran d'accueil</strong><br>
+        3️⃣ Appuie sur <strong>Ajouter</strong> en haut à droite`;
+    }
+    return;
+  }
+
+  // Cas 3 : déjà installé en standalone
+  if (_pwa.isStandalone) {
+    if (msg) { msg.style.display = 'block'; msg.innerHTML = '✅ L\'application est déjà installée sur ton appareil !'; }
+    return;
+  }
+
+  // Cas 4 : Chrome mais prompt pas encore déclenché (page chargée depuis le bureau)
+  if (msg) {
+    msg.style.display = 'block';
+    msg.innerHTML = `
+      <strong style="color:var(--accent)">💡 Pour installer sur Chrome :</strong><br>
+      Clique sur l'icône <strong>⊕</strong> ou <strong>⋮ Menu → Installer l'application</strong> dans la barre d'adresse de ton navigateur.`;
+  }
+}
   _pwa.deferredPrompt.prompt();
   _pwa.deferredPrompt.userChoice.then(() => {
     _pwa.deferredPrompt = null;
