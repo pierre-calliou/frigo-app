@@ -3560,52 +3560,45 @@ function openInstallBanner() {
 }
 
 function forceInstallPrompt() {
-  const btn = document.getElementById('settingsInstallBtn');
   const msg = document.getElementById('settingsInstallMsg');
-
-  // Réinitialiser le flag "rejeté" pour permettre une nouvelle tentative
   localStorage.removeItem('pwa-dismissed');
 
-  // Cas 1 : prompt Android/Chrome disponible
+  // Prompt Chrome/Android disponible → déclencher directement
   if (_pwa.deferredPrompt) {
     _pwa.deferredPrompt.prompt();
     _pwa.deferredPrompt.userChoice.then(choice => {
-      if (choice.outcome === 'accepted') {
-        if (msg) { msg.style.display = 'block'; msg.innerHTML = '✅ Application installée avec succès !'; }
-      } else {
-        if (msg) { msg.style.display = 'block'; msg.innerHTML = '⚠️ Installation annulée. Réessaie quand tu veux.'; }
+      if (msg) {
+        msg.style.display = 'block';
+        msg.innerHTML = choice.outcome === 'accepted'
+          ? '✅ Application installée avec succès !'
+          : '⚠️ Installation annulée. Réessaie quand tu veux.';
       }
       _pwa.deferredPrompt = null;
     });
     return;
   }
 
-  // Cas 2 : iOS Safari
+  // iOS Safari → instructions obligatoires (pas d'API d'installation)
   if (_pwa.isIOS) {
     if (msg) {
       msg.style.display = 'block';
-      msg.innerHTML = `
-        <strong style="color:var(--accent)">📱 Pour installer sur iPhone :</strong><br>
+      msg.innerHTML = `<strong style="color:var(--accent)">📱 Sur iPhone :</strong><br>
         1️⃣ Appuie sur <strong>⬆️ Partager</strong> en bas de Safari<br>
-        2️⃣ Fais défiler et appuie sur <strong>Sur l'écran d'accueil</strong><br>
-        3️⃣ Appuie sur <strong>Ajouter</strong> en haut à droite`;
+        2️⃣ Appuie sur <strong>Sur l'écran d'accueil</strong><br>
+        3️⃣ Appuie sur <strong>Ajouter</strong>`;
     }
     return;
   }
 
-  // Cas 3 : déjà installé en standalone
+  // Déjà installé
   if (_pwa.isStandalone) {
-    if (msg) { msg.style.display = 'block'; msg.innerHTML = '✅ L\'application est déjà installée sur ton appareil !'; }
+    if (msg) { msg.style.display = 'block'; msg.innerHTML = '✅ L\'app est déjà installée !'; }
     return;
   }
 
-  // Cas 4 : Chrome mais prompt pas encore déclenché (page chargée depuis le bureau)
-  if (msg) {
-    msg.style.display = 'block';
-    msg.innerHTML = `
-      <strong style="color:var(--accent)">💡 Pour installer sur Chrome :</strong><br>
-      Clique sur l'icône <strong>⊕</strong> ou <strong>⋮ Menu → Installer l'application</strong> dans la barre d'adresse de ton navigateur.`;
-  }
+  // Prompt pas encore disponible : recharger la page pour le redemander
+  if (msg) { msg.style.display = 'block'; msg.innerHTML = '⏳ Préparation… rechargement en cours.'; }
+  setTimeout(() => location.reload(), 1000);
 }
 
 function installPWA() {
