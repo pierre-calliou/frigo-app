@@ -575,31 +575,31 @@
     <h1>Ton <span class="green">Frigo</span><br/><span class="cyan">Intelligent</span></h1>
     <p class="hero-sub">Scanne tes produits et ne gaspille plus jamais. FrigoSmart te donne une vue complète de ce que tu as chez toi.</p>
     <div class="hero-actions">
-      <button class="btn-primary" onclick="showPage('scan',document.querySelectorAll('.nav-link')[1])">📷 Scanner un produit</button>
+      <button class="btn-primary" onclick="showPage('scan')">📷 Scanner un produit</button>
     </div>
     <div class="stats-row">
       <div class="stat-item">
         <span class="stat-num" id="statFridge">0</span>
         <span class="stat-label">Produits dans le frigo</span>
       </div>
-      <div class="stat-item" onclick="showPage('shopping', document.querySelector('[onclick*=shopping]'))" style="cursor:pointer">
+      <div class="stat-item" onclick="showPage('shopping')" style="cursor:pointer">
         <span class="stat-num" id="statShopping">0</span>
         <span class="stat-label">Articles en courses</span>
       </div>
     </div>
   </div>
   <div class="features-section">
-    <div class="feature-card" onclick="showPage('scan',document.querySelector('[onclick*=\'scan\']'))" style="cursor:pointer">
+    <div class="feature-card" onclick="showPage('scan')" style="cursor:pointer">
       <div class="feature-icon" style="background:rgba(74,222,128,0.1)">📷</div>
       <h3>Scan Instantané</h3>
       <p>Scanne n'importe quel code-barres avec ta caméra ou entre-le manuellement.</p>
     </div>
-    <div class="feature-card" onclick="showPage('recipes',document.querySelector('[onclick*=\'recipes\']'))" style="cursor:pointer">
+    <div class="feature-card" onclick="showPage('recipes')" style="cursor:pointer">
       <div class="feature-icon" style="background:rgba(34,211,238,0.1)">🍳</div>
       <h3>Recettes Suggérées</h3>
       <p>Des recettes basées sur ce que tu as dans ton frigo et générées par IA.</p>
     </div>
-    <div class="feature-card" onclick="showPage('stats',document.querySelector('[onclick*=\'stats\']'))" style="cursor:pointer">
+    <div class="feature-card" onclick="showPage('stats')" style="cursor:pointer">
       <div class="feature-icon" style="background:rgba(245,158,11,0.1)">📊</div>
       <h3>Suivi Anti-Gaspi</h3>
       <p>Visualise tes habitudes et réduis ton gaspillage alimentaire. Ensemble tous contre le gaspillage !</p>
@@ -617,7 +617,7 @@
       </div>
       <div style="display:flex;gap:0.75rem;align-items:center;">
         <div class="item-count" id="frigoBadge">0 produit</div>
-        <button class="btn-scan" style="padding:0.6rem 1.1rem;font-size:0.85rem;width:auto;" onclick="showPage('scan',document.querySelector('[onclick*=\'scan\']'))">+ Ajouter</button>
+        <button class="btn-scan" style="padding:0.6rem 1.1rem;font-size:0.85rem;width:auto;" onclick="showPage('scan')">+ Ajouter</button>
       </div>
     </div>
 
@@ -1100,8 +1100,12 @@ function buildMobileMenu() {
 function showPage(name, btn) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
-  document.getElementById('page-' + name).classList.add('active');
-  if (btn) btn.classList.add('active');
+  const page = document.getElementById('page-' + name);
+  if (page) page.classList.add('active');
+  // Toujours trouver le vrai bouton nav correspondant
+  const navBtn = document.querySelector(`.nav-link[onclick*="'${name}'"]`);
+  if (navBtn) navBtn.classList.add('active');
+  else if (btn && btn.classList && btn.classList.contains('nav-link')) btn.classList.add('active');
   updateStats();
 }
 
