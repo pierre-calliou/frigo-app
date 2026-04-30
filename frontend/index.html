@@ -1771,28 +1771,35 @@ let _offlinePipeline = null;
 let _offlineLoading  = false;
 let _offlineLoadError = null;
 
-async function _getOfflinePipeline() {
+async function _getOfflinePipeline(silent = false) {
   if (_offlinePipeline) return _offlinePipeline;
 
-  // Si le préchargement en arrière-plan est en cours, attendre qu'il finisse
+  // Si déjà en cours de chargement, attendre sans relancer
   if (_offlineLoading) {
-    const loadMsgId = 'offline-wait-' + Date.now();
-    appendMessage('assistant', `<span id="${loadMsgId}">⏳ Finalisation du modèle IA… un instant</span>`);
+    let waitMsg = null;
+    if (!silent) {
+      const loadMsgId = 'offline-wait-' + Date.now();
+      appendMessage('assistant', `<span id="${loadMsgId}">⏳ Modèle IA en cours de chargement… un instant</span>`);
+      waitMsg = () => document.getElementById(loadMsgId)?.closest('.msg-ai')?.remove();
+    }
     await new Promise(resolve => {
       const iv = setInterval(() => { if (!_offlineLoading) { clearInterval(iv); resolve(); } }, 300);
     });
-    const waitMsg = document.getElementById(loadMsgId)?.closest('.msg-ai');
-    if (waitMsg) waitMsg.remove();
+    if (waitMsg) waitMsg();
     if (_offlineLoadError) throw new Error(_offlineLoadError);
     return _offlinePipeline;
   }
 
   if (_offlineLoadError) throw new Error(_offlineLoadError);
 
-  // Chargement à la demande (préchargement raté ou pas encore lancé)
   _offlineLoading = true;
-  const loadMsgId = 'offline-load-' + Date.now();
-  appendMessage('assistant', `<span id="${loadMsgId}">⏳ Chargement du modèle IA hors-ligne… (première fois ~150 Mo, puis en cache)</span>`);
+
+  // En mode silencieux (préchargement background), pas de message dans le chat
+  let loadMsgId = null;
+  if (!silent) {
+    loadMsgId = 'offline-load-' + Date.now();
+    appendMessage('assistant', `<span id="${loadMsgId}">⏳ Chargement du modèle IA hors-ligne… (première fois ~150 Mo, puis en cache)</span>`);
+  }
 
   try {
     const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2/dist/transformers.min.js');
@@ -1806,7 +1813,7 @@ async function _getOfflinePipeline() {
         dtype: 'q4',
         progress_callback: (p) => {
           if (_preloadProgressCallback) _preloadProgressCallback(p);
-          if (p.status === 'progress') {
+          if (!silent && loadMsgId && p.status === 'progress') {
             const pct = Math.round((p.loaded / p.total) * 100);
             const el = document.getElementById(loadMsgId);
             if (el) el.textContent = `⏳ Chargement IA hors-ligne… ${pct}%`;
@@ -1814,12 +1821,10 @@ async function _getOfflinePipeline() {
         }
       }
     );
-    const loadMsg = document.getElementById(loadMsgId)?.closest('.msg-ai');
-    if (loadMsg) loadMsg.remove();
+    if (loadMsgId) document.getElementById(loadMsgId)?.closest('.msg-ai')?.remove();
   } catch(err) {
     _offlineLoadError = err.message || 'Erreur chargement modèle';
-    const loadMsg = document.getElementById(loadMsgId)?.closest('.msg-ai');
-    if (loadMsg) loadMsg.remove();
+    if (loadMsgId) document.getElementById(loadMsgId)?.closest('.msg-ai')?.remove();
     _offlineLoading = false;
     throw err;
   }
@@ -1879,13 +1884,11 @@ async function sendChat() {
     const useLocal = isOffline || !GROQ_API_KEY;
 
     if (useLocal) {
-      // Mode local : modèle transformers.js
       removeTyping();
-      appendMessage('assistant', '📵 <em>Mode hors-ligne — IA locale activée</em>');
+      const statusId = 'chat-status-' + Date.now();
+      appendMessage('assistant', `<span id="${statusId}">📵 <em>Mode hors-ligne — IA locale activée</em></span>`);
       rawReply = await _askOffline(text);
-      // Remplacer le message de statut
-      const statusMsg = document.querySelector('.msg-ai:last-child');
-      if (statusMsg) statusMsg.remove();
+      document.getElementById(statusId)?.closest('.msg-ai')?.remove();
     } else {
       // Mode en ligne : Groq API
       const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -1902,13 +1905,12 @@ async function sendChat() {
         })
       });
       const data = await res.json();
-      // Si la clé est invalide (401/403), basculer sur l'IA locale
       if (res.status === 401 || res.status === 403) {
         removeTyping();
-        appendMessage('assistant', '🔑 <em>Clé API invalide — basculement sur IA locale…</em>');
+        const statusId = 'chat-status-' + Date.now();
+        appendMessage('assistant', `<span id="${statusId}">🔑 <em>Clé API invalide — basculement sur IA locale…</em></span>`);
         rawReply = await _askOffline(text);
-        const statusMsg = document.querySelector('.msg-ai:last-child');
-        if (statusMsg) statusMsg.remove();
+        document.getElementById(statusId)?.closest('.msg-ai')?.remove();
       } else {
         if (!res.ok) throw new Error(data.error?.message || 'Erreur API');
         rawReply = data.choices[0].message.content;
@@ -3637,7 +3639,7 @@ function _preloadOfflineModel() {
     };
 
     try {
-      await _getOfflinePipeline();
+      await _getOfflinePipeline(true);
       const el = document.getElementById('offlinePreloadText');
       if (el) el.textContent = 'IA hors-ligne prête ✅';
       setTimeout(() => {
