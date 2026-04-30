@@ -1781,18 +1781,17 @@ async function _askOffline(userText) {
     ...chatHistory.slice(-6).filter(m => m.role === 'user' || m.role === 'assistant'),
     { role: 'user', content: userText }
   ];
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
+  const key = localStorage.getItem('groq_api_key') || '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';
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true'
-    },
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
     body: JSON.stringify({
-      model: 'claude-haiku-4-5-20251001',
+      model: 'llama-3.3-70b-versatile',
       max_tokens: 400,
-      system: 'Tu es FrigoBot, assistant culinaire. Réponds en français, 2-4 phrases max, direct et utile.\nContenu du frigo : ' + ctx,
-      messages: msgs
+      messages: [
+        { role: 'system', content: 'Tu es FrigoBot, assistant culinaire. Réponds en français, 2-4 phrases max, direct et utile.\nContenu du frigo : ' + ctx },
+        ...msgs
+      ]
     })
   });
   if (!res.ok) {
@@ -1800,7 +1799,7 @@ async function _askOffline(userText) {
     throw new Error(err.error?.message || 'IA indisponible');
   }
   const data = await res.json();
-  return data.content?.[0]?.text?.trim() || 'Désolé, je ne peux pas répondre.';
+  return data.choices?.[0]?.message?.content?.trim() || 'Désolé, je ne peux pas répondre.';
 }
 
 
@@ -1912,7 +1911,7 @@ if (_savedRecipes) {
   try { window._currentRecipes = JSON.parse(_savedRecipes); } catch(e) {}
 }
 
-const GROQ_API_KEY = localStorage.getItem('groq_api_key') || '';
+const GROQ_API_KEY = localStorage.getItem('groq_api_key') || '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';
 
 function toggleChip(el, group) {
   el.closest('.filter-chips').querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
