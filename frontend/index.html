@@ -1773,24 +1773,29 @@ let _offlineLoadError = null;
 
 async function _getOfflinePipeline() {
   if (_offlinePipeline) return _offlinePipeline;
+
+  // Si le préchargement en arrière-plan est en cours, attendre qu'il finisse
   if (_offlineLoading) {
+    const loadMsgId = 'offline-wait-' + Date.now();
+    appendMessage('assistant', `<span id="${loadMsgId}">⏳ Finalisation du modèle IA… un instant</span>`);
     await new Promise(resolve => {
       const iv = setInterval(() => { if (!_offlineLoading) { clearInterval(iv); resolve(); } }, 300);
     });
+    const waitMsg = document.getElementById(loadMsgId)?.closest('.msg-ai');
+    if (waitMsg) waitMsg.remove();
     if (_offlineLoadError) throw new Error(_offlineLoadError);
     return _offlinePipeline;
   }
+
   if (_offlineLoadError) throw new Error(_offlineLoadError);
 
+  // Chargement à la demande (préchargement raté ou pas encore lancé)
   _offlineLoading = true;
-
   const loadMsgId = 'offline-load-' + Date.now();
   appendMessage('assistant', `<span id="${loadMsgId}">⏳ Chargement du modèle IA hors-ligne… (première fois ~150 Mo, puis en cache)</span>`);
 
   try {
     const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2/dist/transformers.min.js');
-
-    // Forcer le backend WASM — fonctionne sans GPU
     env.backends.onnx.wasm.proxy = false;
     env.allowLocalModels = false;
 
@@ -1808,10 +1813,8 @@ async function _getOfflinePipeline() {
         }
       }
     );
-
     const loadMsg = document.getElementById(loadMsgId)?.closest('.msg-ai');
     if (loadMsg) loadMsg.remove();
-
   } catch(err) {
     _offlineLoadError = err.message || 'Erreur chargement modèle';
     const loadMsg = document.getElementById(loadMsgId)?.closest('.msg-ai');
@@ -3367,28 +3370,81 @@ function renderStatsTip() {
 }
 
 // ============================
-// AUTOCOMPLETE LISTE DE COURSES (Open Food Facts)
+// AUTOCOMPLETE LISTE DE COURSES (liste locale d'ingrédients)
 // ============================
 let _acTimer = null;
 let _acResults = [];
 let _acIdx = -1;
 
+const INGREDIENTS_LIST = [
+  // Féculents & farines
+  'Farine de blé','Farine complète','Farine de maïs','Farine de riz','Farine de seigle',
+  'Fécule de maïs','Maïzena','Semoule','Flocons d\'avoine','Riz basmati','Riz rond',
+  'Riz complet','Pâtes','Spaghetti','Tagliatelles','Penne','Fusilli','Macaroni',
+  'Couscous','Quinoa','Lentilles','Pois chiches','Haricots rouges','Haricots blancs',
+  'Pain de mie','Baguette','Pain complet','Biscottes','Chapelure','Levure boulangère',
+  'Levure chimique','Bicarbonate',
+  // Produits laitiers
+  'Lait entier','Lait demi-écrémé','Lait écrémé','Crème fraîche','Crème liquide',
+  'Beurre','Margarine','Yaourt nature','Yaourt grec','Fromage blanc','Ricotta',
+  'Mascarpone','Mozzarella','Emmental','Gruyère','Comté','Parmesan','Camembert',
+  'Brie','Roquefort','Chèvre','Lait de coco','Lait d\'amande','Lait de soja',
+  // Œufs & viandes
+  'Œufs','Poulet entier','Blanc de poulet','Cuisse de poulet','Escalope de poulet',
+  'Steak haché','Bœuf à braiser','Entrecôte','Filet de bœuf','Veau','Porc',
+  'Côte de porc','Lardons','Jambon','Jambon cru','Saucisse','Merguez','Chorizo',
+  'Bacon','Dinde','Agneau',
+  // Poissons & fruits de mer
+  'Saumon','Filet de saumon','Thon en boîte','Sardines','Crevettes','Moules',
+  'Cabillaud','Dorade','Bar','Truite',
+  // Légumes
+  'Tomates','Tomates cerises','Tomates pelées','Concombre','Courgette','Aubergine',
+  'Poivron rouge','Poivron vert','Poivron jaune','Oignon','Oignon rouge','Échalote',
+  'Ail','Poireau','Carotte','Pomme de terre','Patate douce','Betterave','Radis',
+  'Céleri','Fenouil','Brocoli','Chou-fleur','Chou','Chou rouge','Épinards',
+  'Salade verte','Laitue','Roquette','Mâche','Champignons','Champignons de Paris',
+  'Girolles','Cèpes','Petits pois','Maïs','Haricots verts','Asperges','Artichaut',
+  'Avocat','Potiron','Courge butternut',
+  // Fruits
+  'Pomme','Poire','Banane','Orange','Citron','Citron vert','Mandarine','Pamplemousse',
+  'Fraise','Framboise','Myrtille','Cerise','Pêche','Abricot','Prune','Raisin',
+  'Ananas','Mangue','Kiwi','Melon','Pastèque','Figue','Noix de coco',
+  // Condiments & huiles
+  'Huile d\'olive','Huile de tournesol','Huile de coco','Vinaigre','Vinaigre balsamique',
+  'Vinaigre de cidre','Moutarde','Ketchup','Mayonnaise','Sauce soja','Sauce worcestershire',
+  'Tabasco','Sauce tomate','Concentré de tomate','Coulis de tomate','Bouillon de poulet',
+  'Bouillon de bœuf','Bouillon de légumes',
+  // Épices & herbes
+  'Sel','Poivre','Paprika','Cumin','Coriandre','Curcuma','Cannelle','Gingembre',
+  'Muscade','Curry','Herbes de Provence','Thym','Romarin','Basilic','Origan',
+  'Persil','Ciboulette','Menthe','Laurier','Safran','Piment','Vanille',
+  // Sucres & desserts
+  'Sucre','Sucre glace','Sucre roux','Miel','Sirop d\'érable','Confiture',
+  'Chocolat noir','Chocolat au lait','Chocolat blanc','Pépites de chocolat',
+  'Poudre de cacao','Nutella','Gelée','Crème pâtissière',
+  // Boissons
+  'Eau','Jus d\'orange','Jus de pomme','Lait','Café','Thé','Vin rouge','Vin blanc',
+  'Bière','Jus de citron',
+  // Conserves & divers
+  'Huile d\'olive en spray','Levain','Gélatine','Agar-agar','Amidon',
+  'Amandes','Noix','Noisettes','Noix de cajou','Pistaches','Graines de sésame',
+  'Graines de tournesol','Graines de chia','Raisins secs','Pruneaux','Abricots secs',
+];
+
 async function onShoppingAddInput(input) {
-  const q = input.value.trim();
+  const q = input.value.trim().toLowerCase();
   clearTimeout(_acTimer);
   const box = document.getElementById('shoppingAutocomplete');
-  if (q.length < 2) { if(box) box.style.display = 'none'; return; }
+  if (q.length < 2) { if (box) box.style.display = 'none'; return; }
 
-  _acTimer = setTimeout(async () => {
-    try {
-      const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=8&fields=product_name,brands,image_small_url,quantity`;
-      const res = await fetch(url);
-      const data = await res.json();
-      _acResults = (data.products || []).filter(p => p.product_name);
-      _acIdx = -1;
-      renderAutocomplete(q);
-    } catch(e) { /* silencieux */ }
-  }, 300);
+  _acTimer = setTimeout(() => {
+    // Filtrer : priorité aux mots qui commencent par la saisie, puis contiennent
+    const starts = INGREDIENTS_LIST.filter(i => i.toLowerCase().startsWith(q));
+    const contains = INGREDIENTS_LIST.filter(i => !i.toLowerCase().startsWith(q) && i.toLowerCase().includes(q));
+    _acResults = [...starts, ...contains].slice(0, 8).map(name => ({ product_name: name }));
+    _acIdx = -1;
+    renderAutocomplete(q);
+  }, 100);
 }
 
 function renderAutocomplete(q) {
@@ -3398,13 +3454,52 @@ function renderAutocomplete(q) {
   box.style.display = 'block';
   box.innerHTML = _acResults.map((p, i) => `
     <div class="shopping-autocomplete-item" id="acitem-${i}" onclick="selectAutocomplete(${i})">
-      ${p.image_small_url
-        ? `<img class="shopping-autocomplete-thumb" src="${p.image_small_url}" alt="" onerror="this.style.display='none'">`
-        : `<div class="shopping-autocomplete-thumb" style="display:flex;align-items:center;justify-content:center;font-size:1.2rem">🛒</div>`}
+      <div class="shopping-autocomplete-thumb" style="display:flex;align-items:center;justify-content:center;font-size:1.2rem">${getEmojiForIngredient(p.product_name)}</div>
       <div class="shopping-autocomplete-name">${escHtml(p.product_name)}</div>
-      ${p.brands ? `<div class="shopping-autocomplete-brand">${escHtml(p.brands.split(',')[0].trim())}</div>` : ''}
-      ${p.quantity ? `<div class="shopping-autocomplete-brand" style="color:var(--accent2)">${escHtml(p.quantity)}</div>` : ''}
     </div>`).join('');
+}
+
+function getEmojiForIngredient(name) {
+  const n = name.toLowerCase();
+  if (n.includes('farine') || n.includes('fécule') || n.includes('maïzena')) return '🌾';
+  if (n.includes('riz') || n.includes('pâtes') || n.includes('spaghetti') || n.includes('couscous') || n.includes('quinoa')) return '🍚';
+  if (n.includes('lait')) return '🥛';
+  if (n.includes('beurre') || n.includes('margarine')) return '🧈';
+  if (n.includes('crème') || n.includes('yaourt') || n.includes('fromage') || n.includes('mozzarella') || n.includes('ricotta') || n.includes('parmesan')) return '🧀';
+  if (n.includes('œuf') || n.includes('oeuf')) return '🥚';
+  if (n.includes('poulet') || n.includes('dinde')) return '🍗';
+  if (n.includes('bœuf') || n.includes('steak') || n.includes('veau') || n.includes('agneau')) return '🥩';
+  if (n.includes('porc') || n.includes('jambon') || n.includes('lardons') || n.includes('saucisse') || n.includes('chorizo') || n.includes('bacon')) return '🥓';
+  if (n.includes('saumon') || n.includes('thon') || n.includes('sardine') || n.includes('cabillaud') || n.includes('poisson')) return '🐟';
+  if (n.includes('crevette') || n.includes('moule')) return '🦐';
+  if (n.includes('tomate')) return '🍅';
+  if (n.includes('carotte')) return '🥕';
+  if (n.includes('pomme de terre') || n.includes('patate')) return '🥔';
+  if (n.includes('brocoli') || n.includes('chou') || n.includes('épinard') || n.includes('salade') || n.includes('laitue') || n.includes('roquette')) return '🥦';
+  if (n.includes('champignon')) return '🍄';
+  if (n.includes('oignon') || n.includes('ail') || n.includes('poireau') || n.includes('échalote')) return '🧅';
+  if (n.includes('poivron') || n.includes('piment')) return '🫑';
+  if (n.includes('courgette') || n.includes('concombre')) return '🥒';
+  if (n.includes('avocat')) return '🥑';
+  if (n.includes('maïs')) return '🌽';
+  if (n.includes('pomme')) return '🍎';
+  if (n.includes('banane')) return '🍌';
+  if (n.includes('orange') || n.includes('mandarine') || n.includes('pamplemousse')) return '🍊';
+  if (n.includes('citron')) return '🍋';
+  if (n.includes('fraise')) return '🍓';
+  if (n.includes('raisin')) return '🍇';
+  if (n.includes('ananas')) return '🍍';
+  if (n.includes('mangue')) return '🥭';
+  if (n.includes('chocolat') || n.includes('cacao') || n.includes('nutella')) return '🍫';
+  if (n.includes('sucre') || n.includes('miel') || n.includes('sirop') || n.includes('confiture')) return '🍯';
+  if (n.includes('huile') || n.includes('vinaigre')) return '🫙';
+  if (n.includes('sel') || n.includes('poivre') || n.includes('épice') || n.includes('herbe') || n.includes('thym') || n.includes('basilic') || n.includes('persil')) return '🌿';
+  if (n.includes('pain') || n.includes('baguette')) return '🥖';
+  if (n.includes('levure') || n.includes('bicarbonate')) return '🧂';
+  if (n.includes('amande') || n.includes('noix') || n.includes('noisette') || n.includes('pistache')) return '🥜';
+  if (n.includes('café')) return '☕';
+  if (n.includes('thé')) return '🍵';
+  return '🛒';
 }
 
 function selectAutocomplete(i) {
@@ -3516,9 +3611,101 @@ window.addEventListener('beforeinstallprompt', e => {
 });
 
 // iOS Safari
+// ── Préchargement silencieux du modèle IA hors-ligne ─────────────────────
+// Lance le téléchargement en arrière-plan si on a du réseau,
+// pour que le modèle soit déjà en cache quand on perd le wifi.
+function _preloadOfflineModel() {
+  // Ne pas précharger si déjà chargé, en cours, ou hors-ligne
+  if (_offlinePipeline || _offlineLoading || _offlineLoadError) return;
+  if (!navigator.onLine) return;
+
+  // Attendre que la page soit bien chargée et idle (2s)
+  setTimeout(async () => {
+    // Vérifier à nouveau (l'utilisateur a peut-être déjà déclenché le chargement)
+    if (_offlinePipeline || _offlineLoading) return;
+
+    // Afficher un petit indicateur discret
+    const indicator = document.createElement('div');
+    indicator.id = 'offlinePreloadIndicator';
+    indicator.style.cssText = `
+      position:fixed; bottom:80px; right:16px; z-index:999;
+      background:var(--surface); border:1px solid var(--border);
+      border-radius:100px; padding:0.4rem 0.85rem;
+      font-size:0.75rem; color:var(--muted);
+      display:flex; align-items:center; gap:0.5rem;
+      box-shadow:0 4px 15px rgba(0,0,0,0.3);
+      transition: opacity 0.5s;
+    `;
+    indicator.innerHTML = `<span style="animation:spin 1s linear infinite;display:inline-block">⏳</span> <span id="offlinePreloadText">Préchargement IA hors-ligne…</span>`;
+    document.body.appendChild(indicator);
+
+    // Ajouter animation spin si pas déjà présente
+    if (!document.getElementById('preloadSpinStyle')) {
+      const style = document.createElement('style');
+      style.id = 'preloadSpinStyle';
+      style.textContent = '@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }';
+      document.head.appendChild(style);
+    }
+
+    try {
+      _offlineLoading = true;
+
+      const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2/dist/transformers.min.js');
+      env.backends.onnx.wasm.proxy = false;
+      env.allowLocalModels = false;
+
+      _offlinePipeline = await pipeline(
+        'text-generation',
+        'onnx-community/Qwen2.5-0.5B-Instruct',
+        {
+          dtype: 'q4',
+          progress_callback: (p) => {
+            if (p.status === 'progress') {
+              const pct = Math.round((p.loaded / p.total) * 100);
+              const el = document.getElementById('offlinePreloadText');
+              if (el) el.textContent = `IA hors-ligne : ${pct}%`;
+            }
+          }
+        }
+      );
+
+      // Succès : afficher un check puis disparaître
+      const el = document.getElementById('offlinePreloadText');
+      if (el) el.textContent = 'IA hors-ligne prête ✅';
+      indicator.querySelector('span').textContent = '';
+      setTimeout(() => {
+        indicator.style.opacity = '0';
+        setTimeout(() => indicator.remove(), 500);
+      }, 2000);
+
+    } catch(err) {
+      // Échec silencieux — on réessaiera à la prochaine visite
+      _offlineLoadError = err.message;
+      indicator.remove();
+    } finally {
+      _offlineLoading = false;
+    }
+  }, 2000);
+}
+
+// Lancer le préchargement dès que la page est prête
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', _preloadOfflineModel);
+} else {
+  _preloadOfflineModel();
+}
+
+// Bandeau PWA iOS
 document.addEventListener('DOMContentLoaded', () => {
   if (_pwa.isIOS && !_pwa.isStandalone && !_pwa.wasDismissed()) {
     _showBanner('ios');
+  }
+});
+
+// Si on perd le réseau et que le modèle n'est pas encore chargé, le charger immédiatement
+window.addEventListener('offline', () => {
+  if (!_offlinePipeline && !_offlineLoading) {
+    _preloadOfflineModel();
   }
 });
 
