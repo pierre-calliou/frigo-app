@@ -1805,6 +1805,7 @@ async function _getOfflinePipeline() {
       {
         dtype: 'q4',
         progress_callback: (p) => {
+          if (_preloadProgressCallback) _preloadProgressCallback(p);
           if (p.status === 'progress') {
             const pct = Math.round((p.loaded / p.total) * 100);
             const el = document.getElementById(loadMsgId);
@@ -3612,88 +3613,54 @@ window.addEventListener('beforeinstallprompt', e => {
 
 // iOS Safari
 // ── Préchargement silencieux du modèle IA hors-ligne ─────────────────────
-// Lance le téléchargement en arrière-plan si on a du réseau,
-// pour que le modèle soit déjà en cache quand on perd le wifi.
+let _preloadProgressCallback = null;
+
 function _preloadOfflineModel() {
-  // Ne pas précharger si déjà chargé, en cours, ou hors-ligne
   if (_offlinePipeline || _offlineLoading || _offlineLoadError) return;
   if (!navigator.onLine) return;
 
-  // Attendre que la page soit bien chargée et idle (2s)
   setTimeout(async () => {
-    // Vérifier à nouveau (l'utilisateur a peut-être déjà déclenché le chargement)
     if (_offlinePipeline || _offlineLoading) return;
 
-    // Afficher un petit indicateur discret
     const indicator = document.createElement('div');
     indicator.id = 'offlinePreloadIndicator';
-    indicator.style.cssText = `
-      position:fixed; bottom:80px; right:16px; z-index:999;
-      background:var(--surface); border:1px solid var(--border);
-      border-radius:100px; padding:0.4rem 0.85rem;
-      font-size:0.75rem; color:var(--muted);
-      display:flex; align-items:center; gap:0.5rem;
-      box-shadow:0 4px 15px rgba(0,0,0,0.3);
-      transition: opacity 0.5s;
-    `;
-    indicator.innerHTML = `<span style="animation:spin 1s linear infinite;display:inline-block">⏳</span> <span id="offlinePreloadText">Préchargement IA hors-ligne…</span>`;
+    indicator.style.cssText = 'position:fixed;bottom:80px;right:16px;z-index:999;background:var(--surface);border:1px solid var(--border);border-radius:100px;padding:0.4rem 0.85rem;font-size:0.75rem;color:var(--muted);display:flex;align-items:center;gap:0.5rem;box-shadow:0 4px 15px rgba(0,0,0,0.3);transition:opacity 0.5s;';
+    indicator.innerHTML = '<span>⏳</span> <span id="offlinePreloadText">Préchargement IA hors-ligne…</span>';
     document.body.appendChild(indicator);
 
-    // Ajouter animation spin si pas déjà présente
-    if (!document.getElementById('preloadSpinStyle')) {
-      const style = document.createElement('style');
-      style.id = 'preloadSpinStyle';
-      style.textContent = '@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }';
-      document.head.appendChild(style);
-    }
+    _preloadProgressCallback = (p) => {
+      if (p.status === 'progress') {
+        const pct = Math.round((p.loaded / p.total) * 100);
+        const el = document.getElementById('offlinePreloadText');
+        if (el) el.textContent = 'IA hors-ligne : ' + pct + '%';
+      }
+    };
 
     try {
-      _offlineLoading = true;
-
-      const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2/dist/transformers.min.js');
-      env.backends.onnx.wasm.proxy = false;
-      env.allowLocalModels = false;
-
-      _offlinePipeline = await pipeline(
-        'text-generation',
-        'onnx-community/Qwen2.5-0.5B-Instruct',
-        {
-          dtype: 'q4',
-          progress_callback: (p) => {
-            if (p.status === 'progress') {
-              const pct = Math.round((p.loaded / p.total) * 100);
-              const el = document.getElementById('offlinePreloadText');
-              if (el) el.textContent = `IA hors-ligne : ${pct}%`;
-            }
-          }
-        }
-      );
-
-      // Succès : afficher un check puis disparaître
+      await _getOfflinePipeline();
       const el = document.getElementById('offlinePreloadText');
       if (el) el.textContent = 'IA hors-ligne prête ✅';
-      indicator.querySelector('span').textContent = '';
       setTimeout(() => {
         indicator.style.opacity = '0';
         setTimeout(() => indicator.remove(), 500);
       }, 2000);
-
-    } catch(err) {
-      // Échec silencieux — on réessaiera à la prochaine visite
-      _offlineLoadError = err.message;
+    } catch(e) {
       indicator.remove();
     } finally {
-      _offlineLoading = false;
+      _preloadProgressCallback = null;
     }
   }, 2000);
 }
 
-// Lancer le préchargement dès que la page est prête
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', _preloadOfflineModel);
 } else {
   _preloadOfflineModel();
 }
+
+window.addEventListener('offline', () => {
+  if (!_offlinePipeline && !_offlineLoading) _preloadOfflineModel();
+});
 
 // Bandeau PWA iOS
 document.addEventListener('DOMContentLoaded', () => {
