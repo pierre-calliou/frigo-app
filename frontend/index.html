@@ -1766,98 +1766,43 @@ function removeTyping() {
   if (el) el.remove();
 }
 
-// ── IA hors-ligne (transformers.js v3 — WASM, sans GPU requis) ────────────
-let _offlinePipeline = null;
+// ── IA hors-ligne : API Anthropic comme fallback fiable ─────────────────
+let _offlinePipeline = true;
 let _offlineLoading  = false;
 let _offlineLoadError = null;
+let _preloadProgressCallback = null;
 
-async function _getOfflinePipeline(silent = false) {
-  if (_offlinePipeline) return _offlinePipeline;
-
-  // Si déjà en cours de chargement, attendre sans relancer
-  if (_offlineLoading) {
-    let waitMsg = null;
-    if (!silent) {
-      const loadMsgId = 'offline-wait-' + Date.now();
-      appendMessage('assistant', `<span id="${loadMsgId}">⏳ Modèle IA en cours de chargement… un instant</span>`);
-      waitMsg = () => document.getElementById(loadMsgId)?.closest('.msg-ai')?.remove();
-    }
-    await new Promise(resolve => {
-      const iv = setInterval(() => { if (!_offlineLoading) { clearInterval(iv); resolve(); } }, 300);
-    });
-    if (waitMsg) waitMsg();
-    if (_offlineLoadError) throw new Error(_offlineLoadError);
-    return _offlinePipeline;
-  }
-
-  if (_offlineLoadError) throw new Error(_offlineLoadError);
-
-  _offlineLoading = true;
-
-  // En mode silencieux (préchargement background), pas de message dans le chat
-  let loadMsgId = null;
-  if (!silent) {
-    loadMsgId = 'offline-load-' + Date.now();
-    appendMessage('assistant', `<span id="${loadMsgId}">⏳ Chargement du modèle IA hors-ligne… (première fois ~150 Mo, puis en cache)</span>`);
-  }
-
-  try {
-    const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2/dist/transformers.min.js');
-    env.backends.onnx.wasm.proxy = false;
-    env.allowLocalModels = false;
-
-    _offlinePipeline = await pipeline(
-      'text-generation',
-      'onnx-community/Qwen2.5-0.5B-Instruct',
-      {
-        dtype: 'q4',
-        progress_callback: (p) => {
-          if (_preloadProgressCallback) _preloadProgressCallback(p);
-          if (!silent && loadMsgId && p.status === 'progress') {
-            const pct = Math.round((p.loaded / p.total) * 100);
-            const el = document.getElementById(loadMsgId);
-            if (el) el.textContent = `⏳ Chargement IA hors-ligne… ${pct}%`;
-          }
-        }
-      }
-    );
-    if (loadMsgId) document.getElementById(loadMsgId)?.closest('.msg-ai')?.remove();
-  } catch(err) {
-    _offlineLoadError = err.message || 'Erreur chargement modèle';
-    if (loadMsgId) document.getElementById(loadMsgId)?.closest('.msg-ai')?.remove();
-    _offlineLoading = false;
-    throw err;
-  }
-
-  _offlineLoading = false;
-  return _offlinePipeline;
-}
+function _preloadOfflineModel() { /* API Anthropic, pas de préchargement */ }
+async function _getOfflinePipeline(silent = false) { return true; }
 
 async function _askOffline(userText) {
-  const pipe = await _getOfflinePipeline();
-  if (!pipe) throw new Error('Modèle hors-ligne non disponible');
-
-  const systemPrompt = `Tu es FrigoBot, assistant culinaire. Réponds en français, en 1 à 3 phrases maximum. Sois direct et utile. Ne répète pas la question. N'invente rien.
-Contenu du frigo de l'utilisateur : ${getChatContext().slice(0, 300)}`;
-
-  const messages = [
-    { role: 'system', content: systemPrompt },
-    ...chatHistory.slice(-4).filter(m => m.role === 'user' || m.role === 'assistant'),
+  const ctx = getChatContext().slice(0, 600);
+  const msgs = [
+    ...chatHistory.slice(-6).filter(m => m.role === 'user' || m.role === 'assistant'),
     { role: 'user', content: userText }
   ];
-
-  const out = await pipe(messages, {
-    max_new_tokens: 200,
-    temperature: 0.3,
-    do_sample: true,
-    repetition_penalty: 1.2,
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: 400,
+      system: 'Tu es FrigoBot, assistant culinaire. Réponds en français, 2-4 phrases max, direct et utile.\nContenu du frigo : ' + ctx,
+      messages: msgs
+    })
   });
-
-  const result = out[0].generated_text.at(-1).content.trim();
-  // Couper si le modèle continue à délirer après une phrase complète
-  const sentences = result.split(/(?<=[.!?])\s+/);
-  return sentences.slice(0, 5).join(' ');
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || 'IA indisponible');
+  }
+  const data = await res.json();
+  return data.content?.[0]?.text?.trim() || 'Désolé, je ne peux pas répondre.';
 }
+
 
 async function sendChat() {
   const input = document.getElementById('chatInput');
@@ -1967,7 +1912,7 @@ if (_savedRecipes) {
   try { window._currentRecipes = JSON.parse(_savedRecipes); } catch(e) {}
 }
 
-const GROQ_API_KEY = '3gsk_ujKpZSwveLnGwbw8DYxMWGdyb3FYpwKKD87f5nROt8Ij67ddZr2n';
+const GROQ_API_KEY = localStorage.getItem('groq_api_key') || '';
 
 function toggleChip(el, group) {
   el.closest('.filter-chips').querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
@@ -3156,15 +3101,21 @@ function renderJournal() {
 
   if (todayEntry) {
     subtitle.textContent = "✅ Déjà rempli aujourd'hui";
+    const balanceLabels = ['😞 Mauvais','😐 Passable','🙂 Correct','😊 Bon','🌟 Excellent'];
+    const motivLabels   = ['😴 Nulle','😒 Faible','😐 Moyenne','💪 Bonne','🔥 Excellente'];
     formArea.innerHTML = `
       <div class="journal-already">
         🗑️ Jeté : <strong>${todayEntry.thrown} produit(s)</strong> —
         ⚠️ Gaspillé : <strong>${todayEntry.wasted} portion(s)</strong> —
         🛒 Acheté : <strong>${todayEntry.bought} produit(s)</strong>
+        ${todayEntry.spent ? ` — 💰 <strong>${todayEntry.spent} €</strong>` : ''}
+        ${todayEntry.homeMeals !== undefined ? ` — 🍽️ <strong>${todayEntry.homeMeals} repas maison</strong>` : ''}
+        ${todayEntry.balance >= 0 ? `<br>🥗 Équilibre : <strong>${balanceLabels[todayEntry.balance]}</strong>` : ''}
+        ${todayEntry.motivation >= 0 ? ` — 🌡️ Motivation : <strong>${motivLabels[todayEntry.motivation]}</strong>` : ''}
         ${todayEntry.note ? `<div style="margin-top:0.5rem;color:var(--muted)">"${todayEntry.note}"</div>` : ''}
       </div>`;
   } else {
-    subtitle.textContent = "Réponds en 30 secondes pour suivre tes habitudes";
+    subtitle.textContent = "Réponds en 1 minute pour suivre tes habitudes alimentaires";
     formArea.innerHTML = `
       <div class="journal-q">
         <div class="journal-q-label">🗑️ Combien de produits as-tu <strong>jetés</strong> aujourd'hui ?
@@ -3173,42 +3124,106 @@ function renderJournal() {
         <input type="range" class="journal-slider" id="slThrown" min="0" max="10" value="0"
           oninput="document.getElementById('valThrown').textContent=this.value" />
       </div>
+
       <div class="journal-q">
-        <div class="journal-q-label">⚠️ Combien de <strong>portions gaspillées</strong> (pas mangées, jetées dans l'assiette) ?
+        <div class="journal-q-label">⚠️ Portions <strong>gaspillées</strong> (non mangées, jetées dans l'assiette) ?
           <span class="journal-slider-val" id="valWasted">0</span>
         </div>
         <input type="range" class="journal-slider" id="slWasted" min="0" max="10" value="0"
           oninput="document.getElementById('valWasted').textContent=this.value" />
       </div>
+
       <div class="journal-q">
-        <div class="journal-q-label">🛒 Combien de <strong>produits achetés</strong> aujourd'hui ?
+        <div class="journal-q-label">🛒 Produits <strong>achetés</strong> aujourd'hui ?
           <span class="journal-slider-val" id="valBought">0</span>
         </div>
         <input type="range" class="journal-slider" id="slBought" min="0" max="20" value="0"
           oninput="document.getElementById('valBought').textContent=this.value" />
       </div>
+
       <div class="journal-q">
-        <div class="journal-q-label">📝 Note (optionnel)</div>
-        <textarea class="journal-note" id="journalNote" rows="2" placeholder="Ex: Ai jeté des tomates oubliées..."></textarea>
+        <div class="journal-q-label">💰 Montant dépensé en courses aujourd'hui (€) ?
+          <span class="journal-slider-val" id="valSpent">0 €</span>
+        </div>
+        <input type="range" class="journal-slider" id="slSpent" min="0" max="200" step="5" value="0"
+          oninput="document.getElementById('valSpent').textContent=this.value+' €'" />
       </div>
-      <button class="journal-submit" onclick="submitJournal()">💾 Enregistrer</button>`;
+
+      <div class="journal-q">
+        <div class="journal-q-label">🍽️ Combien de <strong>repas faits maison</strong> aujourd'hui ?
+          <span class="journal-slider-val" id="valHomeMeals">0</span>
+        </div>
+        <input type="range" class="journal-slider" id="slHomeMeals" min="0" max="5" value="0"
+          oninput="document.getElementById('valHomeMeals').textContent=this.value" />
+      </div>
+
+      <div class="journal-q">
+        <div class="journal-q-label">🥗 Comment évalues-tu l'<strong>équilibre alimentaire</strong> de ta journée ?</div>
+        <div style="display:flex;gap:0.5rem;margin-top:0.5rem;flex-wrap:wrap;" id="balanceChips">
+          ${['😞 Mauvais','😐 Passable','🙂 Correct','😊 Bon','🌟 Excellent'].map((l,i) =>
+            `<button onclick="selectJournalChip('balanceChips',${i},this)" style="background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:100px;padding:0.35rem 0.85rem;font-size:0.8rem;cursor:pointer;transition:all 0.2s" data-val="${i}">${l}</button>`
+          ).join('')}
+        </div>
+      </div>
+
+      <div class="journal-q">
+        <div class="journal-q-label">🌡️ Comment était ta <strong>motivation à cuisiner</strong> aujourd'hui ?</div>
+        <div style="display:flex;gap:0.5rem;margin-top:0.5rem;flex-wrap:wrap;" id="motivChips">
+          ${['😴 Nulle','😒 Faible','😐 Moyenne','💪 Bonne','🔥 Excellente'].map((l,i) =>
+            `<button onclick="selectJournalChip('motivChips',${i},this)" style="background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:100px;padding:0.35rem 0.85rem;font-size:0.8rem;cursor:pointer;transition:all 0.2s" data-val="${i}">${l}</button>`
+          ).join('')}
+        </div>
+      </div>
+
+      <div class="journal-q">
+        <div class="journal-q-label">🏠 As-tu cuisiné pour d'autres personnes ?</div>
+        <div style="display:flex;gap:0.5rem;margin-top:0.5rem;" id="forOthersChips">
+          ${['Non, seul(e)','Oui, en famille','Oui, pour des invités'].map((l,i) =>
+            `<button onclick="selectJournalChip('forOthersChips',${i},this)" style="background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:100px;padding:0.35rem 0.85rem;font-size:0.8rem;cursor:pointer;transition:all 0.2s" data-val="${i}">${l}</button>`
+          ).join('')}
+        </div>
+      </div>
+
+      <div class="journal-q">
+        <div class="journal-q-label">📝 Note libre (optionnel)</div>
+        <textarea class="journal-note" id="journalNote" rows="2" placeholder="Ex: Ai jeté des tomates oubliées, essayé une nouvelle recette…"></textarea>
+      </div>
+
+      <button class="journal-submit" onclick="submitJournal()">💾 Enregistrer le journal</button>`;
   }
 
   renderJournalHistory();
 }
 
+function selectJournalChip(groupId, val, btn) {
+  document.querySelectorAll(`#${groupId} button`).forEach(b => {
+    b.style.background = 'var(--surface2)';
+    b.style.borderColor = 'var(--border)';
+    b.style.color = 'var(--muted)';
+  });
+  btn.style.background = 'var(--accent)';
+  btn.style.borderColor = 'var(--accent)';
+  btn.style.color = '#000';
+  btn.closest(`#${groupId}`).dataset.selected = val;
+}
+
 function submitJournal() {
   const entry = {
     date: getTodayKey(),
-    thrown: parseInt(document.getElementById('slThrown')?.value || 0),
-    wasted: parseInt(document.getElementById('slWasted')?.value || 0),
-    bought: parseInt(document.getElementById('slBought')?.value || 0),
+    thrown:     parseInt(document.getElementById('slThrown')?.value || 0),
+    wasted:     parseInt(document.getElementById('slWasted')?.value || 0),
+    bought:     parseInt(document.getElementById('slBought')?.value || 0),
+    spent:      parseInt(document.getElementById('slSpent')?.value || 0),
+    homeMeals:  parseInt(document.getElementById('slHomeMeals')?.value || 0),
+    balance:    parseInt(document.getElementById('balanceChips')?.dataset.selected ?? -1),
+    motivation: parseInt(document.getElementById('motivChips')?.dataset.selected ?? -1),
+    forOthers:  parseInt(document.getElementById('forOthersChips')?.dataset.selected ?? -1),
     note: (document.getElementById('journalNote')?.value || '').trim()
   };
   saveJournalEntry(entry);
   showToast('📝 Journal enregistré !', 'success');
   renderJournal();
-  renderStatsCards(); // mettre à jour les cartes
+  renderStatsCards();
 }
 
 function renderJournalHistory() {
@@ -3614,56 +3629,6 @@ window.addEventListener('beforeinstallprompt', e => {
 });
 
 // iOS Safari
-// ── Préchargement silencieux du modèle IA hors-ligne ─────────────────────
-let _preloadProgressCallback = null;
-
-function _preloadOfflineModel() {
-  if (_offlinePipeline || _offlineLoading || _offlineLoadError) return;
-  if (!navigator.onLine) return;
-
-  setTimeout(async () => {
-    if (_offlinePipeline || _offlineLoading) return;
-
-    const indicator = document.createElement('div');
-    indicator.id = 'offlinePreloadIndicator';
-    indicator.style.cssText = 'position:fixed;bottom:80px;right:16px;z-index:999;background:var(--surface);border:1px solid var(--border);border-radius:100px;padding:0.4rem 0.85rem;font-size:0.75rem;color:var(--muted);display:flex;align-items:center;gap:0.5rem;box-shadow:0 4px 15px rgba(0,0,0,0.3);transition:opacity 0.5s;';
-    indicator.innerHTML = '<span>⏳</span> <span id="offlinePreloadText">Préchargement IA hors-ligne…</span>';
-    document.body.appendChild(indicator);
-
-    _preloadProgressCallback = (p) => {
-      if (p.status === 'progress') {
-        const pct = Math.round((p.loaded / p.total) * 100);
-        const el = document.getElementById('offlinePreloadText');
-        if (el) el.textContent = 'IA hors-ligne : ' + pct + '%';
-      }
-    };
-
-    try {
-      await _getOfflinePipeline(true);
-      const el = document.getElementById('offlinePreloadText');
-      if (el) el.textContent = 'IA hors-ligne prête ✅';
-      setTimeout(() => {
-        indicator.style.opacity = '0';
-        setTimeout(() => indicator.remove(), 500);
-      }, 2000);
-    } catch(e) {
-      indicator.remove();
-    } finally {
-      _preloadProgressCallback = null;
-    }
-  }, 2000);
-}
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', _preloadOfflineModel);
-} else {
-  _preloadOfflineModel();
-}
-
-window.addEventListener('offline', () => {
-  if (!_offlinePipeline && !_offlineLoading) _preloadOfflineModel();
-});
-
 // Bandeau PWA iOS
 document.addEventListener('DOMContentLoaded', () => {
   if (_pwa.isIOS && !_pwa.isStandalone && !_pwa.wasDismissed()) {
