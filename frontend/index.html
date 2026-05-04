@@ -1864,7 +1864,7 @@ async function _askOffline(userText) {
     ...chatHistory.slice(-6).filter(m => m.role === 'user' || m.role === 'assistant'),
     { role: 'user', content: userText }
   ];
-  const key = localStorage.getItem('groq_api_key') || 'gsk_ujKpZSwveLnGwbw8DYxMWGdyb3FYpwKKD87f5nROt8Ij67ddZr2n3';
+  const key = localStorage.getItem('groq_api_key') || '3gsk_ujKpZSwveLnGwbw8DYxMWGdyb3FYpwKKD87f5nROt8Ij67ddZr2n';
 
   // En ligne → Groq
   if (navigator.onLine) {
@@ -1916,10 +1916,8 @@ async function sendChat() {
 
     if (useLocal) {
       removeTyping();
-      const statusId = 'chat-status-' + Date.now();
-      appendMessage('assistant', `<span id="${statusId}">📵 <em>Mode hors-ligne — IA locale activée</em></span>`);
+      appendMessage('assistant', '📵 <em>Mode hors-ligne — IA locale activée</em>');
       rawReply = await _askOffline(text);
-      document.getElementById(statusId)?.closest('.msg-ai')?.remove();
     } else {
       // Mode en ligne : Groq API
       const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -1949,6 +1947,9 @@ async function sendChat() {
     }
 
     chatHistory.push({ role: 'assistant', content: rawReply });
+    // Note si réponse générée par le modèle local WASM (vraiment hors-ligne)
+    const usedWasm = !navigator.onLine || useLocal;
+    const wasOnline = navigator.onLine;
     removeTyping();
 
     // Extraire et exécuter les actions shopping
@@ -1964,17 +1965,20 @@ async function sendChat() {
     }
 
     appendMessage('assistant', cleanReply);
+
+    // Badge si réponse générée par le modèle local (hors-ligne)
+    if (!wasOnline || useLocal) {
+      appendMessage('assistant', '<span style="font-size:0.75rem;color:var(--muted);display:flex;align-items:center;gap:0.4rem">🧠 <em>Réponse générée par le modèle IA local (hors-ligne) — qualité réduite</em></span>');
+    }
   } catch(e) {
     removeTyping();
-    // Si l'erreur est réseau, tenter le fallback hors-ligne
     if (!navigator.onLine || e.name === 'TypeError') {
       try {
         appendMessage('assistant', '📵 Connexion perdue — basculement sur IA locale…');
-        const offlineReply = await _askOffline(text);
+        const offlineReply = await _askWasm(text);
         chatHistory.push({ role: 'assistant', content: offlineReply });
-        const fallbackMsg = document.querySelector('.msg-ai:last-child');
-        if (fallbackMsg) fallbackMsg.remove();
         appendMessage('assistant', offlineReply);
+        appendMessage('assistant', '<span style="font-size:0.75rem;color:var(--muted);display:flex;align-items:center;gap:0.4rem">🧠 <em>Réponse générée par le modèle IA local (hors-ligne) — qualité réduite</em></span>');
       } catch(e2) {
         appendMessage('assistant', '❌ IA indisponible hors-ligne : ' + e2.message);
       }
@@ -1998,7 +2002,7 @@ if (_savedRecipes) {
   try { window._currentRecipes = JSON.parse(_savedRecipes); } catch(e) {}
 }
 
-const GROQ_API_KEY = localStorage.getItem('groq_api_key') || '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';
+const GROQ_API_KEY = localStorage.getItem('groq_api_key') || '3gsk_ujKpZSwveLnGwbw8DYxMWGdyb3FYpwKKD87f5nROt8Ij67ddZr2n';
 
 function toggleChip(el, group) {
   el.closest('.filter-chips').querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
