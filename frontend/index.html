@@ -1936,10 +1936,8 @@ async function sendChat() {
       const data = await res.json();
       if (res.status === 401 || res.status === 403) {
         removeTyping();
-        const statusId = 'chat-status-' + Date.now();
-        appendMessage('assistant', `<span id="${statusId}">🔑 <em>Clé API invalide — basculement sur IA locale…</em></span>`);
-        rawReply = await _askOffline(text);
-        document.getElementById(statusId)?.closest('.msg-ai')?.remove();
+        appendMessage('assistant', '🔑 <em>Clé API invalide — basculement sur IA locale…</em>');
+        rawReply = await _askWasm(text);
       } else {
         if (!res.ok) throw new Error(data.error?.message || 'Erreur API');
         rawReply = data.choices[0].message.content;
