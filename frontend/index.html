@@ -1766,14 +1766,97 @@ function removeTyping() {
   if (el) el.remove();
 }
 
-// ── IA hors-ligne : API Anthropic comme fallback fiable ─────────────────
+// ── IA hors-ligne : Groq (en ligne) + WASM SmolLM2 (vraiment hors-ligne) ─
 let _offlinePipeline = true;
 let _offlineLoading  = false;
 let _offlineLoadError = null;
 let _preloadProgressCallback = null;
 
-function _preloadOfflineModel() { /* API Anthropic, pas de préchargement */ }
+// Modèle WASM local (utilisé uniquement quand vraiment offline)
+let _wasm_pipeline = null;
+let _wasm_loading  = false;
+let _wasm_error    = null;
+
+function _preloadOfflineModel() {
+  // Précharger le modèle WASM silencieusement en arrière-plan
+  if (_wasm_pipeline || _wasm_loading || _wasm_error) return;
+  setTimeout(async () => {
+    if (_wasm_pipeline || _wasm_loading) return;
+    const indicator = document.createElement('div');
+    indicator.id = 'wasmPreloadBadge';
+    indicator.style.cssText = 'position:fixed;bottom:80px;right:16px;z-index:999;background:var(--surface);border:1px solid var(--border);border-radius:100px;padding:0.4rem 0.85rem;font-size:0.75rem;color:var(--muted);display:flex;align-items:center;gap:0.5rem;box-shadow:0 4px 15px rgba(0,0,0,.3);transition:opacity .5s';
+    indicator.innerHTML = '<span>⏳</span> <span id="wasmPreloadTxt">Préchargement IA hors-ligne…</span>';
+    document.body.appendChild(indicator);
+    _preloadProgressCallback = (p) => {
+      if (p.status === 'progress') {
+        const pct = Math.round((p.loaded / p.total) * 100);
+        const el = document.getElementById('wasmPreloadTxt');
+        if (el) el.textContent = 'IA hors-ligne : ' + pct + '%';
+      }
+    };
+    try {
+      await _loadWasmModel(true);
+      const el = document.getElementById('wasmPreloadTxt');
+      if (el) el.textContent = 'IA hors-ligne prête ✅';
+      setTimeout(() => { indicator.style.opacity='0'; setTimeout(()=>indicator.remove(),500); }, 2000);
+    } catch(e) { indicator.remove(); }
+    finally { _preloadProgressCallback = null; }
+  }, 3000);
+}
+
 async function _getOfflinePipeline(silent = false) { return true; }
+
+async function _loadWasmModel(silent = false) {
+  if (_wasm_pipeline) return _wasm_pipeline;
+  if (_wasm_error) throw new Error(_wasm_error);
+  if (_wasm_loading) {
+    await new Promise(r => { const iv = setInterval(() => { if (!_wasm_loading) { clearInterval(iv); r(); } }, 300); });
+    if (_wasm_error) throw new Error(_wasm_error);
+    return _wasm_pipeline;
+  }
+  _wasm_loading = true;
+  let loadMsgId = null;
+  if (!silent) {
+    loadMsgId = 'wasm-load-' + Date.now();
+    appendMessage('assistant', '<span id="' + loadMsgId + '">⏳ Chargement IA hors-ligne… (~80 Mo, puis en cache)</span>');
+  }
+  try {
+    const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2/dist/transformers.min.js');
+    env.backends.onnx.wasm.proxy = false;
+    env.allowLocalModels = false;
+    _wasm_pipeline = await pipeline('text-generation', 'HuggingFaceTB/SmolLM2-135M-Instruct', {
+      dtype: 'q4',
+      progress_callback: (p) => {
+        if (_preloadProgressCallback) _preloadProgressCallback(p);
+        if (!silent && loadMsgId && p.status === 'progress') {
+          const pct = Math.round((p.loaded / p.total) * 100);
+          const el = document.getElementById(loadMsgId);
+          if (el) el.textContent = '⏳ Chargement IA hors-ligne… ' + pct + '%';
+        }
+      }
+    });
+    if (loadMsgId) document.getElementById(loadMsgId)?.closest('.msg-ai')?.remove();
+  } catch(err) {
+    _wasm_error = err.message;
+    if (loadMsgId) document.getElementById(loadMsgId)?.closest('.msg-ai')?.remove();
+    _wasm_loading = false;
+    throw err;
+  }
+  _wasm_loading = false;
+  return _wasm_pipeline;
+}
+
+async function _askWasm(userText) {
+  const pipe = await _loadWasmModel(false);
+  const ctx = getChatContext().slice(0, 300);
+  const messages = [
+    { role: 'system', content: 'Tu es FrigoBot, assistant culinaire. Réponds en français, 1-3 phrases max, direct. Frigo: ' + ctx },
+    ...chatHistory.slice(-4).filter(m => m.role === 'user' || m.role === 'assistant'),
+    { role: 'user', content: userText }
+  ];
+  const out = await pipe(messages, { max_new_tokens: 150, temperature: 0.3, do_sample: true, repetition_penalty: 1.2 });
+  return out[0].generated_text.at(-1).content.trim();
+}
 
 async function _askOffline(userText) {
   const ctx = getChatContext().slice(0, 600);
@@ -1782,24 +1865,28 @@ async function _askOffline(userText) {
     { role: 'user', content: userText }
   ];
   const key = localStorage.getItem('groq_api_key') || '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';
-  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-    body: JSON.stringify({
-      model: 'llama-3.3-70b-versatile',
-      max_tokens: 400,
-      messages: [
-        { role: 'system', content: 'Tu es FrigoBot, assistant culinaire. Réponds en français, 2-4 phrases max, direct et utile.\nContenu du frigo : ' + ctx },
-        ...msgs
-      ]
-    })
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error?.message || 'IA indisponible');
+
+  // En ligne → Groq
+  if (navigator.onLine) {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        max_tokens: 400,
+        messages: [
+          { role: 'system', content: 'Tu es FrigoBot, assistant culinaire. Réponds en français, 2-4 phrases max, direct et utile.\nContenu du frigo : ' + ctx },
+          ...msgs
+        ]
+      })
+    });
+    if (!res.ok) { const err = await res.json().catch(()=>({})); throw new Error(err.error?.message || 'IA indisponible'); }
+    const data = await res.json();
+    return data.choices?.[0]?.message?.content?.trim() || 'Désolé, je ne peux pas répondre.';
   }
-  const data = await res.json();
-  return data.choices?.[0]?.message?.content?.trim() || 'Désolé, je ne peux pas répondre.';
+
+  // Vraiment hors-ligne → modèle WASM local
+  return await _askWasm(userText);
 }
 
 
@@ -3628,11 +3715,12 @@ window.addEventListener('beforeinstallprompt', e => {
 });
 
 // iOS Safari
-// Bandeau PWA iOS
+// Bandeau PWA iOS + préchargement WASM
 document.addEventListener('DOMContentLoaded', () => {
   if (_pwa.isIOS && !_pwa.isStandalone && !_pwa.wasDismissed()) {
     _showBanner('ios');
   }
+  _preloadOfflineModel();
 });
 
 // Si on perd le réseau et que le modèle n'est pas encore chargé, le charger immédiatement
