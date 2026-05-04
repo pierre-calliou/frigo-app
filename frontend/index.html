@@ -543,15 +543,15 @@
 <nav>
   <div class="nav-logo">Frigo<span>Smart</span></div>
   <div class="nav-links">
-    <button class="nav-link active" onclick="showPage('home',this)">🏠 Accueil</button>
+    <button class="nav-link active" onclick="showPage('home',this)" data-i18n="nav.home">🏠 Accueil</button>
     <button class="nav-link" onclick="showPage('frigo',this)">❄️ Frigo</button>
-    <button class="nav-link" onclick="showPage('scan',this)">📷 Scanner</button>
-    <button class="nav-link" onclick="showPage('recipes',this)">🍳 Recettes</button>
-    <button class="nav-link" onclick="showPage('stats',this)">📊 Stats</button>
+    <button class="nav-link" onclick="showPage('scan',this)" data-i18n="nav.scan">📷 Scanner</button>
+    <button class="nav-link" onclick="showPage('recipes',this)" data-i18n="nav.recipes">🍳 Recettes</button>
+    <button class="nav-link" onclick="showPage('stats',this)" data-i18n="nav.stats">📊 Stats</button>
     <button class="nav-link" onclick="showPage('chat',this)">🤖 IA</button>
-    <button class="nav-link" onclick="showPage('community',this)">🌍 Communauté</button>
-    <button class="nav-link" onclick="showPage('favorites',this)">⭐ Favoris</button>
-    <button class="nav-link" onclick="showPage('shopping',this)" id="navShopping">🛒 Courses <span id="shoppingBadge" style="display:none;background:var(--danger);color:#fff;border-radius:100px;font-size:0.65rem;padding:0.1rem 0.4rem;margin-left:0.25rem;font-weight:700;"></span></button>
+    <button class="nav-link" onclick="showPage('community',this)" data-i18n="nav.community">🌍 Communauté</button>
+    <button class="nav-link" onclick="showPage('favorites',this)" data-i18n="nav.favorites">⭐ Favoris</button>
+    <button class="nav-link" onclick="showPage('shopping',this)" id="navShopping" data-i18n="nav.shopping">🛒 Courses <span id="shoppingBadge" style="display:none;background:var(--danger);color:#fff;border-radius:100px;font-size:0.65rem;padding:0.1rem 0.4rem;margin-left:0.25rem;font-weight:700;"></span></button>
     <button class="nav-link nav-settings-btn" onclick="showPage('settings',this)">⚙️ Réglages</button>
   </div>
   <div class="nav-user">
@@ -623,7 +623,7 @@
 
     <!-- Barre de recherche -->
     <div style="position:relative;margin-bottom:1.25rem;">
-      <input type="text" id="frigoSearch" placeholder="🔍 Rechercher un produit…"
+      <input type="text" id="frigoSearch" placeholder="🔍 Rechercher un produit…" data-i18n-placeholder="home.search"
         style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:0.75rem 1rem 0.75rem 1rem;color:var(--text);font-family:'DM Sans',sans-serif;font-size:0.9rem;outline:none;box-sizing:border-box;transition:border-color 0.2s;"
         oninput="renderFrigoPage()"
         onfocus="this.style.borderColor='var(--accent)'"
@@ -681,19 +681,19 @@
       <div class="divider-text">ou entre le code manuellement</div>
 
       <div class="input-row">
-        <input type="text" class="barcode-input" id="barcodeInput" placeholder="Ex: 3017620422003" inputmode="numeric" maxlength="14" onkeyup="if(event.key==='Enter') lookupBarcode()"/>
+        <input type="text" class="barcode-input" id="barcodeInput" placeholder="Ex: 3017620422003" data-i18n-placeholder="scan.barcode_placeholder" inputmode="numeric" maxlength="14" onkeyup="if(event.key==='Enter') lookupBarcode()"/>
         <button class="btn-search" onclick="lookupBarcode()">🔍</button>
       </div>
 
       <!-- Ajout manuel sans code-barres -->
       <div class="divider-text">ou ajoute sans code-barres</div>
-      <button class="btn-manual" onclick="toggleManualForm()">✏️ Ajouter un produit manuellement</button>
+      <button class="btn-manual" onclick="toggleManualForm()" data-i18n="scan.add_manual">✏️ Ajouter un produit manuellement</button>
 
       <div class="manual-form" id="manualForm">
         <div class="manual-form-title">✏️ Ajouter un produit</div>
         <div class="form-row">
           <div class="form-label">Nom du produit *</div>
-          <input class="form-input" id="manualName" placeholder="Ex: Pommes, Tomates cerises, Brie..." onkeydown="if(event.key==='Enter')addManualProduct()"/>
+          <input class="form-input" id="manualName" placeholder="Ex: Pommes, Tomates cerises, Brie..." data-i18n-placeholder="scan.manual_name" onkeydown="if(event.key==='Enter')addManualProduct()"/>
         </div>
         <div class="form-row-inline">
           <div class="form-row" style="flex:1">
@@ -721,7 +721,7 @@
             🥛🧀🥚🥩🐟🥦🥕🍅🍎🍋🍌🍇🥑🧅🧄🌽🥔🍞🧈🫙🥫🍫🍪🌿🫐🍓🍊🥝
           </div>
         </div>
-        <button class="btn-add-manual" onclick="addManualProduct()">❄️ Ajouter au frigo</button>
+        <button class="btn-add-manual" onclick="addManualProduct()" data-i18n="scan.add_fridge">❄️ Ajouter au frigo</button>
       </div>
 
       <div class="product-preview" id="productPreview">
@@ -735,7 +735,7 @@
           </div>
         </div>
         <div class="preview-btns">
-          <button class="btn-confirm" onclick="addToFridge()">❄️ Ajouter au frigo</button>
+          <button class="btn-confirm" onclick="addToFridge()" data-i18n="scan.add_fridge">❄️ Ajouter au frigo</button>
           <button class="btn-cancel" onclick="clearPreview()">✕</button>
         </div>
       </div>
@@ -816,7 +816,7 @@
         </div>
       </div>
 
-      <button class="btn-generate" id="btnGenerate" onclick="generateRecipes()">✨ Générer des recettes</button>
+      <button class="btn-generate" id="btnGenerate" onclick="generateRecipes()" data-i18n="recipes.generate">✨ Générer des recettes</button>
     </div>
 
     <!-- DROITE : résultats -->
@@ -841,7 +841,7 @@
       <div style="font-size:0.82rem;color:var(--muted);margin-bottom:0.6rem">➕ Ajouter un article</div>
       <div class="shopping-add-row">
         <div class="shopping-add-wrapper">
-          <input class="shopping-add-input" id="shoppingAddName" placeholder="Ex: Farine, Lait, Oeufs..."
+          <input class="shopping-add-input" id="shoppingAddName" placeholder="Ex: Farine, Lait, Oeufs..." data-i18n-placeholder="shopping.add_placeholder"
             autocomplete="off"
             oninput="onShoppingAddInput(this)"
             onkeydown="onShoppingAddKey(event)"
@@ -860,12 +860,12 @@
           <option value="càc">càc</option>
           <option value="pincée">pincée</option>
         </select>
-        <button class="shopping-add-btn" onclick="addManualShoppingItem()">+ Ajouter</button>
+        <button class="shopping-add-btn" onclick="addManualShoppingItem()" data-i18n="shopping.add_btn">+ Ajouter</button>
       </div>
     </div>
     <div class="shopping-actions">
-      <button class="btn-clear-checked" onclick="clearCheckedItems()">✓ Supprimer cochés</button>
-      <button class="btn-clear-all" onclick="clearAllItems()">🗑️ Tout effacer</button>
+      <button class="btn-clear-checked" onclick="clearCheckedItems()" data-i18n="shopping.clear_checked">✓ Supprimer cochés</button>
+      <button class="btn-clear-all" onclick="clearAllItems()" data-i18n="shopping.clear_all">🗑️ Tout effacer</button>
     </div>
     <div id="shoppingContent">
       <div class="shopping-empty">
@@ -896,7 +896,7 @@
       <button class="chat-suggestion" onclick="sendSuggestion(this)">🥩 Comment bien cuire un steak ?</button>
     </div>
     <div class="chat-input-row">
-      <textarea class="chat-input" id="chatInput" placeholder="Écris ton message..." rows="1" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat()}" oninput="autoResizeTextarea(this)"></textarea>
+      <textarea class="chat-input" id="chatInput" placeholder="Écris ton message..." data-i18n-placeholder="chat.placeholder" rows="1" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat()}" oninput="autoResizeTextarea(this)"></textarea>
       <button class="btn-send" id="btnSend" onclick="sendChat()">➤</button>
     </div>
   </div>
@@ -1039,8 +1039,298 @@
       <button class="btn-scan" id="settingsInstallBtn" style="margin-top:0.25rem;padding:0.65rem 1.25rem;font-size:0.875rem;" onclick="forceInstallPrompt()">📲 Installer l'app</button>
       <div id="settingsInstallMsg" style="display:none;margin-top:0.75rem;background:rgba(74,222,128,0.08);border:1px solid rgba(74,222,128,0.25);border-radius:10px;padding:0.75rem 1rem;font-size:0.85rem;line-height:1.6;color:var(--text);"></div>
     </div>
+
+    <div class="settings-card">
+      <div class="settings-card-title" data-i18n="settings.lang.title">🌐 Langue / Language</div>
+      <div class="settings-card-sub" data-i18n="settings.lang.sub">Choisissez la langue de l'interface</div>
+      <div style="display:flex;gap:0.65rem;flex-wrap:wrap;margin-top:0.5rem;">
+        <button class="lang-btn" data-lang="fr" onclick="setLanguage('fr')">🇫🇷 Français</button>
+        <button class="lang-btn" data-lang="en" onclick="setLanguage('en')">🇬🇧 English</button>
+        <button class="lang-btn" data-lang="es" onclick="setLanguage('es')">🇪🇸 Español</button>
+        <button class="lang-btn" data-lang="de" onclick="setLanguage('de')">🇩🇪 Deutsch</button>
+        <button class="lang-btn" data-lang="it" onclick="setLanguage('it')">🇮🇹 Italiano</button>
+        <button class="lang-btn" data-lang="pt" onclick="setLanguage('pt')">🇧🇷 Português</button>
+      </div>
+    </div>
   </div>
 </div>
+
+
+<script>
+// ============================
+// SYSTÈME I18N
+// ============================
+const I18N = {
+  fr: {
+    nav: { home:'🏠 Accueil', scan:'📷 Scanner', recipes:'🍳 Recettes', stats:'📊 Stats',
+           community:'🌍 Communauté', favorites:'⭐ Favoris', shopping:'🛒 Courses',
+           chat:'🤖 IA', settings:'⚙️ Réglages', frigo:'❄️ Frigo' },
+    home: { search:'🔍 Rechercher un produit…', fridge_title:'❄️ Mon Frigo',
+            scan_btn:'📷 Scanner un produit', recipes_title:'Recettes Suggérées',
+            stats_title:'Stats rapides', products:'produit(s)', articles:'article(s)' },
+    scan: { title:'📷 Scanner', barcode_placeholder:'Ex: 3017620422003',
+            add_manual:'✏️ Ajouter un produit manuellement',
+            manual_title:'✏️ Ajouter un produit', manual_name:'Ex: Pommes, Tomates cerises, Brie…',
+            add_fridge:'❄️ Ajouter au frigo', cancel:'✕' },
+    recipes: { title:'🍳 Recettes IA', generate:'✨ Générer des recettes',
+               fridge_preview:'🧊 Dans ton frigo', placeholder:'Génère des recettes à partir de ton frigo !' },
+    shopping: { title:'🛒 Liste de courses', add_placeholder:'Ex: Farine, Lait, Oeufs…',
+                add_btn:'+ Ajouter', clear_checked:'✓ Supprimer cochés', clear_all:'🗑️ Tout effacer',
+                qty_placeholder:'Qté' },
+    chat: { title:'🤖 Assistant IA', placeholder:'Écris ton message…' },
+    community: { title:'🌍 Communauté' },
+    favorites: { title:'⭐ Favoris' },
+    stats: { title:'📊 Statistiques', top_products:'🏆 Produits les plus présents',
+             by_category:'📦 Répartition par catégorie', shopping_list:'🛒 Liste de courses' },
+    settings: { title:'⚙️ Réglages', sub:'Personnalise ton expérience',
+                tools_title:'🍳 Mes ustensiles & appareils',
+                tools_sub:'Les recettes seront adaptées à ce que tu possèdes — clique pour activer/désactiver',
+                tools_placeholder:'Ex: Thermomix, Wok, Friteuse…', tools_add:'+ Ajouter',
+                account_title:'👤 Mon compte', logout:'🚪 Se déconnecter',
+                install_title:'📲 Installer l'application',
+                install_sub:'Ajoute FrigoSmart sur ton écran d'accueil pour un accès rapide, même hors-ligne.',
+                install_btn:'📲 Installer l'app',
+                lang: { title:'🌐 Langue / Language', sub:'Choisissez la langue de l'interface' } },
+    pwa: { install_desc:"Installe l'app sur ton téléphone !", install_btn:'Installer',
+           later:'Plus tard', ios_title:'Comment installer sur iPhone :',
+           ios_1:"Appuie sur ⬆️ Partager en bas de Safari",
+           ios_2:"Fais défiler et appuie sur Sur l'écran d'accueil",
+           ios_3:"Appuie sur Ajouter en haut à droite" },
+    offline: { label:'📵 Mode hors-ligne — IA locale activée',
+               loading:'⏳ Chargement du modèle IA hors-ligne… (première fois ~150 Mo, puis en cache)' },
+  },
+  en: {
+    nav: { home:'🏠 Home', scan:'📷 Scanner', recipes:'🍳 Recipes', stats:'📊 Stats',
+           community:'🌍 Community', favorites:'⭐ Favorites', shopping:'🛒 Shopping',
+           chat:'🤖 AI', settings:'⚙️ Settings', frigo:'❄️ Fridge' },
+    home: { search:'🔍 Search a product…', fridge_title:'❄️ My Fridge',
+            scan_btn:'📷 Scan a product', recipes_title:'Suggested Recipes',
+            stats_title:'Quick stats', products:'product(s)', articles:'item(s)' },
+    scan: { title:'📷 Scanner', barcode_placeholder:'E.g. 3017620422003',
+            add_manual:'✏️ Add a product manually',
+            manual_title:'✏️ Add a product', manual_name:'E.g. Apples, Cherry tomatoes, Brie…',
+            add_fridge:'❄️ Add to fridge', cancel:'✕' },
+    recipes: { title:'🍳 AI Recipes', generate:'✨ Generate recipes',
+               fridge_preview:'🧊 In your fridge', placeholder:'Generate recipes from your fridge!' },
+    shopping: { title:'🛒 Shopping list', add_placeholder:'E.g. Flour, Milk, Eggs…',
+                add_btn:'+ Add', clear_checked:'✓ Remove checked', clear_all:'🗑️ Clear all',
+                qty_placeholder:'Qty' },
+    chat: { title:'🤖 AI Assistant', placeholder:'Type your message…' },
+    community: { title:'🌍 Community' },
+    favorites: { title:'⭐ Favorites' },
+    stats: { title:'📊 Statistics', top_products:'🏆 Most common products',
+             by_category:'📦 By category', shopping_list:'🛒 Shopping list' },
+    settings: { title:'⚙️ Settings', sub:'Customise your experience',
+                tools_title:'🍳 My tools & appliances',
+                tools_sub:'Recipes will be adapted to what you own — click to toggle',
+                tools_placeholder:'E.g. Blender, Wok, Fryer…', tools_add:'+ Add',
+                account_title:'👤 My account', logout:'🚪 Log out',
+                install_title:'📲 Install the app',
+                install_sub:'Add FrigoSmart to your home screen for quick access, even offline.',
+                install_btn:'📲 Install app',
+                lang: { title:'🌐 Langue / Language', sub:'Choose the interface language' } },
+    pwa: { install_desc:'Install the app on your phone!', install_btn:'Install',
+           later:'Later', ios_title:'How to install on iPhone:',
+           ios_1:'Tap ⬆️ Share at the bottom of Safari',
+           ios_2:"Scroll and tap Add to Home Screen",
+           ios_3:'Tap Add in the top right' },
+    offline: { label:'📵 Offline mode — Local AI enabled',
+               loading:'⏳ Loading offline AI model… (first time ~150 MB, then cached)' },
+  },
+  es: {
+    nav: { home:'🏠 Inicio', scan:'📷 Escáner', recipes:'🍳 Recetas', stats:'📊 Stats',
+           community:'🌍 Comunidad', favorites:'⭐ Favoritos', shopping:'🛒 Compras',
+           chat:'🤖 IA', settings:'⚙️ Ajustes', frigo:'❄️ Nevera' },
+    home: { search:'🔍 Buscar un producto…', fridge_title:'❄️ Mi nevera',
+            scan_btn:'📷 Escanear un producto', recipes_title:'Recetas sugeridas',
+            stats_title:'Estadísticas rápidas', products:'producto(s)', articles:'artículo(s)' },
+    scan: { title:'📷 Escáner', barcode_placeholder:'Ej: 3017620422003',
+            add_manual:'✏️ Añadir producto manualmente',
+            manual_title:'✏️ Añadir producto', manual_name:'Ej: Manzanas, Tomates cherry…',
+            add_fridge:'❄️ Añadir a la nevera', cancel:'✕' },
+    recipes: { title:'🍳 Recetas IA', generate:'✨ Generar recetas',
+               fridge_preview:'🧊 En tu nevera', placeholder:'¡Genera recetas desde tu nevera!' },
+    shopping: { title:'🛒 Lista de la compra', add_placeholder:'Ej: Harina, Leche, Huevos…',
+                add_btn:'+ Añadir', clear_checked:'✓ Eliminar marcados', clear_all:'🗑️ Borrar todo',
+                qty_placeholder:'Ctd' },
+    chat: { title:'🤖 Asistente IA', placeholder:'Escribe tu mensaje…' },
+    community: { title:'🌍 Comunidad' },
+    favorites: { title:'⭐ Favoritos' },
+    stats: { title:'📊 Estadísticas', top_products:'🏆 Productos más frecuentes',
+             by_category:'📦 Por categoría', shopping_list:'🛒 Lista de la compra' },
+    settings: { title:'⚙️ Ajustes', sub:'Personaliza tu experiencia',
+                tools_title:'🍳 Mis utensilios y electrodomésticos',
+                tools_sub:'Las recetas se adaptarán a lo que tienes — clic para activar/desactivar',
+                tools_placeholder:'Ej: Batidora, Wok, Freidora…', tools_add:'+ Añadir',
+                account_title:'👤 Mi cuenta', logout:'🚪 Cerrar sesión',
+                install_title:'📲 Instalar la aplicación',
+                install_sub:'Añade FrigoSmart a tu pantalla de inicio para acceso rápido, incluso sin conexión.',
+                install_btn:'📲 Instalar app',
+                lang: { title:'🌐 Langue / Language', sub:'Elige el idioma de la interfaz' } },
+    pwa: { install_desc:'¡Instala la app en tu móvil!', install_btn:'Instalar',
+           later:'Más tarde', ios_title:'Cómo instalar en iPhone:',
+           ios_1:'Pulsa ⬆️ Compartir en la parte inferior de Safari',
+           ios_2:'Desplázate y pulsa En pantalla de inicio',
+           ios_3:'Pulsa Añadir arriba a la derecha' },
+    offline: { label:'📵 Modo sin conexión — IA local activada',
+               loading:'⏳ Cargando modelo IA sin conexión… (primera vez ~150 MB, luego en caché)' },
+  },
+  de: {
+    nav: { home:'🏠 Start', scan:'📷 Scanner', recipes:'🍳 Rezepte', stats:'📊 Stats',
+           community:'🌍 Community', favorites:'⭐ Favoriten', shopping:'🛒 Einkauf',
+           chat:'🤖 KI', settings:'⚙️ Einstellungen', frigo:'❄️ Kühlschrank' },
+    home: { search:'🔍 Produkt suchen…', fridge_title:'❄️ Mein Kühlschrank',
+            scan_btn:'📷 Produkt scannen', recipes_title:'Vorgeschlagene Rezepte',
+            stats_title:'Schnelle Stats', products:'Produkt(e)', articles:'Artikel' },
+    scan: { title:'📷 Scanner', barcode_placeholder:'z.B. 3017620422003',
+            add_manual:'✏️ Produkt manuell hinzufügen',
+            manual_title:'✏️ Produkt hinzufügen', manual_name:'z.B. Äpfel, Kirschtomaten…',
+            add_fridge:'❄️ In den Kühlschrank', cancel:'✕' },
+    recipes: { title:'🍳 KI-Rezepte', generate:'✨ Rezepte generieren',
+               fridge_preview:'🧊 In deinem Kühlschrank', placeholder:'Generiere Rezepte aus deinem Kühlschrank!' },
+    shopping: { title:'🛒 Einkaufsliste', add_placeholder:'z.B. Mehl, Milch, Eier…',
+                add_btn:'+ Hinzufügen', clear_checked:'✓ Abgehakte löschen', clear_all:'🗑️ Alles löschen',
+                qty_placeholder:'Menge' },
+    chat: { title:'🤖 KI-Assistent', placeholder:'Nachricht eingeben…' },
+    community: { title:'🌍 Community' },
+    favorites: { title:'⭐ Favoriten' },
+    stats: { title:'📊 Statistiken', top_products:'🏆 Häufigste Produkte',
+             by_category:'📦 Nach Kategorie', shopping_list:'🛒 Einkaufsliste' },
+    settings: { title:'⚙️ Einstellungen', sub:'Erlebnis anpassen',
+                tools_title:'🍳 Meine Geräte & Utensilien',
+                tools_sub:'Rezepte werden angepasst — klicken zum Aktivieren',
+                tools_placeholder:'z.B. Mixer, Wok, Fritteuse…', tools_add:'+ Hinzufügen',
+                account_title:'👤 Mein Konto', logout:'🚪 Abmelden',
+                install_title:'📲 App installieren',
+                install_sub:'Füge FrigoSmart zum Startbildschirm hinzu.',
+                install_btn:'📲 App installieren',
+                lang: { title:'🌐 Langue / Language', sub:'Sprache der Oberfläche wählen' } },
+    pwa: { install_desc:'Installiere die App auf deinem Handy!', install_btn:'Installieren',
+           later:'Später' },
+    offline: { label:'📵 Offline-Modus — Lokale KI aktiv',
+               loading:'⏳ Lade Offline-KI-Modell… (erstmalig ~150 MB, dann gecacht)' },
+  },
+  it: {
+    nav: { home:'🏠 Home', scan:'📷 Scanner', recipes:'🍳 Ricette', stats:'📊 Stats',
+           community:'🌍 Comunità', favorites:'⭐ Preferiti', shopping:'🛒 Spesa',
+           chat:'🤖 IA', settings:'⚙️ Impostazioni', frigo:'❄️ Frigo' },
+    home: { search:'🔍 Cerca un prodotto…', fridge_title:'❄️ Il mio frigo',
+            scan_btn:'📷 Scansiona un prodotto', recipes_title:'Ricette suggerite',
+            stats_title:'Statistiche rapide', products:'prodotto/i', articles:'articolo/i' },
+    scan: { title:'📷 Scanner', barcode_placeholder:'Es: 3017620422003',
+            add_manual:'✏️ Aggiungi prodotto manualmente',
+            manual_title:'✏️ Aggiungi prodotto', manual_name:'Es: Mele, Pomodorini, Brie…',
+            add_fridge:'❄️ Aggiungi al frigo', cancel:'✕' },
+    recipes: { title:'🍳 Ricette IA', generate:'✨ Genera ricette',
+               fridge_preview:'🧊 Nel tuo frigo', placeholder:'Genera ricette dal tuo frigo!' },
+    shopping: { title:'🛒 Lista della spesa', add_placeholder:'Es: Farina, Latte, Uova…',
+                add_btn:'+ Aggiungi', clear_checked:'✓ Rimuovi spuntati', clear_all:'🗑️ Cancella tutto',
+                qty_placeholder:'Qtà' },
+    chat: { title:'🤖 Assistente IA', placeholder:'Scrivi il tuo messaggio…' },
+    community: { title:'🌍 Comunità' },
+    favorites: { title:'⭐ Preferiti' },
+    stats: { title:'📊 Statistiche', top_products:'🏆 Prodotti più frequenti',
+             by_category:'📦 Per categoria', shopping_list:'🛒 Lista della spesa' },
+    settings: { title:'⚙️ Impostazioni', sub:'Personalizza la tua esperienza',
+                tools_title:'🍳 I miei utensili & elettrodomestici',
+                tools_sub:'Le ricette saranno adattate a ciò che possiedi',
+                tools_placeholder:'Es: Frullatore, Wok, Friggitrice…', tools_add:'+ Aggiungi',
+                account_title:'👤 Il mio account', logout:'🚪 Disconnetti',
+                install_title:'📲 Installa l'app',
+                install_sub:'Aggiungi FrigoSmart alla tua schermata home.',
+                install_btn:'📲 Installa app',
+                lang: { title:'🌐 Langue / Language', sub:'Scegli la lingua dell'interfaccia' } },
+    pwa: { install_desc:'Installa l'app sul tuo telefono!', install_btn:'Installa', later:'Dopo' },
+    offline: { label:'📵 Modalità offline — IA locale attiva',
+               loading:'⏳ Caricamento modello IA offline… (prima volta ~150 MB, poi in cache)' },
+  },
+  pt: {
+    nav: { home:'🏠 Início', scan:'📷 Scanner', recipes:'🍳 Receitas', stats:'📊 Stats',
+           community:'🌍 Comunidade', favorites:'⭐ Favoritos', shopping:'🛒 Compras',
+           chat:'🤖 IA', settings:'⚙️ Configurações', frigo:'❄️ Geladeira' },
+    home: { search:'🔍 Pesquisar produto…', fridge_title:'❄️ Minha geladeira',
+            scan_btn:'📷 Escanear produto', recipes_title:'Receitas sugeridas',
+            stats_title:'Estatísticas rápidas', products:'produto(s)', articles:'item(ns)' },
+    scan: { title:'📷 Scanner', barcode_placeholder:'Ex: 3017620422003',
+            add_manual:'✏️ Adicionar produto manualmente',
+            manual_title:'✏️ Adicionar produto', manual_name:'Ex: Maçãs, Tomates, Brie…',
+            add_fridge:'❄️ Adicionar à geladeira', cancel:'✕' },
+    recipes: { title:'🍳 Receitas IA', generate:'✨ Gerar receitas',
+               fridge_preview:'🧊 Na sua geladeira', placeholder:'Gere receitas da sua geladeira!' },
+    shopping: { title:'🛒 Lista de compras', add_placeholder:'Ex: Farinha, Leite, Ovos…',
+                add_btn:'+ Adicionar', clear_checked:'✓ Remover marcados', clear_all:'🗑️ Limpar tudo',
+                qty_placeholder:'Qtd' },
+    chat: { title:'🤖 Assistente IA', placeholder:'Digite sua mensagem…' },
+    community: { title:'🌍 Comunidade' },
+    favorites: { title:'⭐ Favoritos' },
+    stats: { title:'📊 Estatísticas', top_products:'🏆 Produtos mais frequentes',
+             by_category:'📦 Por categoria', shopping_list:'🛒 Lista de compras' },
+    settings: { title:'⚙️ Configurações', sub:'Personalize sua experiência',
+                tools_title:'🍳 Meus utensílios & eletrodomésticos',
+                tools_sub:'Receitas serão adaptadas ao que você tem',
+                tools_placeholder:'Ex: Liquidificador, Wok, Fritadeira…', tools_add:'+ Adicionar',
+                account_title:'👤 Minha conta', logout:'🚪 Sair',
+                install_title:'📲 Instalar o app',
+                install_sub:'Adicione FrigoSmart à tela inicial para acesso rápido.',
+                install_btn:'📲 Instalar app',
+                lang: { title:'🌐 Langue / Language', sub:'Escolha o idioma da interface' } },
+    pwa: { install_desc:'Instale o app no seu celular!', install_btn:'Instalar', later:'Depois' },
+    offline: { label:'📵 Modo offline — IA local ativa',
+               loading:'⏳ Carregando modelo IA offline… (primeira vez ~150 MB, depois em cache)' },
+  }
+};
+
+// ── Moteur de traduction ────────────────────────────────────────────────────
+let currentLang = localStorage.getItem('app-lang') || 'fr';
+
+function t(key) {
+  const keys = key.split('.');
+  let val = I18N[currentLang];
+  for (const k of keys) {
+    if (!val) break;
+    val = val[k];
+  }
+  // Fallback vers FR si manquant
+  if (!val) {
+    val = I18N.fr;
+    for (const k of keys) { if (!val) break; val = val[k]; }
+  }
+  return val || key;
+}
+
+function applyTranslations() {
+  // Texte
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  // Placeholders
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  });
+  // Boutons de langue actifs
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.lang === currentLang);
+  });
+  // Menu mobile
+  buildMobileMenu();
+  // Bandeau PWA
+  const pwaDesc = document.getElementById('pwaBannerDesc');
+  if (pwaDesc) pwaDesc.textContent = t('pwa.install_desc');
+  const pwaBtn = document.getElementById('pwaBtnInstall');
+  if (pwaBtn) pwaBtn.textContent = t('pwa.install_btn');
+  // html lang attr
+  document.documentElement.lang = currentLang;
+}
+
+function setLanguage(lang) {
+  currentLang = lang;
+  localStorage.setItem('app-lang', lang);
+  applyTranslations();
+}
+
+// Appliquer au chargement
+document.addEventListener('DOMContentLoaded', applyTranslations);
+</script>
 
 <script>
 // ============================
@@ -1086,15 +1376,13 @@ function toggleMenu() {
 }
 
 function buildMobileMenu() {
-  const pages = [
-    ['home','🏠 Accueil'], ['frigo','❄️ Frigo'], ['scan','📷 Scanner'], ['recipes','🍳 Recettes'],
-    ['stats','📊 Stats'], ['chat','🤖 IA'], ['community','🌍 Communauté'],
-    ['favorites','⭐ Favoris'], ['shopping','🛒 Courses'], ['settings','⚙️ Réglages']
-  ];
+  const pages = ['home','frigo','scan','recipes','stats','chat','community','favorites','shopping','settings'];
   const menu = document.getElementById('mobileMenu');
-  menu.innerHTML = pages.map(([name, label]) =>
-    `<button class="nav-link" onclick="showPage('${name}',this);toggleMenu()">${label}</button>`
-  ).join('') + `<button class="nav-link" onclick="logout()" style="color:var(--danger);margin-top:0.5rem;border-top:1px solid var(--border);padding-top:1rem;">🚪 Déconnexion</button>`;
+  if (!menu) return;
+  const tr = (typeof t === 'function') ? t : (k) => k;
+  menu.innerHTML = pages.map(name =>
+    `<button class="nav-link" onclick="showPage('${name}',this);toggleMenu()">${tr('nav.' + name)}</button>`
+  ).join('') + `<button class="nav-link" onclick="logout()" style="color:var(--danger);margin-top:0.5rem;border-top:1px solid var(--border);padding-top:1rem;">${tr('settings.logout')}</button>`;
 }
 
 function showPage(name, btn) {
