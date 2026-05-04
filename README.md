@@ -111,6 +111,6 @@ L'app détecte automatiquement `localhost` et utilise `http://localhost:5000`.
 |---|------|--------|
 | 1 | 🏠 Accueil | ✅ Terminé |
 | 2 | 📷 Scanner | ✅ Terminé |
-| 3 | 🍳 Recettes | 🔜 À venir |
-| 4 | 📊 Statistiques | 🔜 À venir |
-| 5 | ⚙️ Réglages | 🔜 À venir |
+| 3 | 🍳 Recettes | ✅ Terminé |
+| 4 | 📊 Statistiques | ✅ Terminé |
+| 5 | ⚙️ Réglages | ✅ Terminé |
