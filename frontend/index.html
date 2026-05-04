@@ -1864,7 +1864,7 @@ async function _askOffline(userText) {
     ...chatHistory.slice(-6).filter(m => m.role === 'user' || m.role === 'assistant'),
     { role: 'user', content: userText }
   ];
-  const key = localStorage.getItem('groq_api_key') || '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';
+  const key = localStorage.getItem('groq_api_key') || '3gsk_ujKpZSwveLnGwbw8DYxMWGdyb3FYpwKKD87f5nROt8Ij67ddZr2n';
 
   // En ligne → Groq
   if (navigator.onLine) {
