@@ -1560,9 +1560,13 @@ async function loadFromServer() {
           localStorage.setItem(userKey('fridge'), JSON.stringify(fridgeItems));
           renderFridge(); updateStats();
         } else if (key === 'shopping_list') {
-          shoppingList = data.data;
-          localStorage.setItem('shoppingList', JSON.stringify(shoppingList));
-          updateShoppingBadge();
+          // Ne pas écraser si le serveur renvoie vide mais qu'on a des données locales
+          if (data.data && data.data.length > 0) {
+            shoppingList = data.data;
+            localStorage.setItem('shoppingList', JSON.stringify(shoppingList));
+            updateShoppingBadge();
+            renderShoppingList();
+          }
         } else if (key === 'recipes' && data.data.length > 0) {
           window._currentRecipes = data.data;
           localStorage.setItem('savedRecipes', JSON.stringify(data.data));
@@ -2360,7 +2364,6 @@ function saveShoppingList() {
   updateShoppingBadge();
   updateStats();
   syncToServer('shopping_list', shoppingList);
-  renderShoppingList();
 }
 
 function updateShoppingBadge() {
