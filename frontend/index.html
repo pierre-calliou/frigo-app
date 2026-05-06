@@ -105,6 +105,49 @@
     /* SCANNER PAGE */
     #page-scan { padding: 64px 0 0; }
 
+    /* ── WIDGETS DASHBOARD ── */
+    .home-dashboard { padding: 1.5rem 2rem 2rem; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; }
+    .widget-row { display: flex; gap: 1rem; flex-wrap: wrap; }
+    .widget { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 1.25rem 1.5rem; min-width: 0; transition: border-color 0.2s; }
+    .widget:hover { border-color: rgba(74,222,128,0.3); }
+    .widget-title { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.85rem; }
+    .widget-link { background: none; border: none; color: var(--accent); font-size: 0.8rem; cursor: pointer; padding: 0; margin-top: 0.75rem; font-family: 'DM Sans', sans-serif; opacity: 0.8; }
+    .widget-link:hover { opacity: 1; }
+
+    /* Welcome */
+    .widget-welcome { flex: 2; min-width: 220px; }
+    .widget-greeting { font-family: 'Syne', sans-serif; font-size: 1.5rem; font-weight: 800; }
+    .widget-date { color: var(--muted); font-size: 0.85rem; margin-top: 0.2rem; }
+
+    /* Stats mini */
+    .widget-stats-mini { flex: 1; min-width: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.3rem; }
+    .widget-icon { font-size: 1.6rem; }
+    .widget-stat-num { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; color: var(--accent); line-height: 1; }
+    .widget-stat-label { font-size: 0.72rem; color: var(--muted); }
+
+    /* Recent / shopping list */
+    .widget-list { display: flex; flex-direction: column; gap: 0.5rem; }
+    .widget-list-item { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; padding: 0.4rem 0.6rem; background: var(--surface2); border-radius: 8px; }
+    .widget-list-empty { color: var(--muted); font-size: 0.82rem; font-style: italic; padding: 0.5rem 0; }
+
+    /* Suggestion */
+    .widget-suggestion-text { font-size: 0.9rem; line-height: 1.6; color: var(--text); min-height: 3.5rem; }
+    .widget-suggestion-loading { color: var(--muted); font-style: italic; font-size: 0.85rem; }
+
+    /* Quick actions */
+    .quick-actions-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+    .quick-action-btn { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 0.75rem 0.5rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; transition: all 0.2s; font-family: 'DM Sans', sans-serif; color: var(--text); font-size: 1.3rem; }
+    .quick-action-btn span { font-size: 0.7rem; color: var(--muted); }
+    .quick-action-btn:hover { background: rgba(74,222,128,0.08); border-color: rgba(74,222,128,0.4); }
+
+    @media (max-width: 768px) {
+      .home-dashboard { padding: 1rem; }
+      .widget-row { flex-direction: column; }
+      .widget-stats-mini { flex-direction: row; justify-content: flex-start; text-align: left; gap: 1rem; }
+    }
+
+    /* ── FIN WIDGETS ── */
+
     /* FRIGO PAGE */
     .frigo-page-layout { padding: 2rem; max-width: 860px; margin: 0 auto; }
     .frigo-page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; }
@@ -597,41 +640,66 @@
 
 <!-- PAGE ACCUEIL -->
 <div class="page active" id="page-home">
-  <div class="hero">
-    <div class="hero-bg"></div>
-    <div class="hero-tag">✦ Application de Gestion</div>
-    <h1>Ton <span class="green">Frigo</span><br/><span class="cyan">Intelligent</span></h1>
-    <p class="hero-sub">Scanne tes produits et ne gaspille plus jamais. FrigoSmart te donne une vue complète de ce que tu as chez toi.</p>
-    <div class="hero-actions">
-      <button class="btn-primary" onclick="showPage('scan')">📷 Scanner un produit</button>
-    </div>
-    <div class="stats-row">
-      <div class="stat-item">
-        <span class="stat-num" id="statFridge">0</span>
-        <span class="stat-label">Produits dans le frigo</span>
+  <div class="home-dashboard">
+
+    <!-- Ligne 1 : Bienvenue + météo frigo -->
+    <div class="widget-row">
+      <div class="widget widget-welcome">
+        <div class="widget-greeting" id="homeGreeting">Bonjour 👋</div>
+        <div class="widget-date" id="homeDate"></div>
+        <button class="btn-primary" style="margin-top:1rem;padding:0.6rem 1.25rem;font-size:0.875rem;" onclick="showPage('scan')">📷 Scanner un produit</button>
       </div>
-      <div class="stat-item" onclick="showPage('shopping')" style="cursor:pointer">
-        <span class="stat-num" id="statShopping">0</span>
-        <span class="stat-label">Articles en courses</span>
+      <div class="widget widget-stats-mini" onclick="showPage('frigo')" style="cursor:pointer">
+        <div class="widget-icon">❄️</div>
+        <div class="widget-stat-num" id="wStatFridge">0</div>
+        <div class="widget-stat-label">Produits dans le frigo</div>
+      </div>
+      <div class="widget widget-stats-mini" onclick="showPage('shopping')" style="cursor:pointer">
+        <div class="widget-icon">🛒</div>
+        <div class="widget-stat-num" id="wStatShopping">0</div>
+        <div class="widget-stat-label">Articles à acheter</div>
+      </div>
+      <div class="widget widget-stats-mini" onclick="showPage('stats')" style="cursor:pointer">
+        <div class="widget-icon">♻️</div>
+        <div class="widget-stat-num" id="wStatWaste">0</div>
+        <div class="widget-stat-label">Jetés ce mois</div>
       </div>
     </div>
-  </div>
-  <div class="features-section">
-    <div class="feature-card" onclick="showPage('scan')" style="cursor:pointer">
-      <div class="feature-icon" style="background:rgba(74,222,128,0.1)">📷</div>
-      <h3>Scan Instantané</h3>
-      <p>Scanne n'importe quel code-barres avec ta caméra ou entre-le manuellement.</p>
+
+    <!-- Ligne 2 : Derniers ajouts + Suggestion IA rapide -->
+    <div class="widget-row">
+      <div class="widget widget-recent" style="flex:1.4">
+        <div class="widget-title">🕐 Derniers ajouts</div>
+        <div id="wRecentItems" class="widget-list"></div>
+        <button class="widget-link" onclick="showPage('frigo')">Voir tout le frigo →</button>
+      </div>
+      <div class="widget widget-suggestion" style="flex:1">
+        <div class="widget-title">💡 Idée du moment</div>
+        <div id="wSuggestion" class="widget-suggestion-text">Charge le frigo pour voir une suggestion…</div>
+        <button class="widget-link" id="wSuggestionRefresh" onclick="refreshHomeSuggestion()">🔄 Autre idée</button>
+      </div>
     </div>
-    <div class="feature-card" onclick="showPage('recipes')" style="cursor:pointer">
-      <div class="feature-icon" style="background:rgba(34,211,238,0.1)">🍳</div>
-      <h3>Recettes Suggérées</h3>
-      <p>Des recettes basées sur ce que tu as dans ton frigo et générées par IA.</p>
+
+    <!-- Ligne 3 : Courses urgentes + Accès rapides -->
+    <div class="widget-row">
+      <div class="widget widget-shopping-preview" style="flex:1">
+        <div class="widget-title">🛒 Courses urgentes</div>
+        <div id="wShoppingPreview" class="widget-list"></div>
+        <button class="widget-link" onclick="showPage('shopping')">Voir la liste →</button>
+      </div>
+      <div class="widget widget-quick-actions" style="flex:1">
+        <div class="widget-title">⚡ Accès rapides</div>
+        <div class="quick-actions-grid">
+          <button class="quick-action-btn" onclick="showPage('scan')">📷<span>Scanner</span></button>
+          <button class="quick-action-btn" onclick="showPage('recipes')">🍳<span>Recettes</span></button>
+          <button class="quick-action-btn" onclick="showPage('chat')">🤖<span>Assistant</span></button>
+          <button class="quick-action-btn" onclick="showPage('stats')">📊<span>Stats</span></button>
+          <button class="quick-action-btn" onclick="showPage('favorites')">⭐<span>Favoris</span></button>
+          <button class="quick-action-btn" onclick="showPage('community')">🌍<span>Communauté</span></button>
+        </div>
+      </div>
     </div>
-    <div class="feature-card" onclick="showPage('stats')" style="cursor:pointer">
-      <div class="feature-icon" style="background:rgba(245,158,11,0.1)">📊</div>
-      <h3>Suivi Anti-Gaspi</h3>
-      <p>Visualise tes habitudes et réduis ton gaspillage alimentaire. Ensemble tous contre le gaspillage !</p>
-    </div>
+
   </div>
 </div>
 
@@ -1928,6 +1996,124 @@ function renderFrigoPage() {
   }
   list.innerHTML = items.map(item => renderFridgeItem(item, fridgeItems.indexOf(item))).join('');
 }
+// ============================
+// WIDGETS PAGE D'ACCUEIL
+// ============================
+const DAYS = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+const MONTHS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+
+function updateHomeWidgets() {
+  // Salutation selon l'heure
+  const h = new Date().getHours();
+  const greeting = h < 12 ? 'Bonjour 👋' : h < 18 ? 'Bon après-midi 👋' : 'Bonsoir 👋';
+  const el = document.getElementById('homeGreeting');
+  if (el) el.textContent = greeting;
+
+  // Date
+  const now = new Date();
+  const dateEl = document.getElementById('homeDate');
+  if (dateEl) dateEl.textContent = DAYS[now.getDay()] + ' ' + now.getDate() + ' ' + MONTHS[now.getMonth()] + ' ' + now.getFullYear();
+
+  // Stats
+  const sf = document.getElementById('wStatFridge');
+  const ss = document.getElementById('wStatShopping');
+  const sw = document.getElementById('wStatWaste');
+  if (sf) sf.textContent = fridgeItems.length;
+  if (ss) ss.textContent = (shoppingList || []).filter(i => !i.done).length;
+  if (sw) {
+    const entries = JSON.parse(localStorage.getItem('journal_entries') || '{}');
+    const total = Object.values(entries).reduce((s, e) => s + (e.thrown || 0), 0);
+    sw.textContent = total;
+  }
+
+  // Derniers ajouts (5 max)
+  const recentEl = document.getElementById('wRecentItems');
+  if (recentEl) {
+    const recent = [...fridgeItems].sort((a,b) => new Date(b.added_at) - new Date(a.added_at)).slice(0, 5);
+    if (recent.length === 0) {
+      recentEl.innerHTML = '<div class="widget-list-empty">Aucun produit scanné</div>';
+    } else {
+      recentEl.innerHTML = recent.map(item => `
+        <div class="widget-list-item">
+          <span>${getEmoji(item)}</span>
+          <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${item.name}</span>
+          <span style="color:var(--muted);font-size:0.75rem">${new Date(item.added_at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</span>
+        </div>`).join('');
+    }
+  }
+
+  // Courses urgentes (5 max non faites)
+  const shopEl = document.getElementById('wShoppingPreview');
+  if (shopEl) {
+    const pending = (shoppingList || []).filter(i => !i.done).slice(0, 5);
+    if (pending.length === 0) {
+      shopEl.innerHTML = '<div class="widget-list-empty">Aucun article en attente 🎉</div>';
+    } else {
+      shopEl.innerHTML = pending.map(i => `
+        <div class="widget-list-item">
+          <span>🛒</span>
+          <span style="flex:1">${i.name}</span>
+          ${i.qty > 1 ? `<span style="color:var(--muted);font-size:0.75rem">×${i.qty}</span>` : ''}
+        </div>`).join('');
+    }
+  }
+
+  // Suggestion rapide
+  updateHomeSuggestion();
+}
+
+const SUGGESTIONS_FALLBACK = [
+  '🥗 Essaie une salade composée avec ce que tu as !',
+  '🍳 Un bon œuf au plat ne rate jamais.',
+  '🥪 Un sandwich maison, rapide et délicieux.',
+  '🍝 Pâtes à la sauce tomate, classique indémodable.',
+  '🥣 Une soupe avec tes légumes restants.',
+];
+
+let _lastSuggestion = null;
+
+async function updateHomeSuggestion() {
+  const sugEl = document.getElementById('wSuggestion');
+  if (!sugEl) return;
+  if (fridgeItems.length === 0) {
+    sugEl.textContent = 'Ajoute des produits dans ton frigo pour voir une suggestion 🧊';
+    return;
+  }
+  if (_lastSuggestion) { sugEl.textContent = _lastSuggestion; return; }
+  refreshHomeSuggestion();
+}
+
+async function refreshHomeSuggestion() {
+  const sugEl = document.getElementById('wSuggestion');
+  if (!sugEl) return;
+  if (fridgeItems.length === 0) { sugEl.textContent = 'Ajoute des produits dans ton frigo 🧊'; return; }
+
+  sugEl.innerHTML = '<span class="widget-suggestion-loading">⏳ Génération…</span>';
+  try {
+    const items = fridgeItems.slice(0, 8).map(i => i.name).join(', ');
+    const key = localStorage.getItem('groq_api_key') || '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';
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile', max_tokens: 80,
+        messages: [
+          { role: 'system', content: 'Donne UNE seule idée de repas simple (1 phrase max) basée sur ces ingrédients. Pas de liste, juste une phrase courte et appétissante.' },
+          { role: 'user', content: 'Ingrédients disponibles : ' + items }
+        ]
+      })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      _lastSuggestion = data.choices?.[0]?.message?.content?.trim() || SUGGESTIONS_FALLBACK[Math.floor(Math.random()*SUGGESTIONS_FALLBACK.length)];
+      sugEl.textContent = _lastSuggestion;
+    } else throw new Error();
+  } catch {
+    _lastSuggestion = SUGGESTIONS_FALLBACK[Math.floor(Math.random()*SUGGESTIONS_FALLBACK.length)];
+    sugEl.textContent = _lastSuggestion;
+  }
+}
+
 function updateStats() {
   const el = document.getElementById('statFridge');
   if (el) el.textContent = fridgeItems.length;
@@ -2100,104 +2286,17 @@ function removeTyping() {
   if (el) el.remove();
 }
 
-// ── IA hors-ligne : Groq (en ligne) + WASM SmolLM2 (vraiment hors-ligne) ─
+// ── IA hors-ligne : Groq uniquement ─────────────────────────────────────
 let _offlinePipeline = true;
 let _offlineLoading  = false;
 let _offlineLoadError = null;
 let _preloadProgressCallback = null;
-
-// Modèle WASM local (utilisé uniquement quand vraiment offline)
 let _wasm_pipeline = null;
-let _wasm_loading  = false;
-let _wasm_error    = null;
 
-function _preloadOfflineModel() {
-  // Précharger le modèle WASM silencieusement en arrière-plan
-  if (_wasm_pipeline || _wasm_loading || _wasm_error) return;
-  setTimeout(async () => {
-    if (_wasm_pipeline || _wasm_loading) return;
-    const indicator = document.createElement('div');
-    indicator.id = 'wasmPreloadBadge';
-    indicator.style.cssText = 'position:fixed;bottom:80px;right:16px;z-index:999;background:var(--surface);border:1px solid var(--border);border-radius:100px;padding:0.4rem 0.85rem;font-size:0.75rem;color:var(--muted);display:flex;align-items:center;gap:0.5rem;box-shadow:0 4px 15px rgba(0,0,0,.3);transition:opacity .5s';
-    indicator.innerHTML = '<span>⏳</span> <span id="wasmPreloadTxt">Préchargement IA hors-ligne…</span>';
-    document.body.appendChild(indicator);
-    _preloadProgressCallback = (p) => {
-      if (p.status === 'progress') {
-        const pct = Math.round((p.loaded / p.total) * 100);
-        const el = document.getElementById('wasmPreloadTxt');
-        if (el) el.textContent = 'IA hors-ligne : ' + pct + '%';
-      }
-    };
-    try {
-      await _loadWasmModel(true);
-      const el = document.getElementById('wasmPreloadTxt');
-      if (el) el.textContent = 'IA hors-ligne prête ✅';
-      setTimeout(() => { indicator.style.opacity='0'; setTimeout(()=>indicator.remove(),500); }, 2000);
-    } catch(e) { indicator.remove(); }
-    finally { _preloadProgressCallback = null; }
-  }, 3000);
-}
-
+function _preloadOfflineModel() { /* désactivé */ }
 async function _getOfflinePipeline(silent = false) { return true; }
-
-async function _loadWasmModel(silent = false) {
-  if (_wasm_pipeline) return _wasm_pipeline;
-  if (_wasm_error) throw new Error(_wasm_error);
-  if (_wasm_loading) {
-    await new Promise(r => { const iv = setInterval(() => { if (!_wasm_loading) { clearInterval(iv); r(); } }, 300); });
-    if (_wasm_error) throw new Error(_wasm_error);
-    return _wasm_pipeline;
-  }
-  _wasm_loading = true;
-  let loadMsgId = null;
-  if (!silent) {
-    loadMsgId = 'wasm-load-' + Date.now();
-    appendMessage('assistant', '<span id="' + loadMsgId + '">⏳ Chargement IA hors-ligne… (~80 Mo, puis en cache)</span>');
-  }
-  try {
-    const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2/dist/transformers.min.js');
-    env.backends.onnx.wasm.proxy = false;
-    env.allowLocalModels = false;
-    _wasm_pipeline = await pipeline('text-generation', 'onnx-community/Qwen2.5-0.5B-Instruct', {
-      dtype: 'q4',
-      progress_callback: (p) => {
-        if (_preloadProgressCallback) _preloadProgressCallback(p);
-        if (!silent && loadMsgId && p.status === 'progress') {
-          const pct = Math.round((p.loaded / p.total) * 100);
-          const el = document.getElementById(loadMsgId);
-          if (el) el.textContent = '⏳ Chargement IA hors-ligne… ' + pct + '%';
-        }
-      }
-    });
-    if (loadMsgId) document.getElementById(loadMsgId)?.closest('.msg-ai')?.remove();
-  } catch(err) {
-    _wasm_error = err.message;
-    if (loadMsgId) document.getElementById(loadMsgId)?.closest('.msg-ai')?.remove();
-    _wasm_loading = false;
-    throw err;
-  }
-  _wasm_loading = false;
-  return _wasm_pipeline;
-}
-
-async function _askWasm(userText) {
-  const pipe = await _loadWasmModel(false);
-  const ctx = getChatContext().slice(0, 200);
-  const messages = [
-    { role: 'system', content: 'You are a cooking assistant. Always reply in French. Give short, practical advice about cooking and food. Max 3 sentences. Fridge contents: ' + ctx },
-    { role: 'user', content: userText }
-  ];
-  const out = await pipe(messages, {
-    max_new_tokens: 120,
-    temperature: 0.1,
-    do_sample: false,
-    repetition_penalty: 1.3
-  });
-  const reply = out[0].generated_text.at(-1).content.trim();
-  // Couper à la première phrase complète si trop long
-  const sentences = reply.match(/[^.!?]+[.!?]+/g) || [reply];
-  return sentences.slice(0, 3).join(' ').trim();
-}
+async function _loadWasmModel() { throw new Error('IA locale désactivée'); }
+async function _askWasm(userText) { throw new Error('IA locale désactivée'); }
 
 async function _askOffline(userText) {
   const ctx = getChatContext().slice(0, 600);
@@ -2206,28 +2305,21 @@ async function _askOffline(userText) {
     { role: 'user', content: userText }
   ];
   const key = localStorage.getItem('groq_api_key') || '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';
-
-  // En ligne → Groq
-  if (navigator.onLine) {
-    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-      body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
-        max_tokens: 400,
-        messages: [
-          { role: 'system', content: 'Tu es FrigoBot, assistant culinaire. Réponds en français, 2-4 phrases max, direct et utile.\nContenu du frigo : ' + ctx },
-          ...msgs
-        ]
-      })
-    });
-    if (!res.ok) { const err = await res.json().catch(()=>({})); throw new Error(err.error?.message || 'IA indisponible'); }
-    const data = await res.json();
-    return data.choices?.[0]?.message?.content?.trim() || 'Désolé, je ne peux pas répondre.';
-  }
-
-  // Vraiment hors-ligne → modèle WASM local
-  return await _askWasm(userText);
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+    body: JSON.stringify({
+      model: 'llama-3.3-70b-versatile',
+      max_tokens: 400,
+      messages: [
+        { role: 'system', content: 'Tu es FrigoBot, assistant culinaire. Réponds en français, 2-4 phrases max, direct et utile.\nContenu du frigo : ' + ctx },
+        ...msgs
+      ]
+    })
+  });
+  if (!res.ok) { const err = await res.json().catch(()=>({})); throw new Error(err.error?.message || 'IA indisponible'); }
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content?.trim() || 'Désolé, je ne peux pas répondre.';
 }
 
 
@@ -2934,6 +3026,7 @@ window.showPage = function(name, btn) {
       displayRecipes(window._currentRecipes);
     }
   }
+  if (name === 'home') { updateHomeWidgets(); _lastSuggestion = null; }
   if (name === 'frigo') renderFrigoPage();
   if (name === 'shopping') renderShoppingList();
   if (name === 'community') loadCommunity();
