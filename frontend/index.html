@@ -148,6 +148,17 @@
 
     /* ── FIN WIDGETS ── */
 
+    /* ── WIDGET STATS SIMPLE ── */
+    .simple-widget-section { padding: 0 4rem 2rem; }
+    .simple-widget { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; display: flex; align-items: center; justify-content: space-around; padding: 1.25rem 2rem; gap: 1rem; }
+    .simple-widget-item { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; transition: transform 0.15s; }
+    .simple-widget-item:hover { transform: translateY(-2px); }
+    .simple-widget-num { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; color: var(--accent); line-height: 1; }
+    .simple-widget-label { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+    .simple-widget-divider { width: 1px; height: 40px; background: var(--border); }
+    @media (max-width: 768px) { .simple-widget-section { padding: 0 1.5rem 1.5rem; } .simple-widget { padding: 1rem; } .simple-widget-num { font-size: 1.5rem; } }
+    /* ── FIN WIDGET ── */
+
     /* FRIGO PAGE */
     .frigo-page-layout { padding: 2rem; max-width: 860px; margin: 0 auto; }
     .frigo-page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; }
@@ -640,67 +651,72 @@
 
 <!-- PAGE ACCUEIL -->
 <div class="page active" id="page-home">
-  <div class="home-dashboard">
 
-    <!-- Ligne 1 : Bienvenue + météo frigo -->
-    <div class="widget-row">
-      <div class="widget widget-welcome">
-        <div class="widget-greeting" id="homeGreeting">Bonjour 👋</div>
-        <div class="widget-date" id="homeDate"></div>
-        <button class="btn-primary" style="margin-top:1rem;padding:0.6rem 1.25rem;font-size:0.875rem;" onclick="showPage('scan')">📷 Scanner un produit</button>
+  <!-- HERO original -->
+  <div class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-tag">✦ Application de Gestion</div>
+    <h1>Ton <span class="green">Frigo</span><br/><span class="cyan">Intelligent</span></h1>
+    <p class="hero-sub">Scanne tes produits et ne gaspille plus jamais. FrigoSmart te donne une vue complète de ce que tu as chez toi.</p>
+    <div class="hero-actions">
+      <button class="btn-primary" onclick="showPage('scan')">📷 Scanner un produit</button>
+    </div>
+    <div class="stats-row">
+      <div class="stat-item">
+        <span class="stat-num" id="heroStatFridge">0</span>
+        <span class="stat-label">Produits dans le frigo</span>
       </div>
-      <div class="widget widget-stats-mini" onclick="showPage('frigo')" style="cursor:pointer">
-        <div class="widget-icon">❄️</div>
-        <div class="widget-stat-num" id="wStatFridge">0</div>
-        <div class="widget-stat-label">Produits dans le frigo</div>
-      </div>
-      <div class="widget widget-stats-mini" onclick="showPage('shopping')" style="cursor:pointer">
-        <div class="widget-icon">🛒</div>
-        <div class="widget-stat-num" id="wStatShopping">0</div>
-        <div class="widget-stat-label">Articles à acheter</div>
-      </div>
-      <div class="widget widget-stats-mini" onclick="showPage('stats')" style="cursor:pointer">
-        <div class="widget-icon">♻️</div>
-        <div class="widget-stat-num" id="wStatWaste">0</div>
-        <div class="widget-stat-label">Jetés ce mois</div>
+      <div class="stat-item" onclick="showPage('shopping')" style="cursor:pointer">
+        <span class="stat-num" id="heroStatShopping">0</span>
+        <span class="stat-label">Articles en courses</span>
       </div>
     </div>
-
-    <!-- Ligne 2 : Derniers ajouts + Suggestion IA rapide -->
-    <div class="widget-row">
-      <div class="widget widget-recent" style="flex:1.4">
-        <div class="widget-title">🕐 Derniers ajouts</div>
-        <div id="wRecentItems" class="widget-list"></div>
-        <button class="widget-link" onclick="showPage('frigo')">Voir tout le frigo →</button>
-      </div>
-      <div class="widget widget-suggestion" style="flex:1">
-        <div class="widget-title">💡 Idée du moment</div>
-        <div id="wSuggestion" class="widget-suggestion-text">Charge le frigo pour voir une suggestion…</div>
-        <button class="widget-link" id="wSuggestionRefresh" onclick="refreshHomeSuggestion()">🔄 Autre idée</button>
-      </div>
-    </div>
-
-    <!-- Ligne 3 : Courses urgentes + Accès rapides -->
-    <div class="widget-row">
-      <div class="widget widget-shopping-preview" style="flex:1">
-        <div class="widget-title">🛒 Courses urgentes</div>
-        <div id="wShoppingPreview" class="widget-list"></div>
-        <button class="widget-link" onclick="showPage('shopping')">Voir la liste →</button>
-      </div>
-      <div class="widget widget-quick-actions" style="flex:1">
-        <div class="widget-title">⚡ Accès rapides</div>
-        <div class="quick-actions-grid">
-          <button class="quick-action-btn" onclick="showPage('scan')">📷<span>Scanner</span></button>
-          <button class="quick-action-btn" onclick="showPage('recipes')">🍳<span>Recettes</span></button>
-          <button class="quick-action-btn" onclick="showPage('chat')">🤖<span>Assistant</span></button>
-          <button class="quick-action-btn" onclick="showPage('stats')">📊<span>Stats</span></button>
-          <button class="quick-action-btn" onclick="showPage('favorites')">⭐<span>Favoris</span></button>
-          <button class="quick-action-btn" onclick="showPage('community')">🌍<span>Communauté</span></button>
-        </div>
-      </div>
-    </div>
-
   </div>
+
+  <!-- WIDGET STATS SIMPLE -->
+  <div class="simple-widget-section">
+    <div class="simple-widget">
+      <div class="simple-widget-item" onclick="showPage('frigo')" style="cursor:pointer">
+        <span class="simple-widget-num" id="statFridge">0</span>
+        <span class="simple-widget-label">❄️ Produits</span>
+      </div>
+      <div class="simple-widget-divider"></div>
+      <div class="simple-widget-item" onclick="showPage('shopping')" style="cursor:pointer">
+        <span class="simple-widget-num" id="statShopping">0</span>
+        <span class="simple-widget-label">🛒 Courses</span>
+      </div>
+      <div class="simple-widget-divider"></div>
+      <div class="simple-widget-item" onclick="showPage('stats')" style="cursor:pointer">
+        <span class="simple-widget-num" id="statWaste">0</span>
+        <span class="simple-widget-label">♻️ Jetés</span>
+      </div>
+      <div class="simple-widget-divider"></div>
+      <div class="simple-widget-item" onclick="showPage('favorites')" style="cursor:pointer">
+        <span class="simple-widget-num" id="statFavs">0</span>
+        <span class="simple-widget-label">⭐ Favoris</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Features originales -->
+  <div class="features-section">
+    <div class="feature-card" onclick="showPage('scan')" style="cursor:pointer">
+      <div class="feature-icon" style="background:rgba(74,222,128,0.1)">📷</div>
+      <h3>Scan Instantané</h3>
+      <p>Scanne n'importe quel code-barres avec ta caméra ou entre-le manuellement.</p>
+    </div>
+    <div class="feature-card" onclick="showPage('recipes')" style="cursor:pointer">
+      <div class="feature-icon" style="background:rgba(34,211,238,0.1)">🍳</div>
+      <h3>Recettes Suggérées</h3>
+      <p>Des recettes basées sur ce que tu as dans ton frigo et générées par IA.</p>
+    </div>
+    <div class="feature-card" onclick="showPage('stats')" style="cursor:pointer">
+      <div class="feature-icon" style="background:rgba(245,158,11,0.1)">📊</div>
+      <h3>Suivi Anti-Gaspi</h3>
+      <p>Visualise tes habitudes et réduis ton gaspillage alimentaire. Ensemble tous contre le gaspillage !</p>
+    </div>
+  </div>
+
 </div>
 
 <!-- PAGE FRIGO -->
@@ -1902,6 +1918,8 @@ function addToFridge() {
   }
   saveFridge();
   showToast('❄️ ' + currentProduct.name + ' ajouté !');
+  duoAddXP(5, 'Produit scanné');
+  duoCompleteGoal('g_scan');
 
   // Vérifier si ce produit est dans la liste de courses ou dans une recette générée
   syncProductWithRecipesAndShopping(currentProduct.name);
@@ -2001,6 +2019,126 @@ function renderFrigoPage() {
 // ============================
 const DAYS = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
 const MONTHS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+
+// ============================
+// SYSTÈME WIDGETS DUOLINGO
+// ============================
+const DAILY_CHALLENGES = [
+  { id:'scan1',    text:'Scanner un nouveau produit',               xp:10 },
+  { id:'chat1',    text:"Poser une question à l'assistant",         xp:15 },
+  { id:'journal1', text:'Remplir le journal anti-gaspi',            xp:20 },
+  { id:'recipe1',  text:'Générer une recette IA',                   xp:25 },
+  { id:'shop1',    text:'Ajouter un article à la liste de courses', xp:10 },
+  { id:'frigo1',   text:'Vérifier tous les produits du frigo',      xp:15 },
+];
+const DAILY_GOALS = [
+  { id:'g_open', text:"Ouvrir l'application" },
+  { id:'g_scan', text:'Scanner 1 produit' },
+  { id:'g_chat', text:"Utiliser l'assistant IA" },
+];
+const LEAGUES = [
+  { name:'Bronze',   icon:'🥉', min:0    },
+  { name:'Argent',   icon:'🥈', min:100  },
+  { name:'Or',       icon:'🥇', min:300  },
+  { name:'Saphir',   icon:'💎', min:600  },
+  { name:'Rubis',    icon:'♦️',  min:1000 },
+  { name:'Émeraude', icon:'💚', min:2000 },
+];
+
+function _duoTodayKey() { return new Date().toISOString().slice(0,10); }
+function _duoGetState() { return JSON.parse(localStorage.getItem('duo_state')||'{}'); }
+function _duoSaveState(s) { localStorage.setItem('duo_state', JSON.stringify(s)); }
+function _duoEnsureToday(s) {
+  const today = _duoTodayKey();
+  if (s.lastDay !== today) {
+    if (s.lastDay) {
+      const yesterday = new Date(); yesterday.setDate(yesterday.getDate()-1);
+      s.streak = s.lastDay === yesterday.toISOString().slice(0,10) ? (s.streak||0)+1 : 1;
+    } else s.streak = 1;
+    s.lastDay = today; s.goalsToday = {}; s.challengeDone = false;
+    const seed = today.split('-').reduce((a,b)=>a+parseInt(b),0);
+    s.challengeIdx = seed % DAILY_CHALLENGES.length;
+  }
+  if (!s.xp) s.xp = 0;
+  if (!s.streak) s.streak = 1;
+  return s;
+}
+
+function duoAddXP(amount, reason='') {
+  const s = _duoEnsureToday(_duoGetState());
+  s.xp = (s.xp||0) + amount;
+  _duoSaveState(s);
+  renderDuoWidgets();
+  if (reason) showToast('⭐ +' + amount + ' XP — ' + reason, 'success');
+}
+function duoCompleteGoal(goalId) {
+  const s = _duoEnsureToday(_duoGetState());
+  if (s.goalsToday?.[goalId]) return;
+  s.goalsToday = s.goalsToday||{};
+  s.goalsToday[goalId] = true;
+  _duoSaveState(s);
+  renderDuoWidgets();
+}
+function completeDailyChallenge() {
+  const s = _duoEnsureToday(_duoGetState());
+  if (s.challengeDone) return;
+  const ch = DAILY_CHALLENGES[s.challengeIdx||0];
+  s.challengeDone = true;
+  _duoSaveState(s);
+  duoAddXP(ch.xp, ch.text);
+}
+
+let _duoSuggestionCache = null;
+async function refreshDuoSuggestion() {
+  const el = document.getElementById('duoSuggestion');
+  if (!el) return;
+  if (fridgeItems.length===0) { el.textContent='Ajoute des produits dans ton frigo 🧊'; return; }
+  el.textContent='⏳ Génération…';
+  try {
+    const items = fridgeItems.slice(0,8).map(i=>i.name).join(', ');
+    const key = localStorage.getItem('groq_api_key')||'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';
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions',{
+      method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+      body:JSON.stringify({model:'llama-3.3-70b-versatile',max_tokens:60,messages:[
+        {role:'system',content:'Donne UNE idée de repas (1 phrase courte, max 15 mots) avec ces ingrédients. Commence par un emoji.'},
+        {role:'user',content:'Ingrédients: '+items}
+      ]})
+    });
+    if (res.ok) { const d=await res.json(); _duoSuggestionCache=d.choices?.[0]?.message?.content?.trim(); el.textContent=_duoSuggestionCache||'🍳 Improvise avec ce que tu as !'; }
+    else throw new Error();
+  } catch { el.textContent=['🥗 Salade composée maison','🍝 Pâtes sauce tomate','🥪 Sandwich du frigo','🍳 Omelette express'][Math.floor(Math.random()*4)]; }
+}
+
+function renderDuoWidgets() {
+  const s = _duoEnsureToday(_duoGetState());
+  // Streak
+  const streakEl=document.getElementById('duoStreak'); if(streakEl) streakEl.textContent=s.streak||1;
+  const streakSub=document.getElementById('duoStreakSub'); if(streakSub) streakSub.textContent=s.streak>=7?'🔥 Incroyable !':s.streak>=3?'Super lancé(e) !':'Ouvre l\'app chaque jour !';
+  // XP
+  const xp=s.xp||0;
+  const xpEl=document.getElementById('duoXP'); if(xpEl) xpEl.textContent=xp;
+  const league=[...LEAGUES].reverse().find(l=>xp>=l.min)||LEAGUES[0];
+  const nextL=LEAGUES[LEAGUES.indexOf(league)+1];
+  const xpBar=document.getElementById('duoXPBar'); if(xpBar) xpBar.style.width=(nextL?Math.min(100,((xp-league.min)/(nextL.min-league.min))*100):100)+'%';
+  const xpSub=document.getElementById('duoXPSub'); if(xpSub) xpSub.textContent=nextL?(nextL.min-xp)+' XP pour '+nextL.name:'🏆 Rang maximum !';
+  // Ligue
+  const li=document.getElementById('duoLeagueIcon'); if(li) li.textContent=league.icon;
+  const ln=document.getElementById('duoLeague'); if(ln) ln.textContent=league.name;
+  const ls=document.getElementById('duoLeagueSub'); if(ls) ls.textContent=nextL?'Prochaine : '+nextL.icon+' '+nextL.name:'🎉 Tu as tout débloqué !';
+  // Goals
+  const gEl=document.getElementById('duoGoals');
+  if(gEl) gEl.innerHTML=DAILY_GOALS.map(g=>{const done=!!(s.goalsToday?.[g.id]);return`<div class="duo-goal-item"><div class="duo-goal-check ${done?'done':''}">${done?'✓':''}</div><div class="duo-goal-text ${done?'done':''}">${g.text}</div></div>`;}).join('');
+  // Défi
+  const ch=DAILY_CHALLENGES[s.challengeIdx||0];
+  const cEl=document.getElementById('duoChallenge'); if(cEl) cEl.textContent=ch.text+' (+'+ch.xp+' XP)';
+  const cBtn=document.getElementById('duoChallengeBtnEl'); if(cBtn){cBtn.textContent=s.challengeDone?'✅ Complété !':'Relever le défi';cBtn.disabled=!!s.challengeDone;}
+  // Suggestion
+  const sEl=document.getElementById('duoSuggestion');
+  if(sEl) { if(!_duoSuggestionCache) refreshDuoSuggestion(); else sEl.textContent=_duoSuggestionCache; }
+  // Objectif "ouvrir l'app"
+  duoCompleteGoal('g_open');
+  _duoSaveState(s);
+}
 
 function updateHomeWidgets() {
   // Salutation selon l'heure
@@ -2115,13 +2253,20 @@ async function refreshHomeSuggestion() {
 }
 
 function updateStats() {
-  const el = document.getElementById('statFridge');
-  if (el) el.textContent = fridgeItems.length;
-  const elS = document.getElementById('statShopping');
-  if (elS) {
-    const unchecked = shoppingList.filter(i => !i.checked).length;
-    elS.textContent = unchecked;
-  }
+  const n = fridgeItems.length;
+  const unchecked = shoppingList.filter(i => !i.checked).length;
+  const waste = Object.values(JSON.parse(localStorage.getItem('journal_entries')||'{}')).reduce((s,e)=>s+(e.thrown||0),0);
+  const favs = (JSON.parse(localStorage.getItem('favorites')||'[]')).length;
+
+  // Widget simple
+  ['statFridge','heroStatFridge'].forEach(id => { const e=document.getElementById(id); if(e) e.textContent=n; });
+  ['statShopping','heroStatShopping'].forEach(id => { const e=document.getElementById(id); if(e) e.textContent=unchecked; });
+  const sw=document.getElementById('statWaste'); if(sw) sw.textContent=waste;
+  const sf=document.getElementById('statFavs');  if(sf) sf.textContent=favs;
+
+  // Badge nav courses
+  const badge = document.getElementById('shoppingBadge');
+  if (badge) { badge.textContent = unchecked; badge.style.display = unchecked > 0 ? 'inline' : 'none'; }
 }
 
 // ============================
@@ -2378,6 +2523,7 @@ async function sendChat() {
     }
 
     chatHistory.push({ role: 'assistant', content: rawReply });
+    duoCompleteGoal('g_chat');
     // Note si réponse générée par le modèle local WASM (vraiment hors-ligne)
     const usedWasm = !navigator.onLine || useLocal;
     const wasOnline = navigator.onLine;
@@ -3026,7 +3172,7 @@ window.showPage = function(name, btn) {
       displayRecipes(window._currentRecipes);
     }
   }
-  if (name === 'home') { updateHomeWidgets(); _lastSuggestion = null; }
+  if (name === 'home') { renderDuoWidgets(); _duoSuggestionCache = null; refreshDuoSuggestion(); }
   if (name === 'frigo') renderFrigoPage();
   if (name === 'shopping') renderShoppingList();
   if (name === 'community') loadCommunity();
