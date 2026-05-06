@@ -2360,6 +2360,7 @@ function saveShoppingList() {
   updateShoppingBadge();
   updateStats();
   syncToServer('shopping_list', shoppingList);
+  renderShoppingList();
 }
 
 function updateShoppingBadge() {
