@@ -663,37 +663,12 @@
     </div>
     <div class="stats-row">
       <div class="stat-item">
-        <span class="stat-num" id="heroStatFridge">0</span>
+        <span class="stat-num" id="statFridge">0</span>
         <span class="stat-label">Produits dans le frigo</span>
       </div>
       <div class="stat-item" onclick="showPage('shopping')" style="cursor:pointer">
-        <span class="stat-num" id="heroStatShopping">0</span>
+        <span class="stat-num" id="statShopping">0</span>
         <span class="stat-label">Articles en courses</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- WIDGET STATS SIMPLE -->
-  <div class="simple-widget-section">
-    <div class="simple-widget">
-      <div class="simple-widget-item" onclick="showPage('frigo')" style="cursor:pointer">
-        <span class="simple-widget-num" id="statFridge">0</span>
-        <span class="simple-widget-label">❄️ Produits</span>
-      </div>
-      <div class="simple-widget-divider"></div>
-      <div class="simple-widget-item" onclick="showPage('shopping')" style="cursor:pointer">
-        <span class="simple-widget-num" id="statShopping">0</span>
-        <span class="simple-widget-label">🛒 Courses</span>
-      </div>
-      <div class="simple-widget-divider"></div>
-      <div class="simple-widget-item" onclick="showPage('stats')" style="cursor:pointer">
-        <span class="simple-widget-num" id="statWaste">0</span>
-        <span class="simple-widget-label">♻️ Jetés</span>
-      </div>
-      <div class="simple-widget-divider"></div>
-      <div class="simple-widget-item" onclick="showPage('favorites')" style="cursor:pointer">
-        <span class="simple-widget-num" id="statFavs">0</span>
-        <span class="simple-widget-label">⭐ Favoris</span>
       </div>
     </div>
   </div>
@@ -2253,20 +2228,19 @@ async function refreshHomeSuggestion() {
 }
 
 function updateStats() {
-  const n = fridgeItems.length;
-  const unchecked = shoppingList.filter(i => !i.checked).length;
-  const waste = Object.values(JSON.parse(localStorage.getItem('journal_entries')||'{}')).reduce((s,e)=>s+(e.thrown||0),0);
-  const favs = (JSON.parse(localStorage.getItem('favorites')||'[]')).length;
-
-  // Widget simple
-  ['statFridge','heroStatFridge'].forEach(id => { const e=document.getElementById(id); if(e) e.textContent=n; });
-  ['statShopping','heroStatShopping'].forEach(id => { const e=document.getElementById(id); if(e) e.textContent=unchecked; });
-  const sw=document.getElementById('statWaste'); if(sw) sw.textContent=waste;
-  const sf=document.getElementById('statFavs');  if(sf) sf.textContent=favs;
-
-  // Badge nav courses
+  const el = document.getElementById('statFridge');
+  if (el) el.textContent = fridgeItems.length;
+  const elS = document.getElementById('statShopping');
+  if (elS) {
+    const unchecked = shoppingList.filter(i => !i.checked).length;
+    elS.textContent = unchecked;
+  }
   const badge = document.getElementById('shoppingBadge');
-  if (badge) { badge.textContent = unchecked; badge.style.display = unchecked > 0 ? 'inline' : 'none'; }
+  if (badge) {
+    const unchecked = shoppingList.filter(i => !i.checked).length;
+    badge.textContent = unchecked;
+    badge.style.display = unchecked > 0 ? 'inline' : 'none';
+  }
 }
 
 // ============================
