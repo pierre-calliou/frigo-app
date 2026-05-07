@@ -2362,8 +2362,8 @@ let shoppingList = JSON.parse(localStorage.getItem('shoppingList') || '[]');
 function saveShoppingList() {
   localStorage.setItem('shoppingList', JSON.stringify(shoppingList));
   updateShoppingBadge();
-  updateStats();
   syncToServer('shopping_list', shoppingList);
+  renderShoppingList();
 }
 
 function updateShoppingBadge() {
@@ -2490,19 +2490,14 @@ function addManualShoppingItem() {
     showToast('➕ ' + name + ' ajouté !', 'success');
   }
 
-  console.log('shoppingList avant save:', JSON.stringify(shoppingList));
   saveShoppingList();
-  console.log('shoppingList après save:', JSON.stringify(shoppingList));
-  renderShoppingList();
-  console.log('render appelé');
   if (nameEl) nameEl.value = '';
   if (qtyEl) qtyEl.value = '';
 }
 
 function renderShoppingList() {
-  console.log('renderShoppingList appelé, items:', shoppingList.length);
   const container = document.getElementById('shoppingContent');
-  if (!container) { console.log('shoppingContent introuvable!'); return; }
+  if (!container) return;
 
   if (shoppingList.length === 0) {
     container.innerHTML = '<div class="shopping-empty"><div class="icon">🛒</div><p>Ta liste est vide.<br/>Choisis une recette pour ajouter<br/>les ingrédients manquants !</p></div>';
