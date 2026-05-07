@@ -748,7 +748,7 @@
         </div>
       </div>
 
-      <div class="scan-status" id="scanStatus">Prêt à scanner</div>
+      <div class="scan-status" id="scanStatus" data-i18n="ui.scan_ready">Prêt à scanner</div>
 
       <!-- Android : scan en direct -->
       <button class="btn-scan" id="btnCamera" onclick="toggleCamera()" style="display:none">📷 Scanner en direct</button>
@@ -866,35 +866,35 @@
 
       <!-- Type de plat -->
       <div>
-        <div class="filter-label">Type de plat</div>
+        <div class="filter-label" data-i18n="ui.recipes_meal_type">Type de plat</div>
         <div class="filter-chips" id="chipsMeal">
-          <button class="chip active" onclick="toggleChip(this,'meal')">🍽️ Tout</button>
-          <button class="chip" onclick="toggleChip(this,'meal')">🥗 Entrée</button>
-          <button class="chip" onclick="toggleChip(this,'meal')">🍲 Plat</button>
-          <button class="chip" onclick="toggleChip(this,'meal')">🍰 Dessert</button>
-          <button class="chip" onclick="toggleChip(this,'meal')">🥪 Snack</button>
+          <button class="chip active" onclick="toggleChip(this,'meal')" data-i18n="ui.recipes_all">🍽️ Tout</button>
+          <button class="chip" onclick="toggleChip(this,'meal')" data-i18n="ui.recipes_starter">🥗 Entrée</button>
+          <button class="chip" onclick="toggleChip(this,'meal')" data-i18n="ui.recipes_main">🍲 Plat</button>
+          <button class="chip" onclick="toggleChip(this,'meal')" data-i18n="ui.recipes_dessert">🍰 Dessert</button>
+          <button class="chip" onclick="toggleChip(this,'meal')" data-i18n="ui.recipes_snack">🥪 Snack</button>
         </div>
       </div>
 
       <!-- Contraintes -->
       <div>
-        <div class="filter-label">Contraintes</div>
+        <div class="filter-label" data-i18n="ui.recipes_constraints">Contraintes</div>
         <div class="constraint-list">
           <div class="constraint-item" onclick="toggleConstraint(this)">
             <div class="constraint-check">✓</div>
-            <div class="constraint-text">🥦 Végétarien</div>
+            <div class="constraint-text" data-i18n="ui.recipes_vegetarian">🥦 Végétarien</div>
           </div>
           <div class="constraint-item" onclick="toggleConstraint(this)">
             <div class="constraint-check">✓</div>
-            <div class="constraint-text">🌱 Vegan</div>
+            <div class="constraint-text" data-i18n="ui.recipes_vegan">🌱 Vegan</div>
           </div>
           <div class="constraint-item" onclick="toggleConstraint(this)">
             <div class="constraint-check">✓</div>
-            <div class="constraint-text">🌾 Sans gluten</div>
+            <div class="constraint-text" data-i18n="ui.recipes_gluten_free">🌾 Sans gluten</div>
           </div>
           <div class="constraint-item" onclick="toggleConstraint(this)">
             <div class="constraint-check">✓</div>
-            <div class="constraint-text">🥛 Sans lactose</div>
+            <div class="constraint-text" data-i18n="ui.recipes_lactose_free">🥛 Sans lactose</div>
           </div>
           <div class="constraint-item" onclick="toggleConstraint(this)">
             <div class="constraint-check">✓</div>
@@ -921,7 +921,7 @@
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;">
       <div>
         <div class="section-title" data-i18n="shopping.title">🛒 Liste de courses</div>
-        <div class="section-sub">Ingrédients manquants de tes recettes</div>
+        <div class="section-sub" data-i18n="ui.shopping_subtitle">Ingrédients manquants de tes recettes</div>
       </div>
     </div>
     <div class="shopping-add-form">
@@ -967,12 +967,12 @@
   <div class="chat-layout">
     <div class="chat-header">
       <div class="section-title" style="font-size:1.1rem" data-i18n="chat.title">🤖 Assistant culinaire</div>
-      <div class="section-sub">Pose toutes tes questions sur la cuisine, les recettes, la nutrition...</div>
+      <div class="section-sub" data-i18n="ui.chat_subtitle">Pose toutes tes questions sur la cuisine, les recettes, la nutrition...</div>
     </div>
     <div class="chat-messages" id="chatMessages">
       <div class="chat-msg assistant">
         <div class="chat-avatar">🤖</div>
-        <div class="chat-bubble">Bonjour ! Je suis ton assistant culinaire. Je connais le contenu de ton frigo et tes ustensiles. Que puis-je faire pour toi ?</div>
+        <div class="chat-bubble" data-i18n="ui.chat_welcome">Bonjour ! Je suis ton assistant culinaire. Je connais le contenu de ton frigo et tes ustensiles. Que puis-je faire pour toi ?</div>
       </div>
     </div>
     <div class="chat-suggestions" id="chatSuggestions">
@@ -1105,7 +1105,7 @@
     </div>
 
     <div class="settings-card">
-      <div class="settings-card-title">🍳 Mes ustensiles &amp; appareils</div>
+      <div class="settings-card-title" data-i18n="ui.settings_tools_title">🍳 Mes ustensiles &amp; appareils</div>
       <div class="settings-card-sub">Les recettes seront adaptées à ce que tu possèdes — clique pour activer/désactiver</div>
       <div class="tools-grid" id="toolsGrid"></div>
       <div class="add-tool-row">
@@ -1115,7 +1115,7 @@
     </div>
 
     <div class="settings-card">
-      <div class="settings-card-title">👤 Mon compte</div>
+      <div class="settings-card-title" data-i18n="ui.settings_account_title">👤 Mon compte</div>
       <div class="settings-card-sub" id="settingsUserInfo"></div>
       <button class="btn-scan" style="margin-top:1rem;padding:0.65rem 1.25rem;font-size:0.875rem;" onclick="logout()">🚪 Se déconnecter</button>
     </div>
@@ -1203,7 +1203,39 @@ const I18N = {
            ios_3:"Appuie sur Ajouter en haut à droite" },
     offline: { label:'📵 Mode hors-ligne — IA locale activée',
                loading:'⏳ Chargement du modèle IA hors-ligne… (première fois ~150 Mo, puis en cache)' },
-  },
+    ui: {
+      scan_ready: 'Prêt à scanner',
+      scan_status_active: '🟢 Pointe vers un code-barres',
+      recipes_fridge_label: '🧊 Dans ton frigo',
+      recipes_meal_type: 'Type de plat',
+      recipes_constraints: 'Contraintes',
+      recipes_vegetarian: '🥦 Végétarien',
+      recipes_vegan: '🌱 Vegan',
+      recipes_gluten_free: '🌾 Sans gluten',
+      recipes_lactose_free: '🥛 Sans lactose',
+      recipes_quick: '⚡ Rapide (<20 min)',
+      recipes_generate_btn: '✨ Générer des recettes',
+      recipes_placeholder: 'Génère des recettes à partir de ton frigo !',
+      recipes_ingredients: '🥕 Ingrédients',
+      recipes_steps: '👨‍🍳 Étapes',
+      recipes_missing: 'À acheter',
+      recipes_all: '🍽️ Tout',
+      recipes_starter: '🥗 Entrée',
+      recipes_main: '🍲 Plat',
+      recipes_dessert: '🍰 Dessert',
+      recipes_snack: '🥪 Snack',
+      shopping_subtitle: 'Ingrédients manquants de tes recettes',
+      shopping_add_article: '➕ Ajouter un article',
+      shopping_clear_checked: '✓ Supprimer cochés',
+      shopping_clear_all: '🗑️ Tout effacer',
+      chat_subtitle: 'Pose toutes tes questions sur la cuisine, les recettes, la nutrition...',
+      chat_welcome: 'Bonjour ! Je suis ton assistant culinaire. Je connais le contenu de ton frigo et tes ustensiles. Que puis-je faire pour toi ?',
+      settings_account_title: '👤 Mon compte',
+      settings_tools_title: '🍳 Mes ustensiles & appareils',
+      recipes_back: '← Retour',
+      recipes_add_shopping: '🛒 Ajouter les manquants à la liste',
+      recipes_all_available: '✅ Tout est dans ton frigo !',
+    }},
   en: {
     nav: { home:'🏠 Home', scan:'📷 Scanner', recipes:'🍳 Recipes', stats:'📊 Stats',
            community:'🌍 Community', favorites:'⭐ Favorites', shopping:'🛒 Shopping',
@@ -1241,7 +1273,39 @@ const I18N = {
            ios_3:'Tap Add in the top right' },
     offline: { label:'📵 Offline mode — Local AI enabled',
                loading:'⏳ Loading offline AI model… (first time ~150 MB, then cached)' },
-  },
+    ui: {
+      scan_ready: 'Ready to scan',
+      scan_status_active: '🟢 Point at a barcode',
+      recipes_fridge_label: '🧊 In your fridge',
+      recipes_meal_type: 'Meal type',
+      recipes_constraints: 'Constraints',
+      recipes_vegetarian: '🥦 Vegetarian',
+      recipes_vegan: '🌱 Vegan',
+      recipes_gluten_free: '🌾 Gluten-free',
+      recipes_lactose_free: '🥛 Lactose-free',
+      recipes_quick: '⚡ Quick (<20 min)',
+      recipes_generate_btn: '✨ Generate recipes',
+      recipes_placeholder: 'Generate recipes from your fridge!',
+      recipes_ingredients: '🥕 Ingredients',
+      recipes_steps: '👨‍🍳 Steps',
+      recipes_missing: 'To buy',
+      recipes_all: '🍽️ All',
+      recipes_starter: '🥗 Starter',
+      recipes_main: '🍲 Main',
+      recipes_dessert: '🍰 Dessert',
+      recipes_snack: '🥪 Snack',
+      shopping_subtitle: 'Missing ingredients from your recipes',
+      shopping_add_article: '➕ Add an item',
+      shopping_clear_checked: '✓ Remove checked',
+      shopping_clear_all: '🗑️ Clear all',
+      chat_subtitle: 'Ask anything about cooking, recipes, nutrition...',
+      chat_welcome: 'Hello! I am your culinary assistant. I know your fridge contents and tools. How can I help you?',
+      settings_account_title: '👤 My account',
+      settings_tools_title: '🍳 My utensils & appliances',
+      recipes_back: '← Back',
+      recipes_add_shopping: '🛒 Add missing to list',
+      recipes_all_available: '✅ Everything is in your fridge!',
+    }},
   es: {
     nav: { home:'🏠 Inicio', scan:'📷 Escáner', recipes:'🍳 Recetas', stats:'📊 Stats',
            community:'🌍 Comunidad', favorites:'⭐ Favoritos', shopping:'🛒 Compras',
@@ -1279,7 +1343,25 @@ const I18N = {
            ios_3:'Pulsa Añadir arriba a la derecha' },
     offline: { label:'📵 Modo sin conexión — IA local activada',
                loading:'⏳ Cargando modelo IA sin conexión… (primera vez ~150 MB, luego en caché)' },
-  },
+    ui: {
+      scan_ready: 'Listo para escanear',
+      recipes_meal_type: 'Tipo de plato',
+      recipes_constraints: 'Restricciones',
+      recipes_vegetarian: '🥦 Vegetariano',
+      recipes_generate_btn: '✨ Generar recetas',
+      recipes_ingredients: '🥕 Ingredientes',
+      recipes_steps: '👨‍🍳 Pasos',
+      recipes_missing: 'Comprar',
+      shopping_subtitle: 'Ingredientes que te faltan',
+      shopping_add_article: '➕ Añadir artículo',
+      shopping_clear_checked: '✓ Eliminar marcados',
+      shopping_clear_all: '🗑️ Borrar todo',
+      chat_subtitle: 'Haz preguntas sobre cocina, recetas, nutrición...',
+      chat_welcome: '¡Hola! Soy tu asistente culinario. ¿En qué puedo ayudarte?',
+      settings_account_title: '👤 Mi cuenta',
+      settings_tools_title: '🍳 Mis utensilios',
+      recipes_back: '← Volver',
+    }},
   de: {
     nav: { home:'🏠 Start', scan:'📷 Scanner', recipes:'🍳 Rezepte', stats:'📊 Stats',
            community:'🌍 Community', favorites:'⭐ Favoriten', shopping:'🛒 Einkauf',
@@ -1314,7 +1396,25 @@ const I18N = {
            later:'Später' },
     offline: { label:'📵 Offline-Modus — Lokale KI aktiv',
                loading:'⏳ Lade Offline-KI-Modell… (erstmalig ~150 MB, dann gecacht)' },
-  },
+    ui: {
+      scan_ready: 'Bereit zum Scannen',
+      recipes_meal_type: 'Gerichtstyp',
+      recipes_constraints: 'Einschränkungen',
+      recipes_vegetarian: '🥦 Vegetarisch',
+      recipes_generate_btn: '✨ Rezepte generieren',
+      recipes_ingredients: '🥕 Zutaten',
+      recipes_steps: '👨‍🍳 Schritte',
+      recipes_missing: 'Kaufen',
+      shopping_subtitle: 'Fehlende Zutaten aus deinen Rezepten',
+      shopping_add_article: '➕ Artikel hinzufügen',
+      shopping_clear_checked: '✓ Markierte entfernen',
+      shopping_clear_all: '🗑️ Alle löschen',
+      chat_subtitle: 'Stelle Fragen zu Kochen, Rezepten, Ernährung...',
+      chat_welcome: 'Hallo! Ich bin dein Kochassistent. Wie kann ich helfen?',
+      settings_account_title: '👤 Mein Konto',
+      settings_tools_title: '🍳 Meine Küchengeräte',
+      recipes_back: '← Zurück',
+    }},
   it: {
     nav: { home:'🏠 Home', scan:'📷 Scanner', recipes:'🍳 Ricette', stats:'📊 Stats',
            community:'🌍 Comunità', favorites:'⭐ Preferiti', shopping:'🛒 Spesa',
@@ -1348,7 +1448,25 @@ const I18N = {
     pwa: { install_desc:'Installa l\'app sul tuo telefono!', install_btn:'Installa', later:'Dopo' },
     offline: { label:'📵 Modalità offline — IA locale attiva',
                loading:'⏳ Caricamento modello IA offline… (prima volta ~150 MB, poi in cache)' },
-  },
+    ui: {
+      scan_ready: 'Pronto per scansionare',
+      recipes_meal_type: 'Tipo di piatto',
+      recipes_constraints: 'Restrizioni',
+      recipes_vegetarian: '🥦 Vegetariano',
+      recipes_generate_btn: '✨ Genera ricette',
+      recipes_ingredients: '🥕 Ingredienti',
+      recipes_steps: '👨‍🍳 Passaggi',
+      recipes_missing: 'Da comprare',
+      shopping_subtitle: 'Ingredienti mancanti dalle tue ricette',
+      shopping_add_article: '➕ Aggiungi articolo',
+      shopping_clear_checked: '✓ Rimuovi selezionati',
+      shopping_clear_all: '🗑️ Cancella tutto',
+      chat_subtitle: 'Fai domande su cucina, ricette, nutrizione...',
+      chat_welcome: 'Ciao! Sono il tuo assistente culinario. Come posso aiutarti?',
+      settings_account_title: '👤 Il mio account',
+      settings_tools_title: '🍳 I miei utensili',
+      recipes_back: '← Indietro',
+    }},
   pt: {
     nav: { home:'🏠 Início', scan:'📷 Scanner', recipes:'🍳 Receitas', stats:'📊 Stats',
            community:'🌍 Comunidade', favorites:'⭐ Favoritos', shopping:'🛒 Compras',
@@ -1382,7 +1500,25 @@ const I18N = {
     pwa: { install_desc:'Instale o app no seu celular!', install_btn:'Instalar', later:'Depois' },
     offline: { label:'📵 Modo offline — IA local ativa',
                loading:'⏳ Carregando modelo IA offline… (primeira vez ~150 MB, depois em cache)' },
-  }
+    ui: {
+      scan_ready: 'Pronto para digitalizar',
+      recipes_meal_type: 'Tipo de prato',
+      recipes_constraints: 'Restrições',
+      recipes_vegetarian: '🥦 Vegetariano',
+      recipes_generate_btn: '✨ Gerar receitas',
+      recipes_ingredients: '🥕 Ingredientes',
+      recipes_steps: '👨‍🍳 Passos',
+      recipes_missing: 'Comprar',
+      shopping_subtitle: 'Ingredientes que faltam',
+      shopping_add_article: '➕ Adicionar artigo',
+      shopping_clear_checked: '✓ Remover marcados',
+      shopping_clear_all: '🗑️ Limpar tudo',
+      chat_subtitle: 'Faça perguntas sobre culinária, receitas, nutrição...',
+      chat_welcome: 'Olá! Sou o teu assistente culinário. Como posso ajudar?',
+      settings_account_title: '👤 A minha conta',
+      settings_tools_title: '🍳 Os meus utensílios',
+      recipes_back: '← Voltar',
+    }}
 };
 
 // ── Moteur de traduction ────────────────────────────────────────────────────
