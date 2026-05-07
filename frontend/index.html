@@ -1527,7 +1527,6 @@ let scanning = false;
 function saveFridge() {
   localStorage.setItem(userKey('fridge'), JSON.stringify(fridgeItems));
   renderFridge();
-  updateStats();
   syncToServer('fridge_items', fridgeItems);
 }
 
@@ -1558,7 +1557,7 @@ async function loadFromServer() {
         if (key === 'fridge_items') {
           fridgeItems = data.data;
           localStorage.setItem(userKey('fridge'), JSON.stringify(fridgeItems));
-          renderFridge(); updateStats();
+          renderFridge();
         } else if (key === 'shopping_list') {
           // Ne pas écraser si le serveur renvoie vide mais qu'on a des données locales
           if (data.data && data.data.length > 0) {
@@ -2624,7 +2623,6 @@ window.showPage = function(name, btn) {
   if (page) page.classList.add('active');
   const navBtn = document.querySelector('.nav-link[onclick*="\'' + name + '\'"]');
   if (navBtn) navBtn.classList.add('active');
-  updateStats();
   // Hooks par page
   if (name === 'recipes') {
     updateRecipeFridgeTags();
@@ -3763,13 +3761,11 @@ document.addEventListener('DOMContentLoaded', () => {
   if (_pwa.isIOS && !_pwa.isStandalone && !_pwa.wasDismissed()) {
     _showBanner('ios');
   }
-  _preloadOfflineModel();
 });
 
 // Si on perd le réseau et que le modèle n'est pas encore chargé, le charger immédiatement
 window.addEventListener('offline', () => {
   if (!_offlinePipeline && !_offlineLoading) {
-    _preloadOfflineModel();
   }
 });
 
@@ -3925,7 +3921,6 @@ window.addEventListener('appinstalled', dismissInstallBanner);
 
 // INIT
 renderFridge();
-updateStats();
 updateShoppingBadge();
 buildMobileMenu();
 loadFromServer();
