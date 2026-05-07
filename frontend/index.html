@@ -2024,6 +2024,174 @@ const DAILY_GOALS = [
   { id:'g_chat', text:"Utiliser l'assistant IA" },
 ];
 
+// ============================
+// CHAT IA
+// ============================
+let chatHistory = [];
+let chatTyping = false;
+
+function getChatSystemPrompt() {
+  const lang = typeof currentLang !== 'undefined' ? currentLang : 'fr';
+  const langMap = { fr: 'français', en: 'English', es: 'español', de: 'Deutsch', it: 'italiano' };
+  const langName = langMap[lang] || 'français';
+
+  const fridge = fridgeItems.length > 0
+    ? (lang === 'fr' ? 'Contenu du frigo : ' : 'Fridge contents: ') + fridgeItems.map(i => i.name).join(', ') + '.'
+    : (lang === 'fr' ? 'Le frigo est vide.' : 'The fridge is empty.');
+
+  const tools = (typeof getActiveTools === 'function' && getActiveTools().length > 0)
+    ? (lang === 'fr' ? 'Ustensiles : ' : 'Kitchen tools: ') + getActiveTools().join(', ') + '.'
+    : '';
+
+  const shopping = shoppingList.filter(i => !i.checked).length > 0
+    ? (lang === 'fr' ? 'Liste de courses : ' : 'Shopping list: ') + shoppingList.filter(i=>!i.checked).map(i => i.name).join(', ') + '.'
+    : '';
+
+  return `You are a helpful culinary assistant. Always respond in ${langName}. You know the following context:
+${fridge}
+${tools}
+${shopping}
+
+You can modify the shopping list by adding this at the END of your response (only when asked):
+<shopping_action>
+{"action": "add", "items": [{"name": "milk", "quantity": "1L"}]}
+</shopping_action>
+Or to remove: {"action": "remove", "names": ["milk"]}
+Or to clear: {"action": "clear"}
+
+Be concise and helpful. Always respond in ${langName}.`;
+}
+
+function autoResizeTextarea(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function sendSuggestion(btn) {
+  const text = btn.textContent.trim();
+  const input = document.getElementById('chatInput');
+  if (input) input.value = text;
+  const sugg = document.getElementById('chatSuggestions');
+  if (sugg) sugg.style.display = 'none';
+  sendChat();
+}
+
+function appendChatMessage(role, content) {
+  const messages = document.getElementById('chatMessages');
+  if (!messages) return;
+  const div = document.createElement('div');
+  div.className = 'chat-msg ' + role;
+  const avatar = role === 'user' ? '👤' : '🤖';
+  let html = content
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+    .replace(/^- (.+)/gm, '<li>$1</li>')
+    .replace(/
+/g, '<br>');
+  div.innerHTML = `<div class="chat-avatar">${avatar}</div><div class="chat-bubble">${html}</div>`;
+  messages.appendChild(div);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function showTypingIndicator() {
+  const messages = document.getElementById('chatMessages');
+  if (!messages) return;
+  const div = document.createElement('div');
+  div.className = 'chat-msg assistant';
+  div.id = 'typingIndicator';
+  div.innerHTML = '<div class="chat-avatar">🤖</div><div class="chat-bubble"><div class="chat-typing"><span></span><span></span><span></span></div></div>';
+  messages.appendChild(div);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function removeTypingIndicator() {
+  const el = document.getElementById('typingIndicator');
+  if (el) el.remove();
+}
+
+function executeChatShoppingAction(action) {
+  if (action.action === 'add' && action.items) {
+    let added = 0;
+    action.items.forEach(item => {
+      const exists = shoppingList.find(i => i.name.toLowerCase() === item.name.toLowerCase());
+      if (!exists) {
+        shoppingList.push({ id: Date.now() + Math.random(), name: item.name, quantity: item.quantity || '1', recipe: 'IA', checked: false });
+        added++;
+      }
+    });
+    if (added > 0) { saveShoppingList(); showToast('🛒 ' + added + ' article(s) ajouté(s) !', 'success'); }
+  } else if (action.action === 'remove' && action.names) {
+    const before = shoppingList.length;
+    action.names.forEach(name => {
+      shoppingList = shoppingList.filter(i => !i.name.toLowerCase().includes(name.toLowerCase()));
+    });
+    if (before !== shoppingList.length) { saveShoppingList(); showToast('🛒 Article(s) supprimé(s)', 'success'); }
+  } else if (action.action === 'clear') {
+    shoppingList = [];
+    saveShoppingList();
+    showToast('🛒 Liste vidée', 'success');
+  }
+}
+
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  if (!input) return;
+  const text = input.value.trim();
+  if (!text || chatTyping) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  const sugg = document.getElementById('chatSuggestions');
+  if (sugg) sugg.style.display = 'none';
+  const btnSend = document.getElementById('btnSend');
+  if (btnSend) btnSend.disabled = true;
+  chatTyping = true;
+
+  appendChatMessage('user', text);
+  chatHistory.push({ role: 'user', content: text });
+  showTypingIndicator();
+
+  try {
+    const apiKey = GROQ_API_KEY;
+    if (!apiKey || apiKey === 'REMPLACE_PAR_TA_CLE_GROQ') throw new Error('Clé API manquante');
+
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        messages: [
+          { role: 'system', content: getChatSystemPrompt() },
+          ...chatHistory.slice(-10)
+        ],
+        temperature: 0.7,
+        max_tokens: 1024
+      })
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || 'Erreur API');
+    const rawReply = data.choices[0].message.content;
+    chatHistory.push({ role: 'assistant', content: rawReply });
+
+    // Extraire actions shopping
+    const actionMatch = rawReply.match(/<shopping_action>([\s\S]*?)<\/shopping_action>/);
+    let cleanReply = rawReply.replace(/<shopping_action>[\s\S]*?<\/shopping_action>/g, '').trim();
+    if (actionMatch) {
+      try { executeChatShoppingAction(JSON.parse(actionMatch[1].trim())); } catch(e) {}
+    }
+
+    removeTypingIndicator();
+    appendChatMessage('assistant', cleanReply);
+  } catch(e) {
+    removeTypingIndicator();
+    appendChatMessage('assistant', '❌ ' + e.message);
+  }
+
+  chatTyping = false;
+  if (btnSend) btnSend.disabled = false;
+}
+
 // INIT (déplacé en bas)
 
 // ============================
