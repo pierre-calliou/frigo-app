@@ -106,58 +106,6 @@
     #page-scan { padding: 64px 0 0; }
 
     /* ── WIDGETS DASHBOARD ── */
-    .home-dashboard { padding: 1.5rem 2rem 2rem; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; }
-    .widget-row { display: flex; gap: 1rem; flex-wrap: wrap; }
-    .widget { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 1.25rem 1.5rem; min-width: 0; transition: border-color 0.2s; }
-    .widget:hover { border-color: rgba(74,222,128,0.3); }
-    .widget-title { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.85rem; }
-    .widget-link { background: none; border: none; color: var(--accent); font-size: 0.8rem; cursor: pointer; padding: 0; margin-top: 0.75rem; font-family: 'DM Sans', sans-serif; opacity: 0.8; }
-    .widget-link:hover { opacity: 1; }
-
-    /* Welcome */
-    .widget-welcome { flex: 2; min-width: 220px; }
-    .widget-greeting { font-family: 'Syne', sans-serif; font-size: 1.5rem; font-weight: 800; }
-    .widget-date { color: var(--muted); font-size: 0.85rem; margin-top: 0.2rem; }
-
-    /* Stats mini */
-    .widget-stats-mini { flex: 1; min-width: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.3rem; }
-    .widget-icon { font-size: 1.6rem; }
-    .widget-stat-num { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; color: var(--accent); line-height: 1; }
-    .widget-stat-label { font-size: 0.72rem; color: var(--muted); }
-
-    /* Recent / shopping list */
-    .widget-list { display: flex; flex-direction: column; gap: 0.5rem; }
-    .widget-list-item { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; padding: 0.4rem 0.6rem; background: var(--surface2); border-radius: 8px; }
-    .widget-list-empty { color: var(--muted); font-size: 0.82rem; font-style: italic; padding: 0.5rem 0; }
-
-    /* Suggestion */
-    .widget-suggestion-text { font-size: 0.9rem; line-height: 1.6; color: var(--text); min-height: 3.5rem; }
-    .widget-suggestion-loading { color: var(--muted); font-style: italic; font-size: 0.85rem; }
-
-    /* Quick actions */
-    .quick-actions-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
-    .quick-action-btn { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 0.75rem 0.5rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; transition: all 0.2s; font-family: 'DM Sans', sans-serif; color: var(--text); font-size: 1.3rem; }
-    .quick-action-btn span { font-size: 0.7rem; color: var(--muted); }
-    .quick-action-btn:hover { background: rgba(74,222,128,0.08); border-color: rgba(74,222,128,0.4); }
-
-    @media (max-width: 768px) {
-      .home-dashboard { padding: 1rem; }
-      .widget-row { flex-direction: column; }
-      .widget-stats-mini { flex-direction: row; justify-content: flex-start; text-align: left; gap: 1rem; }
-    }
-
-    /* ── FIN WIDGETS ── */
-
-    /* ── WIDGET STATS SIMPLE ── */
-    .simple-widget-section { padding: 0 4rem 2rem; }
-    .simple-widget { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; display: flex; align-items: center; justify-content: space-around; padding: 1.25rem 2rem; gap: 1rem; }
-    .simple-widget-item { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; transition: transform 0.15s; }
-    .simple-widget-item:hover { transform: translateY(-2px); }
-    .simple-widget-num { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; color: var(--accent); line-height: 1; }
-    .simple-widget-label { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
-    .simple-widget-divider { width: 1px; height: 40px; background: var(--border); }
-    @media (max-width: 768px) { .simple-widget-section { padding: 0 1.5rem 1.5rem; } .simple-widget { padding: 1rem; } .simple-widget-num { font-size: 1.5rem; } }
-    /* ── FIN WIDGET ── */
 
     /* FRIGO PAGE */
     .frigo-page-layout { padding: 2rem; max-width: 860px; margin: 0 auto; }
@@ -1690,21 +1638,6 @@ const DAYS = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi']
 const MONTHS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 
 // ============================
-// SYSTÈME WIDGETS DUOLINGO
-// ============================
-const DAILY_CHALLENGES = [
-  { id:'scan1',    text:'Scanner un nouveau produit',               xp:10 },
-  { id:'chat1',    text:"Poser une question à l'assistant",         xp:15 },
-  { id:'journal1', text:'Remplir le journal anti-gaspi',            xp:20 },
-  { id:'recipe1',  text:'Générer une recette IA',                   xp:25 },
-  { id:'shop1',    text:'Ajouter un article à la liste de courses', xp:10 },
-  { id:'frigo1',   text:'Vérifier tous les produits du frigo',      xp:15 },
-];
-const DAILY_GOALS = [
-  { id:'g_open', text:"Ouvrir l'application" },
-  { id:'g_scan', text:'Scanner 1 produit' },
-  { id:'g_chat', text:"Utiliser l'assistant IA" },
-];
 
 // ============================
 // CHAT IA
@@ -2476,7 +2409,7 @@ window.showPage = function(name, btn) {
       displayRecipes(window._currentRecipes);
     }
   }
-  if (name === 'home') { renderDuoWidgets(); _duoSuggestionCache = null; refreshDuoSuggestion(); }
+  if (name === 'home') { updateStats(); }
   if (name === 'frigo') renderFrigoPage();
   if (name === 'shopping') renderShoppingList();
   if (name === 'community') loadCommunity();
