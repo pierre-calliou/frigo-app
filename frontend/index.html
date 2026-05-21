@@ -1769,7 +1769,7 @@ async function sendChat() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
       body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
+        model: 'llama-3.1-8b-instant',
         messages: [
           { role: 'system', content: getChatSystemPrompt() },
           ...chatHistory.slice(-10)
@@ -1813,7 +1813,7 @@ if (_savedRecipes) {
   try { window._currentRecipes = JSON.parse(_savedRecipes); } catch(e) {}
 }
 
-const GROQ_API_KEY = localStorage.getItem('groq_api_key') || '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';
+const GROQ_API_KEY = localStorage.getItem('groq_api_key') || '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';
 
 function toggleChip(el, group) {
   el.closest('.filter-chips').querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
@@ -1918,7 +1918,7 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
         'Authorization': 'Bearer ' + GROQ_API_KEY
       },
       body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
+        model: 'llama-3.1-8b-instant',
         messages: [{ role: 'user', content: prompt }],
         temperature: 0.7,
         max_tokens: 8000
@@ -1964,7 +1964,11 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
     showToast(newRecipes.length + ' nouvelles recettes ajoutées !', 'success');
 
   } catch(e) {
-    right.innerHTML = '<div class="recipes-placeholder"><div class="icon">❌</div><p>Erreur lors de la génération.<br/>Vérifie ta clé API Groq.</p></div>';
+    const isRateLimit = e.message && (e.message.includes('429') || e.message.includes('Rate limit') || e.message.includes('rate limit'));
+    const msg = isRateLimit
+      ? '⏳ Limite de requêtes atteinte.<br/>Réessaie dans quelques minutes ou demain.'
+      : '❌ Erreur lors de la génération.<br/>Vérifie ta clé API Groq.';
+    right.innerHTML = `<div class="recipes-placeholder"><div class="icon">${isRateLimit ? '⏳' : '❌'}</div><p>${msg}</p></div>`;
     console.error(e);
   }
 
