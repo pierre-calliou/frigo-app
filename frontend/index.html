@@ -1804,67 +1804,30 @@ if (_savedRecipes) {
 }
 
 // ============================
-// CLÉ GROQ — fournie par l'utilisateur dans les paramètres
-// ⚠️  Ne jamais hardcoder de clé API dans le code source.
 // ============================
-const GROQ_API_KEYS = (() => {
-  const userKey = localStorage.getItem('groq_api_key');
-  return userKey ? [userKey] : [];
-})();
-
-// Index de la clé courante (persisté pour cette session)
-let _groqKeyIndex = parseInt(sessionStorage.getItem('groq_key_index') || '0');
-
-function getGroqApiKey() {
-  return GROQ_API_KEYS[_groqKeyIndex];
-}
-
-function rotateGroqKey(reason) {
-  const prev = _groqKeyIndex;
-  _groqKeyIndex = (_groqKeyIndex + 1) % GROQ_API_KEYS.length;
-  sessionStorage.setItem('groq_key_index', String(_groqKeyIndex));
-  console.warn(`[Groq] Clé ${prev + 1} invalide (${reason}), rotation vers clé ${_groqKeyIndex + 1}`);
-}
+// PROXY GROQ — les clés sont gérées côté serveur (backend).
+// Aucune clé API n'est stockée ou exposée dans le frontend.
+// ============================
 
 /**
- * Appel Groq avec rotation automatique des clés.
- * Si une clé échoue (401/429/503), on essaie la suivante.
+ * Appel Groq via le proxy backend sécurisé (/api/groq).
+ * La rotation des clés est entièrement gérée par le serveur.
  */
 async function groqFetch(body) {
-  const errors = [];
-  for (let attempt = 0; attempt < GROQ_API_KEYS.length; attempt++) {
-    const key = getGroqApiKey();
-    try {
-      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-        body: JSON.stringify(body)
-      });
-      if (res.status === 401 || res.status === 403) {
-        rotateGroqKey('auth_error_' + res.status);
-        continue;
-      }
-      if (res.status === 429) {
-        rotateGroqKey('rate_limit');
-        continue;
-      }
-      if (res.status >= 500) {
-        rotateGroqKey('server_error_' + res.status);
-        continue;
-      }
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || 'Erreur API ' + res.status);
-      return data;
-    } catch (e) {
-      errors.push(e.message);
-      if (attempt < GROQ_API_KEYS.length - 1) rotateGroqKey(e.message);
-    }
-  }
-  throw new Error('Toutes les clés Groq ont échoué : ' + errors.join(' | '));
+  const res = await fetch(API_URL + '/api/groq', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Erreur proxy Groq ' + res.status);
+  return data;
 }
 
-// Compatibilité ascendante (ancienne variable utilisée dans certains endroits)
-const GROQ_API_KEY = GROQ_API_KEYS[0];
+// Compatibilité ascendante (non utilisée, conservée pour éviter les erreurs de référence)
+const GROQ_API_KEY = null;
+const GROQ_API_KEYS = [];
 
 function toggleChip(el, group) {
   el.closest('.filter-chips').querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
