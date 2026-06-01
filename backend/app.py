@@ -2,26 +2,42 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 import json
 import os
-import hashlib
 import uuid
 from datetime import datetime
 import pg8000
 import threading
+import bcrypt
 
 app = Flask(__name__)
-CORS(app)
 
 # ─────────────────────────────────────────────
-#  CONNEXION SUPABASE
+#  CORS — restreint aux origines autorisées
+# ─────────────────────────────────────────────
+_ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "").split(",")
+_ALLOWED_ORIGINS = [o.strip() for o in _ALLOWED_ORIGINS if o.strip()]
+if not _ALLOWED_ORIGINS:
+    # Fallback développement local uniquement
+    _ALLOWED_ORIGINS = ["http://localhost:3000", "http://localhost:5000"]
+CORS(app, origins=_ALLOWED_ORIGINS)
+
+# ─────────────────────────────────────────────
+#  CONNEXION SUPABASE — credentials via variables d'environnement
 # ─────────────────────────────────────────────
 
 def get_db():
+    db_host = os.environ.get("DB_HOST", "aws-1-eu-west-1.pooler.supabase.com")
+    db_port = int(os.environ.get("DB_PORT", "6543"))
+    db_name = os.environ.get("DB_NAME", "postgres")
+    db_user = os.environ.get("DB_USER", "")
+    db_password = os.environ.get("DB_PASSWORD", "")
+    if not db_user or not db_password:
+        raise RuntimeError("DB_USER et DB_PASSWORD doivent être définis en variables d'environnement")
     return pg8000.connect(
-        host="aws-1-eu-west-1.pooler.supabase.com",
-        port=6543,
-        database="postgres",
-        user="postgres.ahzzvqbtmpsffztrdczt",
-        password="Frigo$2024#Kx9mP",
+        host=db_host,
+        port=db_port,
+        database=db_name,
+        user=db_user,
+        password=db_password,
         ssl_context=True
     )
 
@@ -128,8 +144,16 @@ except Exception as e:
 #  HELPERS
 # ─────────────────────────────────────────────
 
-def hash_password(password):
-    return hashlib.sha256(password.encode()).hexdigest()
+def hash_password(password: str) -> str:
+    """Retourne un hash bcrypt (résistant aux attaques par force brute)."""
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+
+def verify_password(password: str, password_hash: str) -> bool:
+    """Vérifie un mot de passe contre son hash bcrypt."""
+    try:
+        return bcrypt.checkpw(password.encode(), password_hash.encode())
+    except Exception:
+        return False
 
 def get_user_by_token(token):
     with cache_lock:
@@ -209,7 +233,7 @@ def login():
         return jsonify({"success": False, "error": "Identifiant et mot de passe requis"}), 400
     with cache_lock:
         user = cache["users"].get(username)
-        if not user or user["password_hash"] != hash_password(password):
+        if not user or not verify_password(password, user["password_hash"]):
             return jsonify({"success": False, "error": "Identifiant ou mot de passe incorrect"}), 401
         token = str(uuid.uuid4())
         cache["sessions"][token] = username
@@ -289,9 +313,19 @@ def set_userdata(key):
     def write():
         try:
             conn = get_db(); cur = conn.cursor()
-            cur.execute(
-                f"INSERT INTO user_data (username, {key}) VALUES (%s, %s) ON CONFLICT (username) DO UPDATE SET {key} = %s",
-                (username, json.dumps(new_data), json.dumps(new_data)))
+            # Sécurité : key est validé contre allowed list avant d'arriver ici
+            col_map = {
+                "fridge_items": "fridge_items",
+                "shopping_list": "shopping_list",
+                "recipes": "recipes",
+                "settings": "settings"
+            }
+            safe_col = col_map[key]
+            sql = (
+                f"INSERT INTO user_data (username, {safe_col}) VALUES (%s, %s) "
+                f"ON CONFLICT (username) DO UPDATE SET {safe_col} = %s"
+            )
+            cur.execute(sql, (username, json.dumps(new_data), json.dumps(new_data)))
             conn.commit(); cur.close(); conn.close()
         except Exception as e:
             print(f"Supabase userdata error: {e}")
