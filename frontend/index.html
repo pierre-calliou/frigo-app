@@ -1804,14 +1804,13 @@ if (_savedRecipes) {
 }
 
 // ============================
-// ROTATION DES CLÉS GROQ (4 clés avec fallback automatique)
+// CLÉ GROQ — fournie par l'utilisateur dans les paramètres
+// ⚠️  Ne jamais hardcoder de clé API dans le code source.
 // ============================
-const GROQ_API_KEYS = [
-  localStorage.getItem('groq_api_key') || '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', // clé 1 (principale)
-  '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', // clé 2
-  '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', // clé 3
-  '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', // clé 4
-];
+const GROQ_API_KEYS = (() => {
+  const userKey = localStorage.getItem('groq_api_key');
+  return userKey ? [userKey] : [];
+})();
 
 // Index de la clé courante (persisté pour cette session)
 let _groqKeyIndex = parseInt(sessionStorage.getItem('groq_key_index') || '0');
