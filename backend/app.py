@@ -546,6 +546,103 @@ def delete_community(recipe_id):
         return jsonify({"success": False, "error": str(e)}), 500
 
 # ─────────────────────────────────────────────
+#  PROXY GROQ — rotation automatique des clés
+# ─────────────────────────────────────────────
+import urllib.request as _url_req
+import json as _json_mod
+import threading as _threading
+
+# Les 4 clés Groq sont lues depuis les variables d'environnement.
+# Sur Railway / Render / Vercel, définir GROQ_API_KEY_1 à GROQ_API_KEY_4.
+_GROQ_KEYS = [
+    k for k in [
+        os.environ.get("GROQ_API_KEY_1", ""),
+        os.environ.get("GROQ_API_KEY_2", ""),
+        os.environ.get("GROQ_API_KEY_3", ""),
+        os.environ.get("GROQ_API_KEY_4", ""),
+    ] if k.strip()
+]
+_groq_key_index = 0
+_groq_key_lock = _threading.Lock()
+
+def _get_groq_key():
+    with _groq_key_lock:
+        if not _GROQ_KEYS:
+            return None
+        return _GROQ_KEYS[_groq_key_index % len(_GROQ_KEYS)]
+
+def _rotate_groq_key(reason=""):
+    global _groq_key_index
+    with _groq_key_lock:
+        old = _groq_key_index
+        _groq_key_index = (_groq_key_index + 1) % max(len(_GROQ_KEYS), 1)
+        print(f"[Groq] Rotation clé {old + 1} → {_groq_key_index + 1} (raison: {reason})")
+
+@app.route("/api/groq", methods=["POST"])
+def groq_proxy():
+    """Proxy sécurisé vers l'API Groq avec rotation automatique des 4 clés."""
+    # Vérification de session optionnelle (décommentez si vous voulez restreindre aux utilisateurs connectés)
+    # token = request.cookies.get("session_token") or request.headers.get("X-Session-Token", "")
+    # with cache_lock:
+    #     if token not in cache["sessions"]:
+    #         return jsonify({"error": "Non authentifié"}), 401
+
+    if not _GROQ_KEYS:
+        return jsonify({"error": "Aucune clé Groq configurée sur le serveur"}), 503
+
+    body = request.get_json(silent=True)
+    if not body:
+        return jsonify({"error": "Corps JSON manquant"}), 400
+
+    # Sécurité : on n'autorise que les champs légitimes
+    allowed_fields = {"model", "messages", "temperature", "max_tokens", "stream",
+                      "top_p", "stop", "response_format"}
+    filtered = {k: v for k, v in body.items() if k in allowed_fields}
+    if "messages" not in filtered:
+        return jsonify({"error": "Champ 'messages' requis"}), 400
+
+    errors = []
+    for attempt in range(len(_GROQ_KEYS)):
+        key = _get_groq_key()
+        try:
+            payload = _json_mod.dumps(filtered).encode("utf-8")
+            req = _url_req.Request(
+                "https://api.groq.com/openai/v1/chat/completions",
+                data=payload,
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + key,
+                },
+                method="POST",
+            )
+            with _url_req.urlopen(req, timeout=30) as resp:
+                data = _json_mod.loads(resp.read().decode("utf-8"))
+                return jsonify(data)
+        except _url_req.HTTPError as e:
+            status = e.code
+            msg = f"HTTP {status}"
+            try:
+                err_body = _json_mod.loads(e.read().decode("utf-8"))
+                msg = err_body.get("error", {}).get("message", msg)
+            except Exception:
+                pass
+            errors.append(f"clé {(_groq_key_index % len(_GROQ_KEYS)) + 1}: {msg}")
+            if status in (401, 403, 429):
+                _rotate_groq_key(f"HTTP {status}")
+                continue
+            # Erreur serveur Groq : on tente la clé suivante
+            if status >= 500:
+                _rotate_groq_key(f"server_{status}")
+                continue
+            # Autre erreur HTTP non récupérable
+            return jsonify({"error": msg}), status
+        except Exception as e:
+            errors.append(f"clé {(_groq_key_index % len(_GROQ_KEYS)) + 1}: {str(e)}")
+            _rotate_groq_key(str(e))
+
+    return jsonify({"error": "Toutes les clés Groq ont échoué : " + " | ".join(errors)}), 503
+
+# ─────────────────────────────────────────────
 #  HEALTH
 # ─────────────────────────────────────────────
 
