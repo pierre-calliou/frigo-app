@@ -5,6 +5,7 @@ from flask_limiter.util import get_remote_address
 import json
 import os
 import re
+import time
 import uuid
 from datetime import datetime, timedelta
 import pg8000
@@ -868,7 +869,7 @@ def _rotate_groq_key(reason=""):
 # Provider IA : Gemini (API native generateContent) en priorité si configuré, sinon Groq.
 # On utilise l'API native (header x-goog-api-key) car les clés "AQ." (2026) échouent sur l'endpoint OpenAI-compat.
 _GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash").strip()
+_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3-flash").strip()
 
 def _to_gemini_request(filtered):
     """OpenAI (messages) -> requête Gemini native (contents + systemInstruction + generationConfig)."""
@@ -925,28 +926,36 @@ def groq_proxy():
 
     # ── Gemini (API native generateContent) ──
     if _GEMINI_API_KEY:
-        try:
-            payload = _json_mod.dumps(_to_gemini_request(filtered)).encode("utf-8")
-            url = ("https://generativelanguage.googleapis.com/v1beta/models/"
-                   + _GEMINI_MODEL + ":generateContent")
-            req = _url_req.Request(
-                url, data=payload,
-                headers={"Content-Type": "application/json",
-                         "x-goog-api-key": _GEMINI_API_KEY},
-                method="POST",
-            )
-            with _url_req.urlopen(req, timeout=60) as resp:
-                data = _json_mod.loads(resp.read().decode("utf-8"))
-            return jsonify(_from_gemini_response(data))
-        except _url_req.HTTPError as e:
-            detail = ""
-            try: detail = e.read().decode("utf-8")[:300]
-            except Exception: pass
-            print(f"[Gemini] HTTP {e.code}: {detail}")
-            return jsonify({"error": "Service IA indisponible"}), 502
-        except Exception as e:
-            print(f"[Gemini] {e}")
-            return jsonify({"error": "Service IA temporairement indisponible"}), 503
+        url = ("https://generativelanguage.googleapis.com/v1beta/models/"
+               + _GEMINI_MODEL + ":generateContent")
+        payload = _json_mod.dumps(_to_gemini_request(filtered)).encode("utf-8")
+        for attempt in range(3):
+            try:
+                req = _url_req.Request(
+                    url, data=payload,
+                    headers={"Content-Type": "application/json",
+                             "x-goog-api-key": _GEMINI_API_KEY},
+                    method="POST",
+                )
+                with _url_req.urlopen(req, timeout=60) as resp:
+                    data = _json_mod.loads(resp.read().decode("utf-8"))
+                return jsonify(_from_gemini_response(data))
+            except _url_req.HTTPError as e:
+                detail = ""
+                try: detail = e.read().decode("utf-8")[:300]
+                except Exception: pass
+                print(f"[Gemini] HTTP {e.code} (essai {attempt + 1}/3): {detail}")
+                # 429 / 5xx = surcharge temporaire côté Google -> on retente avec backoff
+                if e.code in (429, 500, 502, 503, 504) and attempt < 2:
+                    time.sleep(1.0 * (attempt + 1))
+                    continue
+                return jsonify({"error": "Service IA indisponible"}), 502
+            except Exception as e:
+                print(f"[Gemini] {e} (essai {attempt + 1}/3)")
+                if attempt < 2:
+                    time.sleep(1.0 * (attempt + 1))
+                    continue
+                return jsonify({"error": "Service IA temporairement indisponible"}), 503
 
     # ── Groq (fallback : rotation des clés) ──
     if not _GROQ_KEYS:
