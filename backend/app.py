@@ -21,7 +21,7 @@ _ALLOWED_ORIGINS = [o.strip() for o in _ALLOWED_ORIGINS if o.strip()]
 if not _ALLOWED_ORIGINS:
     # Fallback développement local uniquement
     _ALLOWED_ORIGINS = ["http://localhost:3000", "http://localhost:5000"]
-CORS(app, origins=_ALLOWED_ORIGINS)
+CORS(app, origins=_ALLOWED_ORIGINS, supports_credentials=True)
 
 # ─────────────────────────────────────────────
 #  RATE LIMITING — protège les endpoints sensibles du brute force
