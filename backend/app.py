@@ -869,7 +869,7 @@ def _rotate_groq_key(reason=""):
 # Provider IA : Gemini (API native generateContent) en priorité si configuré, sinon Groq.
 # On utilise l'API native (header x-goog-api-key) car les clés "AQ." (2026) échouent sur l'endpoint OpenAI-compat.
 _GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3-flash").strip()
+_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3-flash-preview").strip()
 
 def _to_gemini_request(filtered):
     """OpenAI (messages) -> requête Gemini native (contents + systemInstruction + generationConfig)."""
