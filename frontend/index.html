@@ -1190,13 +1190,13 @@ async function loadFromServer() {
           // Ne pas écraser si le serveur renvoie vide mais qu'on a des données locales
           if (data.data && data.data.length > 0) {
             shoppingList = data.data;
-            localStorage.setItem('shoppingList', JSON.stringify(shoppingList));
+            localStorage.setItem(userKey('shoppingList'), JSON.stringify(shoppingList));
             updateShoppingBadge();
             renderShoppingList();
           }
         } else if (key === 'recipes' && data.data.length > 0) {
           window._currentRecipes = data.data;
-          localStorage.setItem('savedRecipes', JSON.stringify(data.data));
+          localStorage.setItem(userKey('savedRecipes'), JSON.stringify(data.data));
         }
       }
     }
@@ -1808,7 +1808,7 @@ async function sendChat() {
 // RECETTES IA (Groq)
 // ============================
 // Charger recettes sauvegardées
-const _savedRecipes = localStorage.getItem('savedRecipes');
+const _savedRecipes = localStorage.getItem(userKey('savedRecipes'));
 if (_savedRecipes) {
   try { window._currentRecipes = JSON.parse(_savedRecipes); } catch(e) {}
 }
@@ -1976,7 +1976,7 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
       if (!merged.find(e => e.name === r.name)) merged.push(r);
     });
     window._currentRecipes = merged;
-    localStorage.setItem('savedRecipes', JSON.stringify(merged));
+    localStorage.setItem(userKey('savedRecipes'), JSON.stringify(merged));
     syncToServer('recipes', merged);
     displayRecipes(merged);
     showToast(newRecipes.length + ' nouvelles recettes ajoutées !', 'success');
@@ -1992,7 +1992,7 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
 
 function deleteRecipe(index) {
   window._currentRecipes.splice(index, 1);
-  localStorage.setItem('savedRecipes', JSON.stringify(window._currentRecipes));
+  localStorage.setItem(userKey('savedRecipes'), JSON.stringify(window._currentRecipes));
   if (window._currentRecipes.length === 0) {
     clearSavedRecipes();
   } else {
@@ -2002,7 +2002,7 @@ function deleteRecipe(index) {
 
 function clearSavedRecipes() {
   window._currentRecipes = null;
-  localStorage.removeItem('savedRecipes');
+  localStorage.removeItem(userKey('savedRecipes'));
   document.getElementById('recipesRight').innerHTML = '<div class="recipes-placeholder"><div class="icon">🍳</div><p>Configure tes filtres et appuie sur<br/><strong>"Générer des recettes"</strong></p></div>';
 }
 
@@ -2152,10 +2152,10 @@ function showRecipeDetail(index) {
 // ============================
 // LISTE DE COURSES
 // ============================
-let shoppingList = JSON.parse(localStorage.getItem('shoppingList') || '[]');
+let shoppingList = JSON.parse(localStorage.getItem(userKey('shoppingList')) || '[]');
 
 function saveShoppingList() {
-  localStorage.setItem('shoppingList', JSON.stringify(shoppingList));
+  localStorage.setItem(userKey('shoppingList'), JSON.stringify(shoppingList));
   updateShoppingBadge();
   syncToServer('shopping_list', shoppingList);
   renderShoppingList();
@@ -2364,10 +2364,10 @@ const DEFAULT_TOOLS = [
   { id: 'friteuse', label: '🍟 Friteuse', active: false },
 ];
 
-let kitchenTools = JSON.parse(localStorage.getItem('kitchenTools') || JSON.stringify(DEFAULT_TOOLS));
+let kitchenTools = JSON.parse(localStorage.getItem(userKey('kitchenTools')) || JSON.stringify(DEFAULT_TOOLS));
 
 function saveTools() {
-  localStorage.setItem('kitchenTools', JSON.stringify(kitchenTools));
+  localStorage.setItem(userKey('kitchenTools'), JSON.stringify(kitchenTools));
 }
 
 function getActiveTools() {
@@ -2722,11 +2722,11 @@ async function submitShareModal() {
 // FAVORIS
 // ============================
 
-let favorites = JSON.parse(localStorage.getItem('favorites') || '[]');
+let favorites = JSON.parse(localStorage.getItem(userKey('favorites')) || '[]');
 // format: { id, type:'ia'|'community', recipe:{...}, source_id, added_at }
 
 function saveFavorites() {
-  localStorage.setItem('favorites', JSON.stringify(favorites));
+  localStorage.setItem(userKey('favorites'), JSON.stringify(favorites));
   syncToServer('recipes', window._currentRecipes || []); // keep server in sync
   updateFavBadge();
 }
@@ -3007,7 +3007,7 @@ function getTodayKey() {
 }
 
 function getJournalHistory() {
-  return JSON.parse(localStorage.getItem('journalHistory') || '[]');
+  return JSON.parse(localStorage.getItem(userKey('journalHistory')) || '[]');
 }
 
 function saveJournalEntry(entry) {
@@ -3016,7 +3016,7 @@ function saveJournalEntry(entry) {
   const idx = history.findIndex(e => e.date === entry.date);
   if (idx >= 0) history[idx] = entry; else history.unshift(entry);
   // Garder 30 jours
-  localStorage.setItem('journalHistory', JSON.stringify(history.slice(0, 30)));
+  localStorage.setItem(userKey('journalHistory'), JSON.stringify(history.slice(0, 30)));
 }
 
 function renderJournal() {
@@ -3203,7 +3203,7 @@ function renderStatsCards() {
   const grid = document.getElementById('statsCardsGrid');
   if (!grid) return;
   const unchecked = shoppingList.filter(i => !i.checked).length;
-  const favCount = (JSON.parse(localStorage.getItem('favorites') || '[]')).length;
+  const favCount = (JSON.parse(localStorage.getItem(userKey('favorites')) || '[]')).length;
   const recipeCount = (window._currentRecipes || []).length;
   const cards = [
     { icon: '🧊', num: fridgeItems.length, label: 'Produits dans le frigo', color: 'var(--accent2)' },
