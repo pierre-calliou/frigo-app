@@ -886,8 +886,11 @@ def _to_gemini_request(filtered):
                              "parts": [{"text": text}]})
     gen_cfg = {}
     if "temperature" in filtered: gen_cfg["temperature"] = filtered["temperature"]
-    if "max_tokens" in filtered:  gen_cfg["maxOutputTokens"] = filtered["max_tokens"]
     if "top_p" in filtered:       gen_cfg["topP"] = filtered["top_p"]
+    # Gemini 3 Flash "réfléchit" et consomme une partie du budget de sortie : un max_tokens
+    # trop bas (ex: 1024) tronque la réponse. On garantit un plancher généreux.
+    _mt = filtered.get("max_tokens")
+    gen_cfg["maxOutputTokens"] = max(_mt, 8192) if isinstance(_mt, int) else 8192
     req = {"contents": contents}
     if system_parts: req["systemInstruction"] = {"parts": [{"text": "\n".join(system_parts)}]}
     if gen_cfg:      req["generationConfig"] = gen_cfg
@@ -895,15 +898,17 @@ def _to_gemini_request(filtered):
 
 def _from_gemini_response(data):
     """Réponse Gemini native -> forme OpenAI (choices[0].message.content), pour ne pas toucher au frontend."""
-    text = ""
+    text = ""; finish = "stop"
     try:
         cands = data.get("candidates", [])
         if cands:
             parts = cands[0].get("content", {}).get("parts", [])
             text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
+            fr = cands[0].get("finishReason", "STOP")
+            finish = {"STOP": "stop", "MAX_TOKENS": "length"}.get(fr, "stop")
     except Exception:
-        text = ""
-    return {"choices": [{"message": {"role": "assistant", "content": text}, "finish_reason": "stop"}]}
+        pass
+    return {"choices": [{"message": {"role": "assistant", "content": text}, "finish_reason": finish}]}
 
 @app.route("/api/groq", methods=["POST"])
 @limiter.limit("30 per minute")
