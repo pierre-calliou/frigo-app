@@ -1,5 +1,5 @@
 # 🧊 FrigoSmart
-
+  
 Application de gestion de frigo intelligente — scan de produits, suivi des stocks et bientôt des recettes.
 
 ## Structure du projet
