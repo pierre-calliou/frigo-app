@@ -32,7 +32,7 @@ git push -u origin main
 
 ---
 
-### 2. Railway — Backend Flask
+### 2. render — Backend Flask
 
 1. Va sur [railway.app](https://railway.app) et connecte-toi avec GitHub
 2. Clique **New Project → Deploy from GitHub repo**
