@@ -1,4 +1,4 @@
-const CACHE_NAME = 'frigosmart-v3';
+const CACHE_NAME = 'revivefood-v1';
 const STATIC_ASSETS = ['/', '/index.html', '/login.html', '/manifest.json'];
 
 // Cache des ressources statiques à l'install

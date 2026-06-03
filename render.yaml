@@ -1,0 +1,35 @@
+# Blueprint Render — backend ReviveFood (Flask)
+# Render lit ce fichier à la racine du repo. Les secrets (sync:false) ne sont
+# PAS stockés ici : tu les saisis dans le dashboard Render.
+services:
+  - type: web
+    name: frigo-backend
+    runtime: python
+    rootDir: backend
+    plan: free                 # passe à "starter" (~7$/mois) pour éviter la mise en veille
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --workers 1 --threads 8 --timeout 180
+    healthCheckPath: /api/health
+    envVars:
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: GROQ_API_KEY_1
+        sync: false
+      - key: GROQ_API_KEY_2
+        sync: false
+      - key: GROQ_API_KEY_3
+        sync: false
+      - key: GROQ_API_KEY_4
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false

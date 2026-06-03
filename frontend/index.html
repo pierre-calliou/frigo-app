@@ -1072,7 +1072,16 @@ window.addEventListener('DOMContentLoaded', () => {
   if (el && authUser.name) el.textContent = '👤 ' + authUser.name;
 });
 
-function logout() {
+async function logout() {
+  const token = localStorage.getItem('auth_token');
+  try {
+    if (token) {
+      await fetch(API_URL + '/api/auth/logout', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+    }
+  } catch (e) { /* on supprime quand même la session locale */ }
   localStorage.removeItem('auth_token');
   localStorage.removeItem('auth_user');
   window.location.replace('login.html');
@@ -1573,18 +1582,18 @@ function renderFridgeItem(item, idx) {
   const qtyLabel = item.qtyStr ? item.qtyStr : (item.quantity ? item.quantity : item.qty + ' pcs');
   return `
   <div class="fridge-item" id="fitem-${idx}">
-    ${item.image ? `<img class="item-thumb" src="${item.image}" alt="" onerror="this.style.display='none';this.nextSibling.style.display='block'">` : ''}
+    ${item.image ? `<img class="item-thumb" src="${escHtml(item.image)}" alt="" onerror="this.style.display='none';this.nextSibling.style.display='block'">` : ''}
     <div class="item-emoji" style="${item.image ? 'display:none' : ''}">${getEmoji(item)}</div>
     <div class="item-info" style="flex:1;min-width:0">
-      <div class="item-name">${item.name}</div>
-      <div class="item-meta">${item.brand || 'Marque inconnue'} · ${new Date(item.added_at).toLocaleDateString('fr-FR')}</div>
+      <div class="item-name">${escHtml(item.name)}</div>
+      <div class="item-meta">${escHtml(item.brand || 'Marque inconnue')} · ${new Date(item.added_at).toLocaleDateString('fr-FR')}</div>
     </div>
     <div class="item-qty-controls">
       <button class="qty-btn minus" onclick="changeQty(${idx}, -1)" title="Retirer 1">−</button>
-      <span class="qty-display" onclick="openQtyEdit(${idx}, this)" title="Cliquer pour modifier">${qtyLabel}</span>
+      <span class="qty-display" onclick="openQtyEdit(${idx}, this)" title="Cliquer pour modifier">${escHtml(qtyLabel)}</span>
       <button class="qty-btn" onclick="changeQty(${idx}, 1)" title="Ajouter 1">+</button>
     </div>
-    <button class="btn-remove" onclick="removeFromFridge('${item.barcode}')">&#x2715;</button>
+    <button class="btn-remove" onclick="removeFromFridge('${escJs(item.barcode)}')">&#x2715;</button>
   </div>`;
 }
 
@@ -1697,7 +1706,8 @@ function appendChatMessage(role, content) {
   const div = document.createElement('div');
   div.className = 'chat-msg ' + role;
   const avatar = role === 'user' ? '👤' : '🤖';
-  let html = content.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\*(.*?)\*/g, '<em>$1</em>').replace(/\n/g, '<br>');
+  // Échapper d'abord le HTML, puis ne réintroduire que le markdown sûr (gras/italique/saut de ligne)
+  let html = escHtml(content).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\*(.*?)\*/g, '<em>$1</em>').replace(/\n/g, '<br>');
   div.innerHTML = `<div class="chat-avatar">${avatar}</div><div class="chat-bubble">${html}</div>`;
   messages.appendChild(div);
   messages.scrollTop = messages.scrollHeight;
@@ -1814,9 +1824,13 @@ if (_savedRecipes) {
  * La rotation des clés est entièrement gérée par le serveur.
  */
 async function groqFetch(body) {
+  const token = localStorage.getItem('auth_token');
   const res = await fetch(API_URL + '/api/groq', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { 'Authorization': 'Bearer ' + token } : {})
+    },
     credentials: 'include',
     body: JSON.stringify(body)
   });
@@ -1862,7 +1876,7 @@ function updateRecipeFridgeTags() {
     return;
   }
   container.innerHTML = '<div class="fridge-tags">' +
-    fridgeItems.map(i => `<span class="fridge-tag">${i.name}</span>`).join('') +
+    fridgeItems.map(i => `<span class="fridge-tag">${escHtml(i.name)}</span>`).join('') +
     '</div>';
 }
 
@@ -1949,8 +1963,7 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
     try {
       parsed = JSON.parse(jsonStr);
     } catch(parseErr) {
-      // Dernière tentative : réduire au minimum viable
-      console.error('JSON brut:', jsonStr.substring(0, 500));
+      // Réponse IA non parseable — erreur générique, on ne logue pas le contenu brut
       throw new Error('JSON invalide — réessaie');
     }
 
@@ -2001,18 +2014,18 @@ function recipeCardHtml(r, i) {
   return `
     <div class="recipe-card" id="rcard-${i}">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-        <div class="recipe-emoji" style="cursor:pointer" onclick="showRecipeDetail(${i})">${r.emoji}</div>
+        <div class="recipe-emoji" style="cursor:pointer" onclick="showRecipeDetail(${i})">${escHtml(r.emoji)}</div>
         <div style="display:flex;gap:0.4rem;align-items:center;">
           <button title="Ajouter aux favoris" onclick="toggleIAFavorite(${i},this)" id="favbtn-${i}" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.85rem;padding:0.2rem 0.55rem;border-radius:6px;transition:all 0.2s;">⭐</button>
           <button title="Partager dans la communauté" onclick="shareRecipeToCommunity(${i})" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:6px;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent2)';this.style.color='var(--accent2)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">🌍</button>
           <button onclick="deleteRecipe(${i})" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:1rem;padding:0.2rem 0.4rem;border-radius:6px;transition:color 0.2s;" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--muted)'">✕</button>
         </div>
       </div>
-      <div class="recipe-name" style="cursor:pointer" onclick="showRecipeDetail(${i})">${r.name}</div>
-      <div class="recipe-desc" style="cursor:pointer" onclick="showRecipeDetail(${i})">${r.description}</div>
+      <div class="recipe-name" style="cursor:pointer" onclick="showRecipeDetail(${i})">${escHtml(r.name)}</div>
+      <div class="recipe-desc" style="cursor:pointer" onclick="showRecipeDetail(${i})">${escHtml(r.description)}</div>
       <div class="recipe-meta">
-        <span class="recipe-badge badge-time">⏱ ${r.time}</span>
-        <span class="recipe-badge badge-diff">📊 ${r.difficulty}</span>
+        <span class="recipe-badge badge-time">⏱ ${escHtml(r.time)}</span>
+        <span class="recipe-badge badge-diff">📊 ${escHtml(r.difficulty)}</span>
         ${missingCount === 0
           ? '<span class="recipe-badge badge-ok">✅ Tout dispo</span>'
           : `<span class="recipe-badge badge-missing">🛒 ${missingCount} manquant${missingCount > 1 ? 's' : ''}</span>`
@@ -2041,7 +2054,7 @@ function displayRecipes(recipes) {
   const sectionsHtml = sortedCats.map(cat => `
     <div class="recipe-category-section">
       <div class="recipe-category-title">
-        ${CATEGORY_ICONS[cat] || '🍳'} ${cat}
+        ${CATEGORY_ICONS[cat] || '🍳'} ${escHtml(cat)}
         <span class="recipe-category-badge">${byCategory[cat].length}</span>
       </div>
       <div class="recipes-grid">
@@ -2096,13 +2109,13 @@ function showRecipeDetail(index) {
     </div>
     <div class="recipe-detail show">
       <div class="recipe-detail-header">
-        <div class="recipe-detail-emoji">${r.emoji}</div>
+        <div class="recipe-detail-emoji">${escHtml(r.emoji)}</div>
         <div>
-          <div class="recipe-detail-title">${r.name}</div>
-          <div class="recipe-detail-desc">${r.description}</div>
+          <div class="recipe-detail-title">${escHtml(r.name)}</div>
+          <div class="recipe-detail-desc">${escHtml(r.description)}</div>
           <div class="recipe-meta" style="margin-top:0.75rem">
-            <span class="recipe-badge badge-time">⏱ ${r.time}</span>
-            <span class="recipe-badge badge-diff">📊 ${r.difficulty}</span>
+            <span class="recipe-badge badge-time">⏱ ${escHtml(r.time)}</span>
+            <span class="recipe-badge badge-diff">📊 ${escHtml(r.difficulty)}</span>
           </div>
         </div>
       </div>
@@ -2113,8 +2126,8 @@ function showRecipeDetail(index) {
           ${r.ingredients.map(ing => `
             <div class="ingredient-item ${ing.have ? 'have' : 'missing'}">
               <div class="ingredient-dot"></div>
-              <div class="ingredient-name">${ing.name}</div>
-              <div class="ingredient-qty">${ing.quantity}</div>
+              <div class="ingredient-name">${escHtml(ing.name)}</div>
+              <div class="ingredient-qty">${escHtml(ing.quantity)}</div>
               ${!ing.have ? '<div class="missing-label">À acheter</div>' : ''}
             </div>
           `).join('')}
@@ -2127,7 +2140,7 @@ function showRecipeDetail(index) {
           ${r.steps.map((step, i) => `
             <div class="step-item">
               <div class="step-num">${i+1}</div>
-              <div class="step-text">${step}</div>
+              <div class="step-text">${escHtml(step)}</div>
             </div>
           `).join('')}
         </div>
@@ -2296,15 +2309,15 @@ function renderShoppingList() {
 
   container.innerHTML = Object.entries(byRecipe).map(([recipe, items]) => `
     <div class="shopping-section">
-      <div class="shopping-section-title">📋 ${recipe}</div>
+      <div class="shopping-section-title">📋 ${escHtml(recipe)}</div>
       <div class="shopping-list">
         ${items.map(item => `
           <div class="shopping-item ${item.checked ? 'checked' : ''}" id="sitem-${item.id}">
             <div class="shopping-checkbox ${item.checked ? 'done' : ''}" onclick="toggleShoppingItem(${item.id})">
               ${item.checked ? '✓' : ''}
             </div>
-            <div class="shopping-name">${item.name}</div>
-            <div class="shopping-qty ${item.merged ? 'shopping-qty-merged' : ''}" title="${item.merged ? 'Quantité cumulée de plusieurs recettes' : ''}">${item.quantity}${item.merged ? ' ✦' : ''}</div>
+            <div class="shopping-name">${escHtml(item.name)}</div>
+            <div class="shopping-qty ${item.merged ? 'shopping-qty-merged' : ''}" title="${item.merged ? 'Quantité cumulée de plusieurs recettes' : ''}">${escHtml(item.quantity)}${item.merged ? ' ✦' : ''}</div>
             <button class="btn-remove-shopping" onclick="removeShoppingItem(${item.id})">✕</button>
           </div>
         `).join('')}
@@ -2479,13 +2492,13 @@ function renderCommunity() {
     return `
       <div class="community-card" id="ccard-${cr.id}">
         <div class="community-card-header">
-          <div class="community-avatar">${initials}</div>
+          <div class="community-avatar">${escHtml(initials)}</div>
           <div>
             <div class="community-author">${escHtml(cr.author_name)}</div>
             <div class="community-date">${dateStr}</div>
           </div>
         </div>
-        <div style="font-size:2rem;margin-bottom:0.5rem">${r.emoji || '🍳'}</div>
+        <div style="font-size:2rem;margin-bottom:0.5rem">${escHtml(r.emoji || '🍳')}</div>
         <div class="community-recipe-title">${escHtml(r.name)}</div>
         <div class="community-recipe-desc">${escHtml(r.description || '')}</div>
         <div class="community-badges">
@@ -2523,6 +2536,12 @@ function renderCommunity() {
 
 function escHtml(str) {
   return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Échappe une valeur destinée à une chaîne JS dans un attribut HTML (ex: onclick="f('...')").
+// Encode tout caractère sensible en \xNN : sûr à la fois dans l'attribut et dans la chaîne JS.
+function escJs(str) {
+  return String(str==null?'':str).replace(/[\\'"<>&\r\n]/g, c => '\\x' + c.charCodeAt(0).toString(16).padStart(2,'0'));
 }
 
 function toggleComments(id) {
@@ -2603,7 +2622,7 @@ function showCommunityDetail(ci) {
       <button class="btn-back" style="margin-bottom:1.5rem" onclick="loadCommunity()">← Retour</button>
       <div class="recipe-detail show">
         <div class="recipe-detail-header">
-          <div class="recipe-detail-emoji">${r.emoji || '🍳'}</div>
+          <div class="recipe-detail-emoji">${escHtml(r.emoji || '🍳')}</div>
           <div>
             <div class="recipe-detail-title">${escHtml(r.name)}</div>
             <div class="recipe-detail-desc">${escHtml(r.description || '')}</div>
@@ -2803,8 +2822,8 @@ function renderFavorites() {
     const label = fav.type === 'ia' ? '🤖 IA' : '🌍 ' + (fav.author_name || 'Communauté');
     return `
       <div class="fav-card">
-        <div class="fav-star-badge">${label}</div>
-        <div style="font-size:2rem;margin-bottom:0.5rem">${r.emoji || '🍳'}</div>
+        <div class="fav-star-badge">${escHtml(label)}</div>
+        <div style="font-size:2rem;margin-bottom:0.5rem">${escHtml(r.emoji || '🍳')}</div>
         <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.05rem;margin-bottom:0.3rem">${escHtml(r.name)}</div>
         <div style="color:var(--muted);font-size:0.85rem;line-height:1.5;margin-bottom:0.75rem">${escHtml(r.description || '')}</div>
         <div class="recipe-meta" style="margin-bottom:0.75rem">
@@ -2845,7 +2864,7 @@ function showFavDetail(fi) {
       <button class="btn-back" style="margin-bottom:1.5rem" onclick="renderFavorites()">← Retour</button>
       <div class="recipe-detail show">
         <div class="recipe-detail-header">
-          <div class="recipe-detail-emoji">${r.emoji || '🍳'}</div>
+          <div class="recipe-detail-emoji">${escHtml(r.emoji || '🍳')}</div>
           <div>
             <div class="recipe-detail-title">${escHtml(r.name)}</div>
             <div class="recipe-detail-desc">${escHtml(r.description || '')}</div>
@@ -3022,7 +3041,7 @@ function renderJournal() {
         ${todayEntry.homeMeals !== undefined ? ` — 🍽️ <strong>${todayEntry.homeMeals} repas maison</strong>` : ''}
         ${todayEntry.balance >= 0 ? `<br>🥗 Équilibre : <strong>${balanceLabels[todayEntry.balance]}</strong>` : ''}
         ${todayEntry.motivation >= 0 ? ` — 🌡️ Motivation : <strong>${motivLabels[todayEntry.motivation]}</strong>` : ''}
-        ${todayEntry.note ? `<div style="margin-top:0.5rem;color:var(--muted)">"${todayEntry.note}"</div>` : ''}
+        ${todayEntry.note ? `<div style="margin-top:0.5rem;color:var(--muted)">"${escHtml(todayEntry.note)}"</div>` : ''}
       </div>`;
   } else {
     subtitle.textContent = "Réponds en 1 minute pour suivre tes habitudes alimentaires";
@@ -3212,9 +3231,9 @@ function renderStatsTopProducts() {
   const max = sorted[0] ? (sorted[0].qty || 1) : 1;
   el.innerHTML = sorted.map(item => `
     <div class="stats-bar-row">
-      <div class="stats-bar-label" title="${item.name}">${item.emoji || '🍽️'} ${item.name}</div>
+      <div class="stats-bar-label" title="${escHtml(item.name)}">${escHtml(item.emoji || '🍽️')} ${escHtml(item.name)}</div>
       <div class="stats-bar-track"><div class="stats-bar-fill" style="width:${Math.round(((item.qty||1)/max)*100)}%"></div></div>
-      <div class="stats-bar-count">${item.qtyStr || (item.qty || 1) + ' pcs'}</div>
+      <div class="stats-bar-count">${escHtml(item.qtyStr || (item.qty || 1) + ' pcs')}</div>
     </div>`).join('');
 }
 
@@ -3255,7 +3274,7 @@ function renderStatsCategories() {
   const entries = Object.entries(counts).filter(([,v]) => v > 0).sort((a,b) => b[1]-a[1]);
   el.innerHTML = entries.map(([cat, count], i) => `
     <div class="stats-bar-row">
-      <div class="stats-bar-label">${cat}</div>
+      <div class="stats-bar-label">${escHtml(cat)}</div>
       <div class="stats-bar-track"><div class="stats-bar-fill" style="width:${Math.round((count/total)*100)}%;background:${colors[i%colors.length]}"></div></div>
       <div class="stats-bar-count">${count}</div>
     </div>`).join('');
