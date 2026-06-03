@@ -865,16 +865,18 @@ def _rotate_groq_key(reason=""):
         _groq_key_index = (_groq_key_index + 1) % max(len(_GROQ_KEYS), 1)
         print(f"[Groq] Rotation clé {old + 1} → {_groq_key_index + 1} (raison: {reason})")
 
+# Provider IA : Gemini (endpoint compatible OpenAI) en priorité si configuré, sinon Groq.
+_GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+_GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash").strip()
+_GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+
 @app.route("/api/groq", methods=["POST"])
 @limiter.limit("30 per minute")
 def groq_proxy():
-    """Proxy sécurisé vers l'API Groq avec rotation automatique des clés (gérées côté serveur)."""
-    # Authentification requise : empêche l'usage anonyme des clés Groq du serveur.
+    """Proxy IA sécurisé (format compatible OpenAI) : Gemini si GEMINI_API_KEY est défini, sinon Groq."""
+    # Authentification requise : empêche l'usage anonyme des clés IA du serveur.
     if not get_user_by_token(_bearer_token()):
         return jsonify({"error": "Non authentifié"}), 401
-
-    if not _GROQ_KEYS:
-        return jsonify({"error": "Aucune clé Groq configurée sur le serveur"}), 503
 
     body = request.get_json(silent=True)
     if not body:
@@ -887,7 +889,34 @@ def groq_proxy():
     if "messages" not in filtered:
         return jsonify({"error": "Champ 'messages' requis"}), 400
 
-    errors = []
+    # ── Gemini (compatible OpenAI) ──
+    if _GEMINI_API_KEY:
+        filtered["model"] = _GEMINI_MODEL   # on force le modèle Gemini (le front envoie un nom Groq)
+        filtered.pop("stream", None)        # pas de streaming côté front
+        try:
+            payload = _json_mod.dumps(filtered).encode("utf-8")
+            req = _url_req.Request(
+                _GEMINI_URL, data=payload,
+                headers={"Content-Type": "application/json",
+                         "Authorization": "Bearer " + _GEMINI_API_KEY},
+                method="POST",
+            )
+            with _url_req.urlopen(req, timeout=60) as resp:
+                return jsonify(_json_mod.loads(resp.read().decode("utf-8")))
+        except _url_req.HTTPError as e:
+            detail = ""
+            try: detail = e.read().decode("utf-8")[:300]
+            except Exception: pass
+            print(f"[Gemini] HTTP {e.code}: {detail}")
+            return jsonify({"error": "Service IA indisponible"}), 502
+        except Exception as e:
+            print(f"[Gemini] {e}")
+            return jsonify({"error": "Service IA temporairement indisponible"}), 503
+
+    # ── Groq (fallback : rotation des clés) ──
+    if not _GROQ_KEYS:
+        return jsonify({"error": "Aucune clé IA configurée sur le serveur"}), 503
+
     for attempt in range(len(_GROQ_KEYS)):
         key = _get_groq_key()
         try:
