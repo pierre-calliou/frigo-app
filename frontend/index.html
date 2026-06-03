@@ -1037,7 +1037,7 @@
     <div class="settings-card">
       <div class="settings-card-title">👤 Mon compte</div>
       <div class="settings-card-sub" id="settingsUserInfo"></div>
-      <button class="btn-scan" style="margin-top:1rem;padding:0.65rem 1.25rem;font-size:0.875rem;" onclick="logout()">🚪 Se déconnecter</button>
+      <button id="settingsLogoutBtn" class="btn-scan" style="margin-top:1rem;padding:0.65rem 1.25rem;font-size:0.875rem;" onclick="logout()">🚪 Se déconnecter</button>
     </div>
 
     <div class="settings-card">
@@ -1066,10 +1066,18 @@ if (!token || token === 'undefined' || token === 'null' || token === '') {
 
 const authUser = JSON.parse(localStorage.getItem('auth_user') || '{}');
 const userKey = (k) => (authUser.email || 'guest') + '_' + k;
+const isGuest = token === 'guest' || authUser.identifiant === 'guest';
 
 window.addEventListener('DOMContentLoaded', () => {
   const el = document.getElementById('navUsername');
   if (el && authUser.name) el.textContent = '👤 ' + authUser.name;
+  // En mode invité, les boutons "Déconnexion" deviennent "Se connecter"
+  if (isGuest) {
+    const navBtn = document.querySelector('.nav-logout');
+    if (navBtn) navBtn.textContent = 'Se connecter';
+    const setBtn = document.getElementById('settingsLogoutBtn');
+    if (setBtn) setBtn.textContent = '🔑 Se connecter';
+  }
 });
 
 async function logout() {
@@ -1126,7 +1134,7 @@ function buildMobileMenu() {
   if (!menu) return;
   menu.innerHTML = pages.map(name =>
     `<button class="nav-link" onclick="showPage('${name}',this);closeMenu()">${NAV_LABELS[name]}</button>`
-  ).join('') + `<button class="nav-link" onclick="logout()" style="color:var(--danger);margin-top:0.5rem;border-top:1px solid var(--border);padding-top:1rem;">🚪 Se déconnecter</button>`;
+  ).join('') + `<button class="nav-link" onclick="logout()" style="color:var(--danger);margin-top:0.5rem;border-top:1px solid var(--border);padding-top:1rem;">${isGuest ? '🔑 Se connecter' : '🚪 Se déconnecter'}</button>`;
 }
 
 function showPage(name, btn) {
