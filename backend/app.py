@@ -865,10 +865,44 @@ def _rotate_groq_key(reason=""):
         _groq_key_index = (_groq_key_index + 1) % max(len(_GROQ_KEYS), 1)
         print(f"[Groq] Rotation clé {old + 1} → {_groq_key_index + 1} (raison: {reason})")
 
-# Provider IA : Gemini (endpoint compatible OpenAI) en priorité si configuré, sinon Groq.
+# Provider IA : Gemini (API native generateContent) en priorité si configuré, sinon Groq.
+# On utilise l'API native (header x-goog-api-key) car les clés "AQ." (2026) échouent sur l'endpoint OpenAI-compat.
 _GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 _GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash").strip()
-_GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+
+def _to_gemini_request(filtered):
+    """OpenAI (messages) -> requête Gemini native (contents + systemInstruction + generationConfig)."""
+    contents, system_parts = [], []
+    for m in filtered.get("messages", []):
+        if not isinstance(m, dict):
+            continue
+        text = m.get("content")
+        text = "" if text is None else (text if isinstance(text, str) else str(text))
+        if m.get("role") == "system":
+            system_parts.append(text)
+        else:
+            contents.append({"role": "model" if m.get("role") == "assistant" else "user",
+                             "parts": [{"text": text}]})
+    gen_cfg = {}
+    if "temperature" in filtered: gen_cfg["temperature"] = filtered["temperature"]
+    if "max_tokens" in filtered:  gen_cfg["maxOutputTokens"] = filtered["max_tokens"]
+    if "top_p" in filtered:       gen_cfg["topP"] = filtered["top_p"]
+    req = {"contents": contents}
+    if system_parts: req["systemInstruction"] = {"parts": [{"text": "\n".join(system_parts)}]}
+    if gen_cfg:      req["generationConfig"] = gen_cfg
+    return req
+
+def _from_gemini_response(data):
+    """Réponse Gemini native -> forme OpenAI (choices[0].message.content), pour ne pas toucher au frontend."""
+    text = ""
+    try:
+        cands = data.get("candidates", [])
+        if cands:
+            parts = cands[0].get("content", {}).get("parts", [])
+            text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
+    except Exception:
+        text = ""
+    return {"choices": [{"message": {"role": "assistant", "content": text}, "finish_reason": "stop"}]}
 
 @app.route("/api/groq", methods=["POST"])
 @limiter.limit("30 per minute")
@@ -889,20 +923,21 @@ def groq_proxy():
     if "messages" not in filtered:
         return jsonify({"error": "Champ 'messages' requis"}), 400
 
-    # ── Gemini (compatible OpenAI) ──
+    # ── Gemini (API native generateContent) ──
     if _GEMINI_API_KEY:
-        filtered["model"] = _GEMINI_MODEL   # on force le modèle Gemini (le front envoie un nom Groq)
-        filtered.pop("stream", None)        # pas de streaming côté front
         try:
-            payload = _json_mod.dumps(filtered).encode("utf-8")
+            payload = _json_mod.dumps(_to_gemini_request(filtered)).encode("utf-8")
+            url = ("https://generativelanguage.googleapis.com/v1beta/models/"
+                   + _GEMINI_MODEL + ":generateContent")
             req = _url_req.Request(
-                _GEMINI_URL, data=payload,
+                url, data=payload,
                 headers={"Content-Type": "application/json",
-                         "Authorization": "Bearer " + _GEMINI_API_KEY},
+                         "x-goog-api-key": _GEMINI_API_KEY},
                 method="POST",
             )
             with _url_req.urlopen(req, timeout=60) as resp:
-                return jsonify(_json_mod.loads(resp.read().decode("utf-8")))
+                data = _json_mod.loads(resp.read().decode("utf-8"))
+            return jsonify(_from_gemini_response(data))
         except _url_req.HTTPError as e:
             detail = ""
             try: detail = e.read().decode("utf-8")[:300]
