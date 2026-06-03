@@ -910,14 +910,15 @@ def _from_gemini_response(data):
         pass
     return {"choices": [{"message": {"role": "assistant", "content": text}, "finish_reason": finish}]}
 
-@app.route("/api/groq", methods=["POST"])
-@limiter.limit("30 per minute")
-def groq_proxy():
-    """Proxy IA sécurisé (format compatible OpenAI) : Gemini si GEMINI_API_KEY est défini, sinon Groq."""
-    # Authentification requise : empêche l'usage anonyme des clés IA du serveur.
-    if not get_user_by_token(_bearer_token()):
-        return jsonify({"error": "Non authentifié"}), 401
+def _ai_rate_limit():
+    # Invités (non connectés) : limite stricte par IP. Membres connectés : plus généreux.
+    return "30 per minute" if get_user_by_token(_bearer_token()) else "5 per minute"
 
+@app.route("/api/groq", methods=["POST"])
+@limiter.limit(_ai_rate_limit)
+def groq_proxy():
+    """Proxy IA (compatible OpenAI) : Gemini si GEMINI_API_KEY défini, sinon Groq.
+    Accessible aux invités, mais rate-limité par IP (plus strict si non connecté)."""
     body = request.get_json(silent=True)
     if not body:
         return jsonify({"error": "Corps JSON manquant"}), 400
