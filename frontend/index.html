@@ -443,6 +443,8 @@
     .community-comments { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
     .community-comment { background: var(--surface2); border-radius: 10px; padding: 0.6rem 0.9rem; font-size: 0.85rem; }
     .community-comment strong { color: var(--accent); font-size: 0.8rem; }
+    .comment-delete-btn { background: none; border: none; cursor: pointer; font-size: 0.8rem; opacity: 0.5; padding: 0; line-height: 1; transition: opacity 0.2s; flex-shrink: 0; }
+    .comment-delete-btn:hover { opacity: 1; }
     .community-comment-text { color: var(--text); margin-top: 0.15rem; }
     .community-comment-input { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
     .community-comment-input input { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 0.55rem 0.9rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.85rem; outline: none; transition: border 0.2s; }
@@ -2491,8 +2493,11 @@ function renderCommunity() {
     const dateStr = new Date(cr.created_at).toLocaleDateString('fr-FR', {day:'numeric',month:'short',year:'numeric'});
     const commentsHtml = cr.comments.length > 0
       ? cr.comments.map(c => `
-          <div class="community-comment">
-            <strong>${escHtml(c.author_name)}</strong>
+          <div class="community-comment" id="comment-${escHtml(c.id)}">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem">
+              <strong>${escHtml(c.author_name)}</strong>
+              ${c.author === me ? `<button class="comment-delete-btn" onclick="deleteComment('${escHtml(cr.id)}','${escHtml(c.id)}',${ci})" title="Supprimer">🗑️</button>` : ''}
+            </div>
             <div class="community-comment-text">${escHtml(c.text)}</div>
           </div>`).join('')
       : '';
@@ -2590,6 +2595,25 @@ async function submitComment(recipeId, ci) {
       renderCommunity();
       // Réouvrir les commentaires
       setTimeout(() => toggleComments(recipeId), 50);
+    }
+  } catch(e) { showToast('Erreur réseau', 'error'); }
+}
+
+async function deleteComment(recipeId, commentId, ci) {
+  if (!confirm('Supprimer ce commentaire ?')) return;
+  const token = localStorage.getItem('auth_token');
+  try {
+    const res = await fetch(API_URL + '/api/community/' + recipeId + '/comment/' + commentId, {
+      method: 'DELETE',
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    const data = await res.json();
+    if (data.success) {
+      communityRecipes[ci].comments = communityRecipes[ci].comments.filter(c => c.id !== commentId);
+      renderCommunity();
+      setTimeout(() => toggleComments(recipeId), 50);
+    } else {
+      showToast(data.error || 'Erreur', 'error');
     }
   } catch(e) { showToast('Erreur réseau', 'error'); }
 }
