@@ -407,6 +407,84 @@ def logout():
     return jsonify({"success": True})
 
 
+
+
+@app.route("/api/auth/google", methods=["POST"])
+def google_auth():
+    """Connexion / inscription via Google OAuth (access_token côté client)."""
+    import urllib.request as _ureq
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "error": "Requête invalide"}), 400
+
+    access_token = data.get("access_token", "")
+    email_raw    = data.get("email", "")
+    name_raw     = data.get("name", "")
+    google_id    = data.get("google_id", "")
+
+    if not isinstance(access_token, str) or not isinstance(email_raw, str):
+        return jsonify({"success": False, "error": "Données invalides"}), 400
+
+    # Vérification du token Google auprès de l'API Google
+    try:
+        req = _ureq.Request(
+            "https://www.googleapis.com/oauth2/v3/userinfo",
+            headers={"Authorization": "Bearer " + access_token}
+        )
+        with _ureq.urlopen(req, timeout=5) as resp:
+            profile = json.loads(resp.read().decode())
+    except Exception:
+        return jsonify({"success": False, "error": "Token Google invalide ou expiré"}), 401
+
+    # L'email vérifié par Google est la source de vérité
+    email = (profile.get("email") or email_raw).strip().lower()
+    name  = (profile.get("name") or profile.get("given_name") or name_raw or email.split("@")[0]).strip()
+    if not email:
+        return jsonify({"success": False, "error": "Email introuvable"}), 400
+
+    # Sanitize : username = "google_" + email (max 50 chars)
+    username = ("google_" + email)[:50]
+
+    with cache_lock:
+        existing = cache["users"].get(username)
+
+    if not existing:
+        # Création automatique du compte Google
+        user_id  = str(uuid.uuid4())
+        token    = str(uuid.uuid4())
+        now      = datetime.now().isoformat()
+        pw_hash  = hash_password(str(uuid.uuid4()))  # mot de passe aléatoire, inutilisable
+        try:
+            db_write([
+                ("INSERT INTO users (id,username,name,password_hash,created_at) VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                    (user_id, username, name, pw_hash, now)),
+                ("INSERT INTO user_data (username) VALUES (%s) ON CONFLICT DO NOTHING", (username,)),
+                ("INSERT INTO sessions (token,username,created_at) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
+                    (token, username, now)),
+            ])
+        except Exception:
+            return jsonify({"success": False, "error": "Base de données indisponible, réessaie"}), 503
+        with cache_lock:
+            cache["users"][username] = {"id": user_id, "username": username, "name": name,
+                                        "password_hash": pw_hash, "created_at": now}
+            cache["sessions"][token] = {"username": username, "created_at": now}
+            cache["user_data"][username] = {"fridge_items": [], "shopping_list": [], "recipes": [], "settings": {}}
+            save_cache(cache)
+    else:
+        # Connexion au compte Google existant
+        token = str(uuid.uuid4())
+        now   = datetime.now().isoformat()
+        try:
+            db_write([("INSERT INTO sessions (token,username,created_at) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
+                       (token, username, now))])
+        except Exception:
+            return jsonify({"success": False, "error": "Base de données indisponible, réessaie"}), 503
+        with cache_lock:
+            cache["sessions"][token] = {"username": username, "created_at": now}
+            save_cache(cache)
+
+    return jsonify({"success": True, "token": token, "user": {"email": username, "name": name}})
+
 @app.route("/api/auth/me", methods=["GET"])
 def me():
     user = get_user_by_token(_bearer_token())
