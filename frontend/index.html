@@ -1754,6 +1754,7 @@ function executeChatShoppingAction(action) {
     let added = 0;
     action.items.forEach(item => {
       const exists = shoppingList.find(i => i.name.toLowerCase() === item.name.toLowerCase());
+      if (item.name.toLowerCase().includes('agathe')) { if (typeof playAgatheEasterEgg === 'function') playAgatheEasterEgg(); return; }
       if (!exists) {
         shoppingList.push({ id: Date.now() + Math.random(), name: item.name, quantity: item.quantity || '1', recipe: 'IA', checked: false });
         added++;
@@ -2259,6 +2260,7 @@ function addToShoppingList(ingredients, recipeName) {
       // Si unités incompatibles → on laisse l'existant, pas de doublon quand même
       added++; // on compte quand même comme "traité"
     } else {
+      if (ingName.toLowerCase().includes('agathe')) { if (typeof playAgatheEasterEgg === 'function') playAgatheEasterEgg(); return; }
       shoppingList.push({
         id: Date.now() + Math.random(),
         name: ingName,
@@ -2281,6 +2283,14 @@ function addManualShoppingItem() {
   const unitEl = document.getElementById('shoppingAddUnit');
   const name = (nameEl ? nameEl.value : '').trim();
   if (!name) { showToast('Entre un nom de produit', 'error'); return; }
+
+  // 🥚 Easter egg Agathe - bloquer immédiatement
+  if (name.toLowerCase().includes('agathe')) {
+    if (typeof playAgatheEasterEgg === 'function') playAgatheEasterEgg();
+    if (nameEl) nameEl.value = '';
+    if (qtyEl) qtyEl.value = '';
+    return;
+  }
   const qtyNum = qtyEl ? parseFloat(qtyEl.value) || 1 : 1;
   const unit = unitEl ? unitEl.value : 'pcs';
   const qtyStr = formatShoppingQty(qtyNum, unit) || String(qtyNum);
@@ -2299,15 +2309,12 @@ function addManualShoppingItem() {
         exists.merged = true;
       }
     }
+    if (name.toLowerCase().includes('agathe')) { if (typeof playAgatheEasterEgg === 'function') playAgatheEasterEgg(); if (nameEl) nameEl.value=''; if (qtyEl) qtyEl.value=''; return; }
     showToast('Quantité mise à jour pour ' + name + ' !', 'success');
   } else {
+    if (name.toLowerCase().includes('agathe')) { if (typeof playAgatheEasterEgg === 'function') playAgatheEasterEgg(); if (nameEl) nameEl.value=''; if (qtyEl) qtyEl.value=''; return; }
     shoppingList.push({ id: Date.now() + Math.random(), name, quantity: qtyStr, recipe: 'Manuel', checked: false, merged: false });
     showToast('➕ ' + name + ' ajouté !', 'success');
-  }
-
-  // 🥚 Easter egg Agathe
-  if (name.toLowerCase().includes('agathe')) {
-    if (typeof playAgatheEasterEgg === 'function') playAgatheEasterEgg();
   }
 
   saveShoppingList();
