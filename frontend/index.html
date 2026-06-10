@@ -543,6 +543,7 @@
   </style>
   <script src="easter.js"></script>
   <script src="agathe.js"></script>
+  <script src="burnout.js"></script>
 </head>
 <body>
 
@@ -2287,6 +2288,14 @@ function addManualShoppingItem() {
   // 🥚 Easter egg Agathe - bloquer immédiatement
   if (name.toLowerCase().includes('agathe')) {
     if (typeof playAgatheEasterEgg === 'function') playAgatheEasterEgg();
+    if (nameEl) nameEl.value = '';
+    if (qtyEl) qtyEl.value = '';
+    return;
+  }
+
+  // 🥚 Easter egg Burnout
+  if (name.toLowerCase().includes('burn out') || name.toLowerCase().includes('burnout')) {
+    if (typeof playBurnoutEasterEgg === 'function') playBurnoutEasterEgg();
     if (nameEl) nameEl.value = '';
     if (qtyEl) qtyEl.value = '';
     return;
