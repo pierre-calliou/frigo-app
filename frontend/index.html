@@ -2296,6 +2296,7 @@ function addManualShoppingItem() {
   // 🥚 Easter egg Burnout
   if (name.toLowerCase().includes('burn out') || name.toLowerCase().includes('burnout')) {
     if (typeof playBurnoutEasterEgg === 'function') playBurnoutEasterEgg();
+    showToast("C'est horrible hein ! 😬🔥", 'error');
     if (nameEl) nameEl.value = '';
     if (qtyEl) qtyEl.value = '';
     return;
