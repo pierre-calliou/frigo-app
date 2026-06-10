@@ -542,6 +542,7 @@
     }
   </style>
   <script src="easter.js"></script>
+  <script src="agathe.js"></script>
 </head>
 <body>
 
@@ -1405,7 +1406,7 @@ async function lookupBarcode() {
   if (barcode === '123456789') {
     document.getElementById('barcodeInput').value = '';
     if (typeof playEasterEgg === 'function') playEasterEgg();
-    showToast('🎵 Revive Food... 🥚', 'success');
+    showToast('🎵 Frigo qui expire... 🥚', 'success');
     return;
   }
 
@@ -2302,6 +2303,11 @@ function addManualShoppingItem() {
   } else {
     shoppingList.push({ id: Date.now() + Math.random(), name, quantity: qtyStr, recipe: 'Manuel', checked: false, merged: false });
     showToast('➕ ' + name + ' ajouté !', 'success');
+  }
+
+  // 🥚 Easter egg Agathe
+  if (name.toLowerCase().includes('agathe')) {
+    if (typeof playAgatheEasterEgg === 'function') playAgatheEasterEgg();
   }
 
   saveShoppingList();
