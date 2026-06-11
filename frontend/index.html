@@ -219,6 +219,17 @@
 
     .btn-remove { background: none; border: none; cursor: pointer; color: var(--muted); font-size: 1rem; padding: 0.2rem 0.4rem; border-radius: 6px; transition: color 0.2s; flex-shrink: 0; }
     .btn-remove:hover { color: var(--danger); }
+
+    /* ── Dates de péremption ── */
+    .expiry-badge { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.7rem; font-weight: 600; padding: 0.15rem 0.45rem; border-radius: 100px; }
+    .expiry-ok     { background: rgba(74,222,128,0.15); color: #4ade80; }
+    .expiry-soon   { background: rgba(251,191,36,0.15);  color: #fbbf24; }
+    .expiry-today  { background: rgba(251,146,60,0.2);   color: #fb923c; }
+    .expiry-expired{ background: rgba(248,113,113,0.2);  color: #f87171; }
+    .fridge-item.expired { border-color: rgba(248,113,113,0.35); }
+    .fridge-item.expiring-soon { border-color: rgba(251,191,36,0.35); }
+    .expiry-stat   { background: rgba(248,113,113,0.12); border-color: rgba(248,113,113,0.3); }
+    .expiry-stat .num { color: #f87171; }
     .empty-fridge { text-align: center; padding: 4rem 2rem; color: var(--muted); }
     .empty-fridge .icon { font-size: 3rem; opacity: 0.4; margin-bottom: 1rem; }
 
@@ -732,6 +743,10 @@
           <div class="emoji-grid" id="emojiGrid">
             🥛🧀🥚🥩🐟🥦🥕🍅🍎🍋🍌🍇🥑🧅🧄🌽🥔🍞🧈🫙🥫🍫🍪🌿🫐🍓🍊🥝
           </div>
+        </div>
+        <div class="form-row">
+          <div class="form-label">Date de péremption (optionnel)</div>
+          <input class="form-input" id="manualExpiry" type="date" />
         </div>
         <button class="btn-add-manual" onclick="addManualProduct()">❄️ Ajouter au frigo</button>
       </div>
@@ -1515,6 +1530,7 @@ function addManualProduct() {
   const qty = qtyNum ? (qtyUnit ? qtyNum + ' ' + qtyUnit : qtyNum + ' pcs') : '';
   const brand = document.getElementById('manualBrand').value.trim();
 
+  const expiry = document.getElementById('manualExpiry').value || '';
   const product = {
     barcode: 'manual_' + Date.now(),
     name: name,
@@ -1524,7 +1540,8 @@ function addManualProduct() {
     categories: '',
     nutriscore: '',
     emoji: selectedEmoji,
-    manual: true
+    manual: true,
+    expiry_date: expiry
   };
 
   const existing = fridgeItems.find(i => i.name.toLowerCase() === name.toLowerCase());
@@ -1543,6 +1560,7 @@ function addManualProduct() {
   document.getElementById('manualQtyNum').value = '';
   document.getElementById('manualQtyUnit').value = '';
   document.getElementById('manualBrand').value = '';
+  document.getElementById('manualExpiry').value = '';
   document.getElementById('manualForm').classList.remove('show');
 }
 
@@ -1599,15 +1617,55 @@ function getEmoji(item) {
   return '🛒';
 }
 
+
+// ── Péremption ──────────────────────────────────────────────────────────────
+function getExpiryInfo(item) {
+  if (!item.expiry_date) return null;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const exp   = new Date(item.expiry_date); exp.setHours(0,0,0,0);
+  const diff  = Math.round((exp - today) / 86400000); // jours
+  return { diff, date: exp };
+}
+
+function renderExpiryBadge(item) {
+  const info = getExpiryInfo(item);
+  if (!info) return '';
+  const { diff } = info;
+  const dateStr = new Date(item.expiry_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  if (diff < 0)  return `<span class="expiry-badge expiry-expired">🔴 Expiré (${dateStr})</span>`;
+  if (diff === 0) return `<span class="expiry-badge expiry-today">🟠 Expire aujourd'hui</span>`;
+  if (diff <= 3) return `<span class="expiry-badge expiry-soon">🟡 J-${diff} (${dateStr})</span>`;
+  return `<span class="expiry-badge expiry-ok">🟢 ${dateStr}</span>`;
+}
+
+function getItemExpiryClass(item) {
+  const info = getExpiryInfo(item);
+  if (!info) return '';
+  if (info.diff < 0) return 'expired';
+  if (info.diff <= 3) return 'expiring-soon';
+  return '';
+}
+
+function sortedFridgeItems(items) {
+  return [...items].sort((a, b) => {
+    const ai = getExpiryInfo(a), bi = getExpiryInfo(b);
+    if (!ai && !bi) return 0;
+    if (!ai) return 1;
+    if (!bi) return -1;
+    return ai.diff - bi.diff;
+  });
+}
+
 function renderFridgeItem(item, idx) {
   const qtyLabel = item.qtyStr ? item.qtyStr : (item.quantity ? item.quantity : item.qty + ' pcs');
   return `
-  <div class="fridge-item" id="fitem-${idx}">
+  <div class="fridge-item ${getItemExpiryClass(item)}" id="fitem-${idx}">
     ${item.image ? `<img class="item-thumb" src="${escHtml(item.image)}" alt="" onerror="this.style.display='none';this.nextSibling.style.display='block'">` : ''}
     <div class="item-emoji" style="${item.image ? 'display:none' : ''}">${getEmoji(item)}</div>
     <div class="item-info" style="flex:1;min-width:0">
       <div class="item-name">${escHtml(item.name)}</div>
       <div class="item-meta">${escHtml(item.brand || 'Marque inconnue')} · ${new Date(item.added_at).toLocaleDateString('fr-FR')}</div>
+      ${renderExpiryBadge(item) ? '<div style="margin-top:0.25rem">' + renderExpiryBadge(item) + '</div>' : ''}
     </div>
     <div class="item-qty-controls">
       <button class="qty-btn minus" onclick="changeQty(${idx}, -1)" title="Retirer 1">−</button>
@@ -1627,7 +1685,8 @@ function renderFridge() {
   if (n === 0) {
     list.innerHTML = '<div class="empty-fridge"><div class="icon">🧊</div><p>Ton frigo est vide.<br/>Commence à scanner !</p></div>';
   } else {
-    list.innerHTML = fridgeItems.map((item, idx) => renderFridgeItem(item, idx)).join('');
+    const sorted = sortedFridgeItems(fridgeItems);
+    list.innerHTML = sorted.map((item) => renderFridgeItem(item, fridgeItems.indexOf(item))).join('');
   }
   renderFrigoPage();
 }
@@ -1651,7 +1710,8 @@ function renderFrigoPage() {
       <div class="frigo-stat-card"><div class="num">${n}</div><div class="lbl">Produits</div></div>
       <div class="frigo-stat-card"><div class="num">${total}</div><div class="lbl">Quantité totale</div></div>
       <div class="frigo-stat-card"><div class="num">${cats}</div><div class="lbl">Catégories</div></div>
-      <div class="frigo-stat-card"><div class="num">${recent}</div><div class="lbl">Ajoutés cette semaine</div></div>`;
+      <div class="frigo-stat-card"><div class="num">${recent}</div><div class="lbl">Ajoutés cette semaine</div></div>
+      <div class="frigo-stat-card expiry-stat"><div class="num">${fridgeItems.filter(i => { const inf = getExpiryInfo(i); return inf && inf.diff <= 3; }).length}</div><div class="lbl">Périment bientôt</div></div>\`;
   }
   if (items.length === 0) {
     list.innerHTML = query
