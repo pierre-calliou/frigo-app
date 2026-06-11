@@ -1713,7 +1713,7 @@ function renderFrigoPage() {
       <div class="frigo-stat-card"><div class="num">${total}</div><div class="lbl">Quantité totale</div></div>
       <div class="frigo-stat-card"><div class="num">${cats}</div><div class="lbl">Catégories</div></div>
       <div class="frigo-stat-card"><div class="num">${recent}</div><div class="lbl">Ajoutés cette semaine</div></div>
-      <div class="frigo-stat-card expiry-stat"><div class="num">${fridgeItems.filter(i => { const inf = getExpiryInfo(i); return inf && inf.diff <= 3; }).length}</div><div class="lbl">Périment bientôt</div></div>\`;
+      <div class="frigo-stat-card expiry-stat"><div class="num">${fridgeItems.filter(i => { const inf = getExpiryInfo(i); return inf && inf.diff <= 3; }).length}</div><div class="lbl">Périment bientôt</div></div>`;
   }
   if (items.length === 0) {
     list.innerHTML = query
