@@ -1660,19 +1660,27 @@ function sortedFridgeItems(items) {
 
 function renderFridgeItem(item, idx) {
   const qtyLabel = item.qtyStr ? item.qtyStr : (item.quantity ? item.quantity : item.qty + ' pcs');
+  const addedStr = new Date(item.added_at).toLocaleDateString('fr-FR');
+  const expiryStr = item.expiry_date
+    ? '· 🗓️ Péremption : ' + new Date(item.expiry_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
+    : '';
   return `
   <div class="fridge-item ${getItemExpiryClass(item)}" id="fitem-${idx}">
     ${item.image ? `<img class="item-thumb" src="${escHtml(item.image)}" alt="" onerror="this.style.display='none';this.nextSibling.style.display='block'">` : ''}
     <div class="item-emoji" style="${item.image ? 'display:none' : ''}">${getEmoji(item)}</div>
     <div class="item-info" style="flex:1;min-width:0">
       <div class="item-name">${escHtml(item.name)}</div>
-      <div class="item-meta">${escHtml(item.brand || 'Marque inconnue')} · ${new Date(item.added_at).toLocaleDateString('fr-FR')}</div>
+      <div class="item-meta">${escHtml(item.brand || 'Marque inconnue')} · Ajouté le ${addedStr}</div>
+      ${expiryStr ? `<div class="item-meta" style="margin-top:2px;color:var(--muted)">${expiryStr}</div>` : ''}
       ${renderExpiryBadge(item)}
     </div>
-    <div class="item-qty-controls">
-      <button class="qty-btn minus" onclick="changeQty(${idx}, -1)" title="Retirer 1">−</button>
-      <span class="qty-display" onclick="openQtyEdit(${idx}, this)" title="Cliquer pour modifier">${escHtml(qtyLabel)}</span>
-      <button class="qty-btn" onclick="changeQty(${idx}, 1)" title="Ajouter 1">+</button>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.35rem">
+      <div class="item-qty-controls">
+        <button class="qty-btn minus" onclick="changeQty(${idx}, -1)" title="Retirer 1">−</button>
+        <span class="qty-display" onclick="openQtyEdit(${idx}, this)" title="Cliquer pour modifier">${escHtml(qtyLabel)}</span>
+        <button class="qty-btn" onclick="changeQty(${idx}, 1)" title="Ajouter 1">+</button>
+      </div>
+      <button onclick="openUseItem(${idx}, this)" style="background:rgba(74,222,128,0.12);border:1px solid rgba(74,222,128,0.25);color:var(--primary,#4ade80);border-radius:8px;padding:0.2rem 0.6rem;font-size:0.72rem;cursor:pointer;white-space:nowrap;">✅ Utiliser</button>
     </div>
     <button class="btn-remove" onclick="removeFromFridge('${escJs(item.barcode)}')">&#x2715;</button>
   </div>`;
@@ -3118,6 +3126,70 @@ function applyQtyEdit(idx) {
   renderFridge();
   showToast('Quantité mise à jour', 'success');
 }
+
+let _usePopupOpen = null;
+
+function openUseItem(idx, el) {
+  if (_usePopupOpen) { _usePopupOpen.remove(); _usePopupOpen = null; }
+  const item = fridgeItems[idx];
+  if (!item) return;
+  const { num, unit } = parseQty(item.qtyStr || item.quantity || String(item.qty || 1));
+
+  const popup = document.createElement('div');
+  popup.className = 'qty-edit-popup';
+  popup.innerHTML = `
+    <div style="font-size:0.8rem;font-weight:600;margin-bottom:0.4rem;color:var(--text)">Quantité utilisée</div>
+    <input type="number" id="useItemNum" value="${num}" min="0.1" step="0.1" style="width:65px" />
+    <select id="useItemUnit">
+      ${QTY_UNITS.map(u => `<option value="${u}" ${u === unit ? 'selected' : ''}>${u}</option>`).join('')}
+    </select>
+    <button onclick="applyUseItem(${idx})">OK</button>`;
+
+  const rect = el.getBoundingClientRect();
+  popup.style.position = 'fixed';
+  popup.style.top = (rect.bottom + 6) + 'px';
+  const popupWidth = 230;
+  const leftPos = Math.max(8, Math.min(rect.right - popupWidth, window.innerWidth - popupWidth - 8));
+  popup.style.left = leftPos + 'px';
+  document.body.appendChild(popup);
+  _usePopupOpen = popup;
+  popup.querySelector('#useItemNum').focus();
+  popup.querySelector('#useItemNum').select();
+
+  setTimeout(() => {
+    document.addEventListener('click', function closeUse(e) {
+      if (_usePopupOpen && !_usePopupOpen.contains(e.target) && !el.contains(e.target)) {
+        _usePopupOpen.remove(); _usePopupOpen = null;
+        document.removeEventListener('click', closeUse);
+      }
+    });
+  }, 50);
+}
+
+function applyUseItem(idx) {
+  const item = fridgeItems[idx];
+  if (!item) return;
+  const usedNum = parseFloat(document.getElementById('useItemNum').value) || 0;
+  const usedUnit = document.getElementById('useItemUnit').value;
+  if (usedNum <= 0) { showToast('Quantité invalide', 'error'); return; }
+
+  const { num: currentNum, unit: currentUnit } = parseQty(item.qtyStr || item.quantity || String(item.qty || 1));
+  const remaining = Math.round((currentNum - usedNum) * 10) / 10;
+
+  if (_usePopupOpen) { _usePopupOpen.remove(); _usePopupOpen = null; }
+
+  if (remaining <= 0) {
+    removeFromFridge(item.barcode);
+    showToast(`✅ ${item.name} entièrement utilisé et retiré du frigo`, 'success');
+  } else {
+    item.qtyStr = formatQty(remaining, currentUnit);
+    item.qty = Math.round(remaining);
+    saveFridge();
+    renderFridge();
+    showToast(`✅ ${formatQty(usedNum, usedUnit)} utilisé · Reste : ${item.qtyStr}`, 'success');
+  }
+}
+
 
 // ============================
 // STATISTIQUES
