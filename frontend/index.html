@@ -7,7 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥦</text></svg>" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#4ade80" />
-  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" "mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="ReviveFood" />
@@ -1634,7 +1634,7 @@ function renderExpiryBadge(item) {
   const dateStr = new Date(item.expiry_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
   let badge;
   if (diff < 0)   badge = '<span class="expiry-badge expiry-expired">🔴 Expiré (' + dateStr + ')</span>';
-  else if (diff === 0) badge = '<span class="expiry-badge expiry-today">🟠 Expire aujourd\'hui</span>';
+  else if (diff === 0) badge = '<span class="expiry-badge expiry-today">🟠 Expire aujourd&#39;hui</span>';
   else if (diff <= 3)  badge = '<span class="expiry-badge expiry-soon">🟡 J-' + diff + ' (' + dateStr + ')</span>';
   else                 badge = '<span class="expiry-badge expiry-ok">🟢 ' + dateStr + '</span>';
   return '<div style="margin-top:0.25rem">' + badge + '</div>';
