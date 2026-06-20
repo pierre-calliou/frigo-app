@@ -2,196 +2,377 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-import os
 import json
+import os
+import re
+import time
 import uuid
-import threading
-from datetime import datetime
+from datetime import datetime, timedelta
 import pg8000
+import threading
 import bcrypt
-import urllib.request
 
 app = Flask(__name__)
 
 # ─────────────────────────────────────────────
-# CORS (FIX PRODUCTION VERCEL)
+# CORS — restreint aux origines autorisées
 # ─────────────────────────────────────────────
-CORS(
-    app,
-    origins=[
-        "https://frigo-intelligent.vercel.app",
-        "http://localhost:3000"
-    ],
-    supports_credentials=True,
-    allow_headers=["Content-Type", "Authorization"],
-    methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+_ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "").split(",")
+_ALLOWED_ORIGINS = [o.strip() for o in _ALLOWED_ORIGINS if o.strip()]
+
+if not _ALLOWED_ORIGINS:
+    _ALLOWED_ORIGINS = ["http://localhost:3000", "http://localhost:5000"]
+
+CORS(app, origins=_ALLOWED_ORIGINS, supports_credentials=True)
+
+# ─────────────────────────────────────────────
+# RATE LIMITING
+# ─────────────────────────────────────────────
+limiter = Limiter(
+    key_func=get_remote_address,
+    app=app,
+    default_limits=[],
+    storage_uri="memory://",
 )
 
-# ─────────────────────────────────────────────
-# RATE LIMIT
-# ─────────────────────────────────────────────
-limiter = Limiter(app=app, key_func=get_remote_address, storage_uri="memory://")
-
 @app.errorhandler(429)
-def ratelimit(e):
-    return jsonify({"error": "Too many requests"}), 429
+def _ratelimit_handler(e):
+    return jsonify({"success": False, "error": "Trop de tentatives, réessayez dans une minute."}), 429
+
 
 # ─────────────────────────────────────────────
-# GLOBAL OPTIONS FIX (IMPORTANT POUR CORS)
+# SECURITY HEADERS
+# ─────────────────────────────────────────────
+@app.after_request
+def _security_headers(resp):
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    resp.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+    return resp
+
+
+# ─────────────────────────────────────────────
+# ANTI PATH TRAVERSAL
 # ─────────────────────────────────────────────
 @app.before_request
-def handle_options():
-    if request.method == "OPTIONS":
-        return jsonify({"ok": True}), 200
+def _block_path_traversal():
+    raw = (
+        request.environ.get("RAW_URI")
+        or request.environ.get("REQUEST_URI")
+        or request.full_path
+        or request.path
+        or ""
+    )
+    lowered = raw.lower()
+
+    if ".." in raw or "%2e%2e" in lowered or "%2e." in lowered or ".%2e" in lowered:
+        return jsonify({"success": False, "error": "Chemin invalide"}), 400
+
 
 # ─────────────────────────────────────────────
-# DB
+# DATABASE
 # ─────────────────────────────────────────────
 def get_db():
+    db_host = os.environ.get("DB_HOST", "aws-1-eu-west-1.pooler.supabase.com")
+    db_port = int(os.environ.get("DB_PORT", "6543"))
+    db_name = os.environ.get("DB_NAME", "postgres")
+    db_user = os.environ.get("DB_USER", "")
+    db_password = os.environ.get("DB_PASSWORD", "")
+
+    if not db_user or not db_password:
+        raise RuntimeError("DB_USER et DB_PASSWORD doivent être définis")
+
     return pg8000.connect(
-        host=os.environ.get("DB_HOST"),
-        port=int(os.environ.get("DB_PORT", "5432")),
-        database=os.environ.get("DB_NAME"),
-        user=os.environ.get("DB_USER"),
-        password=os.environ.get("DB_PASSWORD"),
+        host=db_host,
+        port=db_port,
+        database=db_name,
+        user=db_user,
+        password=db_password,
         ssl_context=True
     )
 
-# ─────────────────────────────────────────────
-# AUTH HELPERS
-# ─────────────────────────────────────────────
-def hash_password(p):
-    return bcrypt.hashpw(p.encode(), bcrypt.gensalt()).decode()
 
-def verify_password(p, h):
-    return bcrypt.checkpw(p.encode(), h.encode())
+def dict_row(cur, row):
+    if row is None:
+        return None
+    cols = [d[0] for d in cur.description]
+    return dict(zip(cols, row))
 
-def token():
-    return request.headers.get("Authorization", "").replace("Bearer ", "")
+
+def dict_rows(cur, rows):
+    if not rows:
+        return []
+    cols = [d[0] for d in cur.description]
+    return [dict(zip(cols, row)) for row in rows]
+
 
 # ─────────────────────────────────────────────
-# CACHE SIMPLE
+# CACHE
 # ─────────────────────────────────────────────
+CACHE_FILE = "cache.json"
 cache_lock = threading.Lock()
-cache = {"users": {}, "sessions": {}, "user_data": {}}
 
-def get_user(tok):
-    with cache_lock:
-        s = cache["sessions"].get(tok)
-        if not s:
-            return None
-        return cache["users"].get(s["username"])
+EMPTY_CACHE = {
+    "users": {},
+    "sessions": {},
+    "user_data": {}
+}
 
-# ─────────────────────────────────────────────
-# SAFE MODERATION (NO 401 CRASH)
-# ─────────────────────────────────────────────
-def moderate(text):
-    api_key = os.environ.get("GROQ_API_KEY_1")
-    if not api_key:
-        return True, ""
 
-    try:
-        payload = json.dumps({
-            "model": "llama-3.1-8b-instant",
-            "messages": [
-                {"role": "system", "content": "Modérateur JSON ok:true/false"},
-                {"role": "user", "content": text[:1000]}
-            ]
-        }).encode()
+def load_cache():
+    if os.path.exists(CACHE_FILE):
+        try:
+            with open(CACHE_FILE, "r") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return json.loads(json.dumps(EMPTY_CACHE))
 
-        req = urllib.request.Request(
-            "https://api.groq.com/openai/v1/chat/completions",
-            data=payload,
-            headers={
-                "Authorization": "Bearer " + api_key,
-                "Content-Type": "application/json"
-            }
-        )
 
-        with urllib.request.urlopen(req, timeout=8) as r:
-            data = json.loads(r.read().decode())
-            content = data["choices"][0]["message"]["content"]
-            return True, content
+def save_cache(c):
+    with open(CACHE_FILE, "w") as f:
+        json.dump(c, f)
 
-    except Exception as e:
-        print("moderation error:", e)
-        return True, ""   # NEVER block production if API fails
 
-# ─────────────────────────────────────────────
-# COMMUNITY COMMENT (FIXED)
-# ─────────────────────────────────────────────
-@app.route("/api/community/<rid>/comment", methods=["POST"])
-def comment(rid):
-    user = get_user(token())
-    if not user:
-        return jsonify({"error": "unauthorized"}), 401
+cache = load_cache()
 
-    data = request.get_json() or {}
-    text = (data.get("text") or "").strip()
 
-    if not text:
-        return jsonify({"error": "empty"}), 400
+def supabase_write(fn):
+    threading.Thread(target=fn, daemon=True).start()
 
-    _, _ = moderate(text)
 
-    conn = get_db()
-    cur = conn.cursor()
+def db_write(statements, retries=1):
+    last_err = None
 
-    cur.execute("SELECT comments FROM community_recipes WHERE id=%s", (rid,))
-    row = cur.fetchone()
+    for attempt in range(retries + 1):
+        conn = None
+        try:
+            conn = get_db()
+            cur = conn.cursor()
 
-    comments = json.loads(row[0] or "[]")
+            for sql, params in statements:
+                cur.execute(sql, params)
 
-    comments.append({
-        "id": str(uuid.uuid4()),
-        "author": user["username"],
-        "text": text,
-        "created_at": datetime.now().isoformat()
-    })
+            conn.commit()
+            cur.close()
+            conn.close()
+            return True
 
-    cur.execute(
-        "UPDATE community_recipes SET comments=%s WHERE id=%s",
-        (json.dumps(comments), rid)
-    )
+        except Exception as e:
+            last_err = e
+            if conn:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+                try:
+                    conn.close()
+                except Exception:
+                    pass
 
-    conn.commit()
-    cur.close()
-    conn.close()
+            print(f"DB write error: {e}")
 
-    return jsonify({"success": True})
+    raise last_err
+
 
 # ─────────────────────────────────────────────
-# USERDATA
+# INIT DB
 # ─────────────────────────────────────────────
-@app.route("/api/userdata/<key>", methods=["GET", "POST"])
-def userdata(key):
-    user = get_user(token())
-    if not user:
-        return jsonify({"error": "unauthorized"}), 401
-
-    if request.method == "GET":
-        with cache_lock:
-            u = cache["user_data"].get(user["username"], {})
-        return jsonify({"data": u.get(key, [])})
-
-    body = request.get_json() or {}
-    value = body.get("data")
-
+def init_db():
     conn = get_db()
     cur = conn.cursor()
 
     cur.execute("""
-        INSERT INTO user_data (username, fridge_items)
-        VALUES (%s, %s)
-        ON CONFLICT (username)
-        DO UPDATE SET fridge_items=%s
-    """, (user["username"], json.dumps(value), json.dumps(value)))
+        CREATE TABLE IF NOT EXISTS users (
+            id TEXT PRIMARY KEY,
+            username TEXT UNIQUE NOT NULL,
+            name TEXT,
+            password_hash TEXT NOT NULL,
+            created_at TEXT
+        )
+    """)
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS sessions (
+            token TEXT PRIMARY KEY,
+            username TEXT NOT NULL,
+            created_at TEXT
+        )
+    """)
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS user_data (
+            username TEXT PRIMARY KEY,
+            fridge_items TEXT DEFAULT '[]',
+            shopping_list TEXT DEFAULT '[]',
+            recipes TEXT DEFAULT '[]',
+            settings TEXT DEFAULT '{}'
+        )
+    """)
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS community_recipes (
+            id TEXT PRIMARY KEY,
+            author TEXT NOT NULL,
+            author_name TEXT NOT NULL,
+            recipe TEXT NOT NULL,
+            likes TEXT DEFAULT '[]',
+            comments TEXT DEFAULT '[]',
+            created_at TEXT
+        )
+    """)
 
     conn.commit()
+
+    global cache
+    with cache_lock:
+        cache = json.loads(json.dumps(EMPTY_CACHE))
+
+    cur.execute("SELECT * FROM users")
+    for row in dict_rows(cur, cur.fetchall()):
+        cache["users"][row["username"]] = row
+
+    cur.execute("SELECT * FROM sessions")
+    for row in dict_rows(cur, cur.fetchall()):
+        cache["sessions"][row["token"]] = {
+            "username": row["username"],
+            "created_at": row.get("created_at")
+        }
+
+    cur.execute("SELECT * FROM user_data")
+    for row in dict_rows(cur, cur.fetchall()):
+        cache["user_data"][row["username"]] = {
+            "fridge_items": json.loads(row["fridge_items"] or "[]"),
+            "shopping_list": json.loads(row["shopping_list"] or "[]"),
+            "recipes": json.loads(row["recipes"] or "[]"),
+            "settings": json.loads(row["settings"] or "{}"),
+        }
+
+    save_cache(cache)
     cur.close()
     conn.close()
 
-    return jsonify({"success": True})
+
+try:
+    init_db()
+except Exception as e:
+    print("DB init error:", e)
+
+
+# ─────────────────────────────────────────────
+# HELPERS
+# ─────────────────────────────────────────────
+def hash_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+
+
+def verify_password(password: str, password_hash: str) -> bool:
+    try:
+        return bcrypt.checkpw(password.encode(), password_hash.encode())
+    except Exception:
+        return False
+
+
+TOKEN_TTL = timedelta(days=30)
+_BARCODE_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _bearer_token():
+    return request.headers.get("Authorization", "").replace("Bearer ", "").strip()
+
+
+def _session_username(entry):
+    if isinstance(entry, dict):
+        return entry.get("username")
+    return entry
+
+
+def _session_expired(entry):
+    if not isinstance(entry, dict):
+        return False
+    created = entry.get("created_at")
+    if not created:
+        return False
+    try:
+        return datetime.now() - datetime.fromisoformat(created) > TOKEN_TTL
+    except Exception:
+        return False
+
+
+def get_user_by_token(token):
+    if not token:
+        return None
+
+    with cache_lock:
+        entry = cache["sessions"].get(token)
+        if not entry:
+            return None
+
+        if _session_expired(entry):
+            cache["sessions"].pop(token, None)
+            save_cache(cache)
+            return None
+
+        username = _session_username(entry)
+        return cache["users"].get(username)
+
+
+# ─────────────────────────────────────────────
+# AUTH ROUTES
+# ─────────────────────────────────────────────
+@app.route("/api/auth/register", methods=["POST"])
+def register():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False}), 400
+
+    username = (data.get("username") or "").strip().lower()
+    password = data.get("password") or ""
+    name = (data.get("name") or "").strip()
+
+    if not username or not password:
+        return jsonify({"success": False}), 400
+
+    user_id = str(uuid.uuid4())
+    token = str(uuid.uuid4())
+    now = datetime.now().isoformat()
+    pw_hash = hash_password(password)
+
+    try:
+        db_write([
+            ("INSERT INTO users VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+             (user_id, username, name, pw_hash, now)),
+        ])
+    except Exception:
+        return jsonify({"success": False}), 503
+
+    return jsonify({"success": True, "token": token})
+
+
+@app.route("/api/auth/login", methods=["POST"])
+@limiter.limit("5 per minute")
+def login():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False}), 400
+
+    username = (data.get("username") or "").strip().lower()
+    password = data.get("password") or ""
+
+    with cache_lock:
+        user = cache["users"].get(username)
+        if not user or not verify_password(password, user["password_hash"]):
+            return jsonify({"success": False}), 401
+
+    token = str(uuid.uuid4())
+    now = datetime.now().isoformat()
+
+    cache["sessions"][token] = {"username": username, "created_at": now}
+    save_cache(cache)
+
+    return jsonify({"success": True, "token": token})
+
 
 # ─────────────────────────────────────────────
 # HEALTH
@@ -200,6 +381,7 @@ def userdata(key):
 def health():
     return jsonify({"status": "ok"})
 
-# ─────────────────────────────────────────────
+
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
