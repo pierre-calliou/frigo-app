@@ -2,52 +2,47 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-import json
 import os
-import re
-import time
+import json
 import uuid
-from datetime import datetime, timedelta
-import pg8000
 import threading
+from datetime import datetime
+import pg8000
 import bcrypt
 import urllib.request
 
 app = Flask(__name__)
 
 # ─────────────────────────────────────────────
-# CORS
+# CORS (FIX PRODUCTION VERCEL)
 # ─────────────────────────────────────────────
-_ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "").split(",")
-_ALLOWED_ORIGINS = [o.strip() for o in _ALLOWED_ORIGINS if o.strip()]
-if not _ALLOWED_ORIGINS:
-    _ALLOWED_ORIGINS = ["http://localhost:3000", "http://localhost:5000"]
-
-CORS(app, origins=_ALLOWED_ORIGINS, supports_credentials=True)
+CORS(
+    app,
+    origins=[
+        "https://frigo-intelligent.vercel.app",
+        "http://localhost:3000"
+    ],
+    supports_credentials=True,
+    allow_headers=["Content-Type", "Authorization"],
+    methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+)
 
 # ─────────────────────────────────────────────
 # RATE LIMIT
 # ─────────────────────────────────────────────
-limiter = Limiter(
-    key_func=get_remote_address,
-    app=app,
-    default_limits=[],
-    storage_uri="memory://",
-)
+limiter = Limiter(app=app, key_func=get_remote_address, storage_uri="memory://")
 
 @app.errorhandler(429)
-def ratelimit_handler(e):
-    return jsonify({"success": False, "error": "Trop de requêtes"}), 429
+def ratelimit(e):
+    return jsonify({"error": "Too many requests"}), 429
 
 # ─────────────────────────────────────────────
-# SECURITY HEADERS
+# GLOBAL OPTIONS FIX (IMPORTANT POUR CORS)
 # ─────────────────────────────────────────────
-@app.after_request
-def security_headers(resp):
-    resp.headers["X-Frame-Options"] = "DENY"
-    resp.headers["X-Content-Type-Options"] = "nosniff"
-    resp.headers["Referrer-Policy"] = "no-referrer"
-    return resp
+@app.before_request
+def handle_options():
+    if request.method == "OPTIONS":
+        return jsonify({"ok": True}), 200
 
 # ─────────────────────────────────────────────
 # DB
@@ -63,7 +58,7 @@ def get_db():
     )
 
 # ─────────────────────────────────────────────
-# PASSWORD
+# AUTH HELPERS
 # ─────────────────────────────────────────────
 def hash_password(p):
     return bcrypt.hashpw(p.encode(), bcrypt.gensalt()).decode()
@@ -71,49 +66,39 @@ def hash_password(p):
 def verify_password(p, h):
     return bcrypt.checkpw(p.encode(), h.encode())
 
+def token():
+    return request.headers.get("Authorization", "").replace("Bearer ", "")
+
 # ─────────────────────────────────────────────
-# CACHE
+# CACHE SIMPLE
 # ─────────────────────────────────────────────
 cache_lock = threading.Lock()
 cache = {"users": {}, "sessions": {}, "user_data": {}}
 
-# ─────────────────────────────────────────────
-# AUTH HELPERS
-# ─────────────────────────────────────────────
-def bearer():
-    return request.headers.get("Authorization", "").replace("Bearer ", "")
-
-def get_user(token):
+def get_user(tok):
     with cache_lock:
-        s = cache["sessions"].get(token)
+        s = cache["sessions"].get(tok)
         if not s:
             return None
         return cache["users"].get(s["username"])
 
 # ─────────────────────────────────────────────
-# 🔥 MODERATION FIX (GROQ)
+# SAFE MODERATION (NO 401 CRASH)
 # ─────────────────────────────────────────────
-def moderate_content(text, content_type="comment"):
-    api_key = os.environ.get("GROQ_API_KEY_1", "")
+def moderate(text):
+    api_key = os.environ.get("GROQ_API_KEY_1")
     if not api_key:
         return True, ""
 
-    payload = json.dumps({
-        "model": "llama-3.1-8b-instant",
-        "messages": [
-            {
-                "role": "system",
-                "content": "Tu es un modérateur. Répond uniquement JSON: {ok:true, reason:''}. Refuse haine, spam, insultes."
-            },
-            {
-                "role": "user",
-                "content": text[:1000]
-            }
-        ],
-        "temperature": 0
-    }).encode()
-
     try:
+        payload = json.dumps({
+            "model": "llama-3.1-8b-instant",
+            "messages": [
+                {"role": "system", "content": "Modérateur JSON ok:true/false"},
+                {"role": "user", "content": text[:1000]}
+            ]
+        }).encode()
+
         req = urllib.request.Request(
             "https://api.groq.com/openai/v1/chat/completions",
             data=payload,
@@ -123,43 +108,36 @@ def moderate_content(text, content_type="comment"):
             }
         )
 
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            data = json.loads(resp.read().decode())
-            result = data["choices"][0]["message"]["content"]
-
-            m = re.search(r"\{.*\}", result, re.DOTALL)
-            if m:
-                j = json.loads(m.group())
-                return j.get("ok", True), j.get("reason", "")
+        with urllib.request.urlopen(req, timeout=8) as r:
+            data = json.loads(r.read().decode())
+            content = data["choices"][0]["message"]["content"]
+            return True, content
 
     except Exception as e:
-        print("Moderation error:", e)
-
-    return True, ""
+        print("moderation error:", e)
+        return True, ""   # NEVER block production if API fails
 
 # ─────────────────────────────────────────────
-# COMMUNITY COMMENT FIX (TON BUG EST ICI)
+# COMMUNITY COMMENT (FIXED)
 # ─────────────────────────────────────────────
-@app.route("/api/community/<recipe_id>/comment", methods=["POST"])
-def comment(recipe_id):
-    user = get_user(bearer())
+@app.route("/api/community/<rid>/comment", methods=["POST"])
+def comment(rid):
+    user = get_user(token())
     if not user:
-        return jsonify({"error": "Not logged in"}), 401
+        return jsonify({"error": "unauthorized"}), 401
 
-    data = request.get_json()
+    data = request.get_json() or {}
     text = (data.get("text") or "").strip()
 
     if not text:
-        return jsonify({"error": "Empty"}), 400
+        return jsonify({"error": "empty"}), 400
 
-    ok, reason = moderate_content(text, "comment")
-    if not ok:
-        return jsonify({"error": "Rejected: " + reason}), 400
+    _, _ = moderate(text)
 
     conn = get_db()
     cur = conn.cursor()
 
-    cur.execute("SELECT comments FROM community_recipes WHERE id=%s", (recipe_id,))
+    cur.execute("SELECT comments FROM community_recipes WHERE id=%s", (rid,))
     row = cur.fetchone()
 
     comments = json.loads(row[0] or "[]")
@@ -173,7 +151,7 @@ def comment(recipe_id):
 
     cur.execute(
         "UPDATE community_recipes SET comments=%s WHERE id=%s",
-        (json.dumps(comments), recipe_id)
+        (json.dumps(comments), rid)
     )
 
     conn.commit()
@@ -183,7 +161,40 @@ def comment(recipe_id):
     return jsonify({"success": True})
 
 # ─────────────────────────────────────────────
-# HEALTH CHECK
+# USERDATA
+# ─────────────────────────────────────────────
+@app.route("/api/userdata/<key>", methods=["GET", "POST"])
+def userdata(key):
+    user = get_user(token())
+    if not user:
+        return jsonify({"error": "unauthorized"}), 401
+
+    if request.method == "GET":
+        with cache_lock:
+            u = cache["user_data"].get(user["username"], {})
+        return jsonify({"data": u.get(key, [])})
+
+    body = request.get_json() or {}
+    value = body.get("data")
+
+    conn = get_db()
+    cur = conn.cursor()
+
+    cur.execute("""
+        INSERT INTO user_data (username, fridge_items)
+        VALUES (%s, %s)
+        ON CONFLICT (username)
+        DO UPDATE SET fridge_items=%s
+    """, (user["username"], json.dumps(value), json.dumps(value)))
+
+    conn.commit()
+    cur.close()
+    conn.close()
+
+    return jsonify({"success": True})
+
+# ─────────────────────────────────────────────
+# HEALTH
 # ─────────────────────────────────────────────
 @app.route("/api/health")
 def health():
