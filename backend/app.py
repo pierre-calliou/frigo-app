@@ -698,7 +698,7 @@ import os, json as _json, re, urllib.request
 
 def moderate_content(text, content_type="recette"):
     """Retourne (ok: bool, reason: str). Appel Anthropic."""
-    api_key = os.environ.get("ANTHROPIC_API_KEY", "")
+    api_key = os.environ.get("GROQ_API_KEY_1", "")
     if not api_key:
         return True, ""
     prompt = (
