@@ -992,101 +992,6 @@ def _ai_rate_limit():
     # Invités (non connectés) : limite stricte par IP. Membres connectés : plus généreux.
     return "30 per minute" if get_user_by_token(_bearer_token()) else "5 per minute"
 
-# ─────────────────────────────────────────────
-#  SCAN TICKET DE CAISSE (Gemini Vision)
-#  Reçoit une photo de ticket en base64, demande à Gemini d'en extraire
-#  la liste des produits achetés, renvoie une liste structurée pour
-#  pré-remplir l'ajout au frigo côté frontend.
-# ─────────────────────────────────────────────
-_RECEIPT_PROMPT = (
-    "Tu analyses une photo de ticket de caisse (supermarché). "
-    "Extrait la liste des produits alimentaires achetés. "
-    "Ignore les lignes qui ne sont pas des produits (total, TVA, carte de fidélité, "
-    "numéro de caisse, remises, etc.). "
-    "Pour chaque produit, devine une icône emoji pertinente, une quantité si elle est visible "
-    "(sinon laisse vide), et une catégorie courte. "
-    "Nettoie les noms (enlève les codes, abréviations de caisse) pour qu'ils soient lisibles. "
-    "Réponds UNIQUEMENT avec du JSON valide, sans texte avant ni après, sans commentaires, "
-    "sans trailing commas, au format exact suivant :\n"
-    '{"products": [{"name": "Nom du produit", "quantity": "500g", "emoji": "🥛"}]}'
-)
-
-@app.route("/api/scan-receipt", methods=["POST"])
-@limiter.limit(_ai_rate_limit)
-def scan_receipt():
-    """Analyse une photo de ticket de caisse via Gemini Vision et renvoie
-    la liste des produits détectés (pour ajout en masse au frigo)."""
-    if not _GEMINI_API_KEY:
-        return jsonify({"success": False, "error": "Scan de ticket indisponible (IA non configurée)"}), 503
-
-    body = request.get_json(silent=True)
-    if not body or not body.get("image"):
-        return jsonify({"success": False, "error": "Image manquante"}), 400
-
-    image_b64 = body["image"]
-    # Accepte un data URL ("data:image/jpeg;base64,...") ou du base64 brut
-    mime_type = "image/jpeg"
-    if image_b64.startswith("data:"):
-        try:
-            header, image_b64 = image_b64.split(",", 1)
-            mime_type = header.split(":")[1].split(";")[0] or mime_type
-        except Exception:
-            pass
-
-    url = "https://tableau-rho-rouge.vercel.app/api/gemini-proxy"
-    gemini_req = {
-        "contents": [{
-            "role": "user",
-            "parts": [
-                {"text": _RECEIPT_PROMPT},
-                {"inlineData": {"mimeType": mime_type, "data": image_b64}}
-            ]
-        }],
-        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 4096}
-    }
-    payload = _json_mod.dumps(gemini_req).encode("utf-8")
-
-    for attempt in range(3):
-        try:
-            req = _url_req.Request(
-    url,
-    data=payload,
-    headers={
-        "Content-Type": "application/json"
-    },
-    method="POST",
-)
-            with _url_req.urlopen(req, timeout=60) as resp:
-                data = _json_mod.loads(resp.read().decode("utf-8"))
-
-            text = _from_gemini_response(data)["choices"][0]["message"]["content"].strip()
-            jsonStr = re.sub(r"```json\s*|```\s*", "", text, flags=re.IGNORECASE)
-            match = re.search(r"\{[\s\S]*\}", jsonStr)
-            if not match:
-                return jsonify({"success": False, "error": "Réponse IA invalide"}), 502
-            jsonStr = re.sub(r",\s*([}\]])", r"\1", match.group(0))
-            parsed = _json_mod.loads(jsonStr)
-            products = parsed.get("products", [])
-            if not isinstance(products, list):
-                products = []
-            return jsonify({"success": True, "products": products})
-
-        except _url_req.HTTPError as e:
-            detail = ""
-            try: detail = e.read().decode("utf-8")[:300]
-            except Exception: pass
-            print(f"[Gemini receipt] HTTP {e.code} (essai {attempt + 1}/3): {detail}")
-            if e.code in (429, 500, 502, 503, 504) and attempt < 2:
-                time.sleep(1.0 * (attempt + 1))
-                continue
-            return jsonify({"success": False, "error": "Service IA indisponible"}), 502
-        except Exception as e:
-            print(f"[Gemini receipt] {e} (essai {attempt + 1}/3)")
-            if attempt < 2:
-                time.sleep(1.0 * (attempt + 1))
-                continue
-            return jsonify({"success": False, "error": "Erreur lors de l'analyse du ticket"}), 503
-
 @app.route("/api/groq", methods=["POST"])
 @limiter.limit(_ai_rate_limit)
 def groq_proxy():
@@ -1105,7 +1010,8 @@ def groq_proxy():
 
     # ── Gemini (API native generateContent) ──
     if _GEMINI_API_KEY:
-        url = "https://tableau-rho-rouge.vercel.app/api/gemini-proxy"
+        url = ("https://generativelanguage.googleapis.com/v1beta/models/"
+               + _GEMINI_MODEL + ":generateContent")
         payload = _json_mod.dumps(_to_gemini_request(filtered)).encode("utf-8")
         for attempt in range(3):
             try:
