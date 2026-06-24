@@ -1104,8 +1104,7 @@ def groq_proxy():
 
     # ── Gemini (API native generateContent) ──
     if _GEMINI_API_KEY:
-        url = ("https://generativelanguage.googleapis.com/v1beta/models/"
-               + _GEMINI_MODEL + ":generateContent")
+        url = "https://tableau-rho-rouge.vercel.app/api/gemini-proxy"
         payload = _json_mod.dumps(_to_gemini_request(filtered)).encode("utf-8")
         for attempt in range(3):
             try:
