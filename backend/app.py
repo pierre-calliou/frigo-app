@@ -1033,8 +1033,7 @@ def scan_receipt():
         except Exception:
             pass
 
-    url = ("https://generativelanguage.googleapis.com/v1beta/models/"
-           + _GEMINI_MODEL + ":generateContent")
+    url = "https://tableau-rho-rouge.vercel.app/api/gemini-proxy"
     gemini_req = {
         "contents": [{
             "role": "user",
