@@ -701,6 +701,22 @@
         </label>
       </div>
 
+      <div class="divider-text">ou scanne ton ticket de course</div>
+
+      <label class="btn-scan" id="btnReceipt" style="display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;margin:0;width:100%;box-sizing:border-box;background:#7c3aed;border:none;">
+        🧾 Scanner un ticket de caisse
+        <input type="file" accept="image/*" capture="environment" style="display:none" onchange="scanReceipt(this)"/>
+      </label>
+
+      <div class="receipt-preview" id="receiptPreview" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:0.9rem;margin-top:0.75rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem;">
+          <strong>🧾 Produits détectés</strong>
+          <button onclick="closeReceiptPreview()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:1rem;">✕</button>
+        </div>
+        <div id="receiptItemsList" style="display:flex;flex-direction:column;gap:0.5rem;max-height:260px;overflow-y:auto;"></div>
+        <button class="btn-confirm" style="width:100%;margin-top:0.75rem;" onclick="addReceiptItemsToFridge()">❄️ Ajouter la sélection au frigo</button>
+      </div>
+
       <div class="divider-text">ou entre le code manuellement</div>
 
       <div class="input-row">
@@ -840,6 +856,14 @@
             <div class="constraint-check">✓</div>
             <div class="constraint-text">⚡ Rapide (&lt;20 min)</div>
           </div>
+        </div>
+      </div>
+
+      <!-- Produits périmés -->
+      <div>
+        <div class="constraint-item" onclick="toggleConstraint(this)" id="constraintExpired">
+          <div class="constraint-check">✓</div>
+          <div class="constraint-text">⚠️ Utiliser les produits périmés</div>
         </div>
       </div>
 
@@ -1348,6 +1372,116 @@ function fileToBase64(file) {
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
+}
+
+// ============================
+// SCAN TICKET DE CAISSE (Gemini Vision)
+// ============================
+let _receiptItems = [];
+
+async function scanReceipt(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const status = document.getElementById('scanStatus');
+  status.textContent = '🧾 Analyse du ticket en cours...';
+  status.className = 'scan-status scanning';
+  closeReceiptPreview();
+
+  try {
+    const base64 = await fileToBase64(file);
+    const token = localStorage.getItem('auth_token');
+    const res = await fetch(API_URL + '/api/scan-receipt', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'Authorization': 'Bearer ' + token } : {})
+      },
+      credentials: 'include',
+      body: JSON.stringify({ image: base64 })
+    });
+    const data = await res.json();
+
+    if (!data.success || !Array.isArray(data.products) || data.products.length === 0) {
+      throw new Error(data.error || 'Aucun produit détecté');
+    }
+
+    _receiptItems = data.products.map(p => ({
+      name: (p.name || 'Produit').trim(),
+      quantity: (p.quantity || '').trim(),
+      emoji: p.emoji || '🛒',
+      selected: true
+    }));
+    renderReceiptPreview();
+    status.textContent = '✅ ' + _receiptItems.length + ' produit(s) détecté(s) sur le ticket';
+    status.className = 'scan-status scanning';
+  } catch (e) {
+    status.textContent = '❌ Ticket illisible — réessaie avec une photo plus nette';
+    status.className = 'scan-status error';
+    setTimeout(() => {
+      status.textContent = 'Prêt à scanner';
+      status.className = 'scan-status';
+    }, 3500);
+    console.error(e);
+  }
+  input.value = '';
+}
+
+function renderReceiptPreview() {
+  const wrap = document.getElementById('receiptPreview');
+  const list = document.getElementById('receiptItemsList');
+  if (_receiptItems.length === 0) { wrap.style.display = 'none'; return; }
+
+  list.innerHTML = _receiptItems.map((item, i) => `
+    <label style="display:flex;align-items:center;gap:0.6rem;background:var(--surface);border-radius:10px;padding:0.5rem 0.6rem;cursor:pointer;">
+      <input type="checkbox" ${item.selected ? 'checked' : ''} onchange="toggleReceiptItem(${i})" />
+      <span style="font-size:1.1rem;">${item.emoji}</span>
+      <span style="flex:1;">${escHtml(item.name)}${item.quantity ? ' <span style="color:var(--muted);font-size:0.85em;">(' + escHtml(item.quantity) + ')</span>' : ''}</span>
+    </label>
+  `).join('');
+  wrap.style.display = 'block';
+}
+
+function toggleReceiptItem(i) {
+  _receiptItems[i].selected = !_receiptItems[i].selected;
+}
+
+function closeReceiptPreview() {
+  _receiptItems = [];
+  document.getElementById('receiptPreview').style.display = 'none';
+}
+
+function addReceiptItemsToFridge() {
+  const selected = _receiptItems.filter(i => i.selected);
+  if (selected.length === 0) { showToast('Sélectionne au moins un produit', 'error'); return; }
+
+  selected.forEach(item => {
+    const existing = fridgeItems.find(i => i.name.toLowerCase() === item.name.toLowerCase());
+    if (existing) {
+      existing.qty = (existing.qty || 1) + 1;
+    } else {
+      fridgeItems.push({
+        barcode: 'receipt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        name: item.name,
+        brand: 'Ticket de caisse',
+        quantity: item.quantity || '',
+        image: '',
+        categories: '',
+        nutriscore: '',
+        emoji: item.emoji,
+        manual: true,
+        expiry_date: '',
+        qty: 1,
+        qtyStr: item.quantity || '',
+        added_at: new Date().toISOString()
+      });
+    }
+    syncProductWithRecipesAndShopping(item.name);
+  });
+
+  saveFridge();
+  refreshRecipeIngredients();
+  showToast('❄️ ' + selected.length + ' produit(s) ajouté(s) au frigo !', 'success');
+  closeReceiptPreview();
 }
 
 function onBarcodeFound(code) {
@@ -1953,11 +2087,17 @@ function getSelectedMeal() {
 function getConstraints() {
   const checked = [];
   document.querySelectorAll('.constraint-item').forEach(item => {
+    if (item.id === 'constraintExpired') return; // géré séparément, pas une contrainte de recette
     if (item.querySelector('.constraint-check').classList.contains('checked')) {
       checked.push(item.querySelector('.constraint-text').textContent.trim());
     }
   });
   return checked;
+}
+
+function getUseExpired() {
+  const el = document.getElementById('constraintExpired');
+  return !!(el && el.querySelector('.constraint-check').classList.contains('checked'));
 }
 
 function updateRecipeFridgeTags() {
@@ -1984,12 +2124,27 @@ async function generateRecipes() {
   const right = document.getElementById('recipesRight');
   right.innerHTML = '<div class="loading-recipes"><div class="spinner-big"></div><p>L\'IA génère tes recettes...</p></div>';
 
-  const ingredients = fridgeEmpty 
-    ? 'frigo vide (génère des recettes de saison avec des ingrédients courants du quotidien)'
-    : fridgeItems.map(i => i.name).join(', ');
+  const useExpired = getUseExpired();
+  const usableItems = useExpired
+    ? fridgeItems
+    : fridgeItems.filter(i => {
+        const info = getExpiryInfo(i);
+        return !info || info.diff >= 0; // pas de date = ok, sinon non périmé
+      });
+  const excludedCount = fridgeItems.length - usableItems.length;
+
+  const ingredients = usableItems.length === 0
+    ? 'frigo vide ou tous les produits sont périmés (génère des recettes de saison avec des ingrédients courants du quotidien)'
+    : usableItems.map(i => i.name).join(', ');
   const mealType = getSelectedMeal();
   const constraints = getConstraints();
   const constraintsText = constraints.length > 0 ? 'Contraintes : ' + constraints.join(', ') + '.' : '';
+
+  const expiredText = useExpired
+    ? 'Tu peux aussi utiliser des produits périmés du frigo si besoin, l\'utilisateur l\'a autorisé explicitement.'
+    : (excludedCount > 0
+        ? 'IMPORTANT : ' + excludedCount + ' produit(s) périmé(s) du frigo ont été retirés de la liste ci-dessus. N\'utilise JAMAIS de produit périmé dans les recettes.'
+        : 'IMPORTANT : N\'utilise jamais de produit périmé dans les recettes.');
 
   const activeTools = getActiveTools();
   const toolsText = activeTools.length > 0 ? 'Ustensiles/appareils disponibles : ' + activeTools.join(', ') + '.' : '';
@@ -1997,6 +2152,7 @@ async function generateRecipes() {
   const prompt = `Tu es un chef cuisinier expert. Voici les ingrédients disponibles : ${ingredients}.
 Type de plat souhaité : ${mealType}.
 ${constraintsText}
+${expiredText}
 ${toolsText}
 Pour chaque recette, ajoute un champ "category" parmi : "Entrée", "Plat principal", "Dessert", "Snack / Apéro", "Soupe", "Petit-déjeuner", "Boisson".
 IMPORTANT : Propose UNIQUEMENT des recettes classiques et bien connues (ex: carbonara, ratatouille, quiche lorraine, tarte tatin, boeuf bourguignon, crêpes, gratin dauphinois, etc.). Évite les recettes inventées ou trop originales. Les recettes doivent être fiables et éprouvées.
