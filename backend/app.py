@@ -1050,11 +1050,13 @@ def scan_receipt():
     for attempt in range(3):
         try:
             req = _url_req.Request(
-                url, data=payload,
-                headers={"Content-Type": "application/json",
-                         "x-goog-api-key": _GEMINI_API_KEY},
-                method="POST",
-            )
+    url,
+    data=payload,
+    headers={
+        "Content-Type": "application/json"
+    },
+    method="POST",
+)
             with _url_req.urlopen(req, timeout=60) as resp:
                 data = _json_mod.loads(resp.read().decode("utf-8"))
 
