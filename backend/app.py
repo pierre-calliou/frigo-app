@@ -1014,9 +1014,9 @@ _RECEIPT_PROMPT = (
 @app.route("/api/scan-receipt", methods=["POST"])
 @limiter.limit(_ai_rate_limit)
 def scan_receipt():
-    """Analyse une photo de ticket de caisse via Gemini Vision et renvoie
+    """Analyse une photo de ticket de caisse via Groq Vision et renvoie
     la liste des produits détectés (pour ajout en masse au frigo)."""
-    if not _GEMINI_API_KEY:
+    if not _GROQ_KEYS:
         return jsonify({"success": False, "error": "Scan de ticket indisponible (IA non configurée)"}), 503
 
     body = request.get_json(silent=True)
@@ -1033,32 +1033,36 @@ def scan_receipt():
         except Exception:
             pass
 
-    url = ("https://generativelanguage.googleapis.com/v1beta/models/"
-           + _GEMINI_MODEL + ":generateContent")
-    gemini_req = {
-        "contents": [{
+    groq_payload = {
+        "model": "meta-llama/llama-4-scout-17b-16e-instruct",
+        "messages": [{
             "role": "user",
-            "parts": [
-                {"text": _RECEIPT_PROMPT},
-                {"inlineData": {"mimeType": mime_type, "data": image_b64}}
+            "content": [
+                {"type": "text", "text": _RECEIPT_PROMPT},
+                {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{image_b64}"}}
             ]
         }],
-        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 4096}
+        "temperature": 0.2,
+        "max_tokens": 4096,
     }
-    payload = _json_mod.dumps(gemini_req).encode("utf-8")
+    payload = _json_mod.dumps(groq_payload).encode("utf-8")
 
-    for attempt in range(3):
+    for attempt in range(len(_GROQ_KEYS)):
+        key = _get_groq_key()
         try:
             req = _url_req.Request(
-                url, data=payload,
-                headers={"Content-Type": "application/json",
-                         "x-goog-api-key": _GEMINI_API_KEY},
+                "https://api.groq.com/openai/v1/chat/completions",
+                data=payload,
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + key,
+                },
                 method="POST",
             )
             with _url_req.urlopen(req, timeout=60) as resp:
                 data = _json_mod.loads(resp.read().decode("utf-8"))
 
-            text = _from_gemini_response(data)["choices"][0]["message"]["content"].strip()
+            text = data["choices"][0]["message"]["content"].strip()
             jsonStr = re.sub(r"```json\s*|```\s*", "", text, flags=re.IGNORECASE)
             match = re.search(r"\{[\s\S]*\}", jsonStr)
             if not match:
@@ -1071,29 +1075,36 @@ def scan_receipt():
             return jsonify({"success": True, "products": products})
 
         except _url_req.HTTPError as e:
-            detail = ""
-            try: detail = e.read().decode("utf-8")[:300]
-            except Exception: pass
-            print(f"[Gemini receipt] HTTP {e.code} (essai {attempt + 1}/3): {detail}")
-            if e.code in (429, 500, 502, 503, 504) and attempt < 2:
-                time.sleep(1.0 * (attempt + 1))
+            status = e.code
+            msg = f"HTTP {status}"
+            try:
+                err_body = _json_mod.loads(e.read().decode("utf-8"))
+                msg = err_body.get("error", {}).get("message", msg)
+            except Exception:
+                pass
+            print(f"[Groq receipt] clé {(_groq_key_index % len(_GROQ_KEYS)) + 1}: {msg}")
+            if status in (401, 403, 429) or status >= 500:
+                _rotate_groq_key(f"HTTP {status}")
                 continue
             return jsonify({"success": False, "error": "Service IA indisponible"}), 502
         except Exception as e:
-            print(f"[Gemini receipt] {e} (essai {attempt + 1}/3)")
-            if attempt < 2:
-                time.sleep(1.0 * (attempt + 1))
-                continue
-            return jsonify({"success": False, "error": "Erreur lors de l'analyse du ticket"}), 503
+            print(f"[Groq receipt] clé {(_groq_key_index % len(_GROQ_KEYS)) + 1}: {str(e)}")
+            _rotate_groq_key(str(e))
+
+    return jsonify({"success": False, "error": "Erreur lors de l'analyse du ticket"}), 503
 
 @app.route("/api/groq", methods=["POST"])
 @limiter.limit(_ai_rate_limit)
 def groq_proxy():
-    """Proxy IA (compatible OpenAI) : Gemini si GEMINI_API_KEY défini, sinon Groq.
+    """Proxy IA (compatible OpenAI) : Groq par défaut (recettes, etc.),
+    ou Gemini si le frontend envoie explicitement {"provider": "gemini"} (chat textuel).
     Accessible aux invités, mais rate-limité par IP (plus strict si non connecté)."""
     body = request.get_json(silent=True)
     if not body:
         return jsonify({"error": "Corps JSON manquant"}), 400
+
+    # Choix du provider demandé par le frontend. Par défaut : Groq.
+    provider = str(body.get("provider", "groq")).lower()
 
     # Sécurité : on n'autorise que les champs légitimes
     allowed_fields = {"model", "messages", "temperature", "max_tokens", "stream",
@@ -1102,8 +1113,10 @@ def groq_proxy():
     if "messages" not in filtered:
         return jsonify({"error": "Champ 'messages' requis"}), 400
 
-    # ── Gemini (API native generateContent) ──
-    if _GEMINI_API_KEY:
+    # ── Gemini (API native generateContent) — utilisé pour le chat textuel ──
+    if provider == "gemini":
+        if not _GEMINI_API_KEY:
+            return jsonify({"error": "Gemini non configuré sur le serveur"}), 503
         url = ("https://generativelanguage.googleapis.com/v1beta/models/"
                + _GEMINI_MODEL + ":generateContent")
         payload = _json_mod.dumps(_to_gemini_request(filtered)).encode("utf-8")
@@ -1135,7 +1148,7 @@ def groq_proxy():
                     continue
                 return jsonify({"error": "Service IA temporairement indisponible"}), 503
 
-    # ── Groq (fallback : rotation des clés) ──
+    # ── Groq (rotation des clés) — utilisé pour les recettes et par défaut ──
     if not _GROQ_KEYS:
         return jsonify({"error": "Aucune clé IA configurée sur le serveur"}), 503
 
