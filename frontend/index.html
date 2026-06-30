@@ -1477,6 +1477,7 @@ function addReceiptItemsToFridge() {
     const existing = fridgeItems.find(i => i.name.toLowerCase() === item.name.toLowerCase());
     if (existing) {
       existing.qty = (existing.qty || 1) + 1;
+      addExpiryDates(existing, item.expiry_date || '', 1);
     } else {
       fridgeItems.push({
         barcode: 'receipt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
@@ -1489,6 +1490,7 @@ function addReceiptItemsToFridge() {
         emoji: item.emoji,
         manual: true,
         expiry_date: item.expiry_date || '',
+        expiryDates: item.expiry_date ? [item.expiry_date] : [],
         qty: 1,
         qtyStr: item.quantity || '',
         added_at: new Date().toISOString()
@@ -1705,8 +1707,9 @@ function addManualProduct() {
   const existing = fridgeItems.find(i => i.name.toLowerCase() === name.toLowerCase());
   if (existing) {
     existing.qty = (existing.qty || 1) + 1;
+    addExpiryDates(existing, expiry, 1);
   } else {
-    fridgeItems.push({ ...product, qty: 1, qtyStr: qty, added_at: new Date().toISOString() });
+    fridgeItems.push({ ...product, qty: 1, qtyStr: qty, added_at: new Date().toISOString(), expiryDates: expiry ? [expiry] : [] });
   }
 
   saveFridge();
@@ -1741,9 +1744,9 @@ function addToFridge() {
   const existing = fridgeItems.find(i => i.barcode === currentProduct.barcode);
   if (existing) {
     existing.qty = (existing.qty || 1) + 1;
-    if (expiry) existing.expiry_date = expiry;
+    addExpiryDates(existing, expiry, 1);
   } else {
-    fridgeItems.push({ ...currentProduct, qty: 1, added_at: new Date().toISOString() });
+    fridgeItems.push({ ...currentProduct, qty: 1, added_at: new Date().toISOString(), expiryDates: expiry ? [expiry] : [] });
   }
   saveFridge();
   showToast('❄️ ' + currentProduct.name + ' ajouté !');
@@ -1781,6 +1784,36 @@ function getEmoji(item) {
 
 
 // ── Péremption ──────────────────────────────────────────────────────────────
+
+// Gère plusieurs dates de péremption pour un même produit (un poulet périmant
+// aujourd'hui + un autre périmant demain = 2 "lots" sous le même article).
+// item.expiry_date affiche toujours la date la PLUS PROCHE (celle qu'on utilise en premier).
+function syncExpiryDates(item) {
+  if (!Array.isArray(item.expiryDates)) {
+    item.expiryDates = item.expiry_date ? [item.expiry_date] : [];
+  }
+}
+
+// Ajoute `count` nouveau(x) lot(s) avec la date `date` (peut être vide) et remet
+// expiry_date à jour sur la date la plus proche.
+function addExpiryDates(item, date, count) {
+  syncExpiryDates(item);
+  for (let i = 0; i < (count || 1); i++) {
+    if (date) item.expiryDates.push(date);
+  }
+  item.expiryDates.sort();
+  item.expiry_date = item.expiryDates[0] || item.expiry_date || '';
+}
+
+// Retire les `count` lot(s) qui périment le plus tôt (on consomme toujours le
+// plus proche de la date limite en premier) et met expiry_date à jour sur le lot suivant.
+function consumeExpiryDates(item, count) {
+  syncExpiryDates(item);
+  item.expiryDates.sort();
+  item.expiryDates.splice(0, Math.max(0, count || 0));
+  item.expiry_date = item.expiryDates[0] || '';
+}
+
 function getExpiryInfo(item) {
   if (!item.expiry_date) return null;
   const today = new Date(); today.setHours(0,0,0,0);
@@ -1824,7 +1857,7 @@ function renderFridgeItem(item, idx) {
   const qtyLabel = item.qtyStr ? item.qtyStr : (item.quantity ? item.quantity : item.qty + ' pcs');
   const addedStr = new Date(item.added_at).toLocaleDateString('fr-FR');
   const expiryStr = item.expiry_date
-    ? '· 🗓️ Péremption : ' + new Date(item.expiry_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
+    ? '· 🗓️ Péremption : ' + new Date(item.expiry_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) + (item.expiryDates && item.expiryDates.length > 1 ? ` (lot le plus proche · ${item.expiryDates.length} lots)` : '')
     : '';
   return `
   <div class="fridge-item ${getItemExpiryClass(item)}" id="fitem-${idx}">
@@ -3253,6 +3286,7 @@ function changeQty(idx, delta) {
   }
   item.qtyStr = formatQty(newNum, unit);
   item.qty = Math.round(newNum);
+  if (delta < 0) consumeExpiryDates(item, 1);
   saveFridge();
   renderFridge();
 }
@@ -3355,6 +3389,7 @@ function applyExpiryEdit(idx) {
   if (!item) return;
   const val = document.getElementById('expiryEditDate').value;
   item.expiry_date = val || '';
+  item.expiryDates = val ? [val] : [];
   if (_expiryEditOpen) { _expiryEditOpen.remove(); _expiryEditOpen = null; }
   saveFridge();
   renderFridge();
@@ -3365,6 +3400,7 @@ function clearExpiryEdit(idx) {
   const item = fridgeItems[idx];
   if (!item) return;
   item.expiry_date = '';
+  item.expiryDates = [];
   if (_expiryEditOpen) { _expiryEditOpen.remove(); _expiryEditOpen = null; }
   saveFridge();
   renderFridge();
@@ -3428,6 +3464,7 @@ function applyUseItem(idx) {
   } else {
     item.qtyStr = formatQty(remaining, currentUnit);
     item.qty = Math.round(remaining);
+    consumeExpiryDates(item, Math.max(1, Math.round(usedNum)));
     saveFridge();
     renderFridge();
     showToast(`✅ ${formatQty(usedNum, usedUnit)} utilisé · Reste : ${item.qtyStr}`, 'success');
