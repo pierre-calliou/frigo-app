@@ -215,6 +215,12 @@
     .qty-edit-popup input:focus { border-color: var(--accent); }
     .qty-edit-popup select { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.5rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.82rem; outline: none; cursor: pointer; }
     .qty-edit-popup button { background: var(--accent); color: var(--bg); border: none; border-radius: 8px; padding: 0.4rem 0.8rem; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
+    .expiry-edit-popup { position: fixed; z-index: 500; background: var(--surface); border: 1px solid var(--accent); border-radius: 12px; padding: 0.9rem; box-shadow: 0 8px 30px rgba(0,0,0,0.6); display: flex; flex-direction: column; gap: 0.6rem; width: 240px; }
+    .expiry-edit-popup input[type="date"] { width: 100%; box-sizing: border-box; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 0.7rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 1rem; outline: none; color-scheme: dark; }
+    .expiry-edit-popup input[type="date"]:focus { border-color: var(--accent); }
+    .expiry-edit-popup .expiry-edit-btns { display: flex; gap: 0.5rem; }
+    .expiry-edit-popup .expiry-edit-btns button { flex: 1; background: var(--accent); color: var(--bg); border: none; border-radius: 8px; padding: 0.55rem 0.6rem; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+    .expiry-edit-popup .expiry-edit-btns button.expiry-clear-btn { background: var(--surface2); color: var(--text); border: 1px solid var(--border); flex: 0 0 auto; padding: 0.55rem 0.8rem; }
     .fridge-item { position: relative; }
 
     .btn-remove { background: none; border: none; cursor: pointer; color: var(--muted); font-size: 1rem; padding: 0.2rem 0.4rem; border-radius: 6px; transition: color 0.2s; flex-shrink: 0; }
@@ -3306,16 +3312,18 @@ function openExpiryEdit(idx, el) {
   if (!item) return;
 
   const popup = document.createElement('div');
-  popup.className = 'qty-edit-popup';
+  popup.className = 'expiry-edit-popup';
   popup.innerHTML = `
     <input type="date" id="expiryEditDate" value="${item.expiry_date || ''}" />
-    <button onclick="applyExpiryEdit(${idx})">OK</button>
-    ${item.expiry_date ? `<button onclick="clearExpiryEdit(${idx})" style="background:var(--surface2);color:var(--text);border:1px solid var(--border)">✕</button>` : ''}`;
+    <div class="expiry-edit-btns">
+      <button onclick="applyExpiryEdit(${idx})">OK</button>
+      ${item.expiry_date ? `<button class="expiry-clear-btn" onclick="clearExpiryEdit(${idx})">✕</button>` : ''}
+    </div>`;
 
   const rect = el.getBoundingClientRect();
   popup.style.position = 'fixed';
   popup.style.top = (rect.bottom + 6) + 'px';
-  const popupWidth = 230;
+  const popupWidth = 240;
   const rightEdge = rect.right;
   const leftPos = Math.max(8, Math.min(rightEdge - popupWidth, window.innerWidth - popupWidth - 8));
   popup.style.left = leftPos + 'px';
