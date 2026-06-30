@@ -1006,9 +1006,14 @@ _RECEIPT_PROMPT = (
     "Pour chaque produit, devine une icône emoji pertinente, une quantité si elle est visible "
     "(sinon laisse vide), et une catégorie courte. "
     "Nettoie les noms (enlève les codes, abréviations de caisse) pour qu'ils soient lisibles. "
+    "Estime aussi une date de péremption réaliste pour chaque produit, en te basant sur la date "
+    "d'achat indiquée sur le ticket (si elle est visible) ou sur la date du jour sinon, et sur la "
+    "durée de conservation typique du produit (ex : produit frais type viande/poisson/laitage frais "
+    "= quelques jours, produit laitier type yaourt/fromage = 1 à 3 semaines, fruits/légumes frais = "
+    "quelques jours à 2 semaines, produit sec/épicerie/conserve = plusieurs mois à 1 an). "
     "Réponds UNIQUEMENT avec du JSON valide, sans texte avant ni après, sans commentaires, "
-    "sans trailing commas, au format exact suivant :\n"
-    '{"products": [{"name": "Nom du produit", "quantity": "500g", "emoji": "🥛"}]}'
+    "sans trailing commas, au format exact suivant (la date au format AAAA-MM-JJ) :\n"
+    '{"products": [{"name": "Nom du produit", "quantity": "500g", "emoji": "🥛", "expiry_date": "2026-07-15"}]}'
 )
 
 @app.route("/api/scan-receipt", methods=["POST"])
@@ -1033,12 +1038,15 @@ def scan_receipt():
         except Exception:
             pass
 
+    today_str = datetime.utcnow().strftime("%Y-%m-%d")
+    receipt_prompt = _RECEIPT_PROMPT + f"\nDate du jour (si aucune date n'est lisible sur le ticket) : {today_str}."
+
     groq_payload = {
         "model": "meta-llama/llama-4-scout-17b-16e-instruct",
         "messages": [{
             "role": "user",
             "content": [
-                {"type": "text", "text": _RECEIPT_PROMPT},
+                {"type": "text", "text": receipt_prompt},
                 {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{image_b64}"}}
             ]
         }],
