@@ -1078,8 +1078,12 @@ def scan_receipt():
             status = e.code
             msg = f"HTTP {status}"
             try:
-                err_body = _json_mod.loads(e.read().decode("utf-8"))
-                msg = err_body.get("error", {}).get("message", msg)
+                raw = e.read().decode("utf-8")
+                try:
+                    err_body = _json_mod.loads(raw)
+                    msg = err_body.get("error", {}).get("message", msg)
+                except Exception:
+                    msg = f"HTTP {status} (non-JSON): {raw[:300]}"
             except Exception:
                 pass
             print(f"[Groq receipt] clé {(_groq_key_index % len(_GROQ_KEYS)) + 1}: {msg}")
@@ -1172,8 +1176,12 @@ def groq_proxy():
             status = e.code
             msg = f"HTTP {status}"
             try:
-                err_body = _json_mod.loads(e.read().decode("utf-8"))
-                msg = err_body.get("error", {}).get("message", msg)
+                raw = e.read().decode("utf-8")
+                try:
+                    err_body = _json_mod.loads(raw)
+                    msg = err_body.get("error", {}).get("message", msg)
+                except Exception:
+                    msg = f"HTTP {status} (non-JSON): {raw[:300]}"
             except Exception:
                 pass
             # Détail loggé côté serveur uniquement (ne fuite pas l'index de clé au client)
