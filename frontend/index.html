@@ -1419,6 +1419,7 @@ async function scanReceipt(input) {
       name: (p.name || 'Produit').trim(),
       quantity: (p.quantity || '').trim(),
       emoji: p.emoji || '🛒',
+      expiry_date: (p.expiry_date || '').trim(),
       selected: true
     }));
     renderReceiptPreview();
@@ -1446,9 +1447,17 @@ function renderReceiptPreview() {
       <input type="checkbox" ${item.selected ? 'checked' : ''} onchange="toggleReceiptItem(${i})" />
       <span style="font-size:1.1rem;">${item.emoji}</span>
       <span style="flex:1;">${escHtml(item.name)}${item.quantity ? ' <span style="color:var(--muted);font-size:0.85em;">(' + escHtml(item.quantity) + ')</span>' : ''}</span>
+      <span style="display:flex;align-items:center;gap:0.3rem;" onclick="event.preventDefault()">
+        <span title="Date de péremption estimée par l'IA" style="font-size:0.8rem;">🗓️</span>
+        <input type="date" value="${escHtml(item.expiry_date || '')}" onchange="updateReceiptItemExpiry(${i}, this.value)" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:0.25rem 0.4rem;font-size:0.78rem;color-scheme:dark;" />
+      </span>
     </label>
   `).join('');
   wrap.style.display = 'block';
+}
+
+function updateReceiptItemExpiry(i, value) {
+  if (_receiptItems[i]) _receiptItems[i].expiry_date = value || '';
 }
 
 function toggleReceiptItem(i) {
@@ -1479,7 +1488,7 @@ function addReceiptItemsToFridge() {
         nutriscore: '',
         emoji: item.emoji,
         manual: true,
-        expiry_date: '',
+        expiry_date: item.expiry_date || '',
         qty: 1,
         qtyStr: item.quantity || '',
         added_at: new Date().toISOString()
