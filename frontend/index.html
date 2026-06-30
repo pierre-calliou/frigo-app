@@ -777,6 +777,10 @@
             <div class="nutriscore" id="productNutriscore" style="display:none"></div>
           </div>
         </div>
+        <div class="form-row" style="margin-top:0.75rem">
+          <div class="form-label">Date de péremption (optionnel)</div>
+          <input class="form-input" id="previewExpiry" type="date" />
+        </div>
         <div class="preview-btns">
           <button class="btn-confirm" onclick="addToFridge()">❄️ Ajouter au frigo</button>
           <button class="btn-cancel" onclick="clearPreview()">✕</button>
@@ -1614,6 +1618,9 @@ function showPreview(product) {
     img.style.display = 'none'; ph.style.display = 'flex';
   }
 
+  const expInput = document.getElementById('previewExpiry');
+  if (expInput) expInput.value = '';
+
   document.getElementById('productPreview').classList.add('show');
   showToast('✅ ' + product.name + ' trouvé !');
 }
@@ -1622,6 +1629,8 @@ function clearPreview() {
   currentProduct = null;
   document.getElementById('productPreview').classList.remove('show');
   document.getElementById('barcodeInput').value = '';
+  const expInput = document.getElementById('previewExpiry');
+  if (expInput) expInput.value = '';
 }
 
 // ============================
@@ -1711,9 +1720,13 @@ function syncProductWithRecipesAndShopping(productName) {
 
 function addToFridge() {
   if (!currentProduct) return;
+  const expInput = document.getElementById('previewExpiry');
+  const expiry = expInput ? expInput.value : '';
+  currentProduct.expiry_date = expiry || currentProduct.expiry_date || '';
   const existing = fridgeItems.find(i => i.barcode === currentProduct.barcode);
   if (existing) {
     existing.qty = (existing.qty || 1) + 1;
+    if (expiry) existing.expiry_date = expiry;
   } else {
     fridgeItems.push({ ...currentProduct, qty: 1, added_at: new Date().toISOString() });
   }
@@ -1805,7 +1818,7 @@ function renderFridgeItem(item, idx) {
     <div class="item-info" style="flex:1;min-width:0">
       <div class="item-name">${escHtml(item.name)}</div>
       <div class="item-meta">${escHtml(item.brand || 'Marque inconnue')} · Ajouté le ${addedStr}</div>
-      ${expiryStr ? `<div class="item-meta" style="margin-top:2px;color:var(--muted)">${expiryStr}</div>` : ''}
+      ${expiryStr ? `<div class="item-meta" style="margin-top:2px;color:var(--muted);cursor:pointer" onclick="openExpiryEdit(${idx}, this)" title="Cliquer pour modifier">${expiryStr} ✏️</div>` : `<div class="item-meta" style="margin-top:2px;color:var(--muted);cursor:pointer;text-decoration:underline" onclick="openExpiryEdit(${idx}, this)" title="Cliquer pour ajouter une date">+ Ajouter une date de péremption</div>`}
       ${renderExpiryBadge(item)}
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.35rem">
@@ -3283,6 +3296,62 @@ function applyQtyEdit(idx) {
   saveFridge();
   renderFridge();
   showToast('Quantité mise à jour', 'success');
+}
+
+let _expiryEditOpen = null;
+
+function openExpiryEdit(idx, el) {
+  if (_expiryEditOpen) { _expiryEditOpen.remove(); _expiryEditOpen = null; }
+  const item = fridgeItems[idx];
+  if (!item) return;
+
+  const popup = document.createElement('div');
+  popup.className = 'qty-edit-popup';
+  popup.innerHTML = `
+    <input type="date" id="expiryEditDate" value="${item.expiry_date || ''}" />
+    <button onclick="applyExpiryEdit(${idx})">OK</button>
+    ${item.expiry_date ? `<button onclick="clearExpiryEdit(${idx})" style="background:var(--surface2);color:var(--text);border:1px solid var(--border)">✕</button>` : ''}`;
+
+  const rect = el.getBoundingClientRect();
+  popup.style.position = 'fixed';
+  popup.style.top = (rect.bottom + 6) + 'px';
+  const popupWidth = 230;
+  const rightEdge = rect.right;
+  const leftPos = Math.max(8, Math.min(rightEdge - popupWidth, window.innerWidth - popupWidth - 8));
+  popup.style.left = leftPos + 'px';
+  document.body.appendChild(popup);
+  _expiryEditOpen = popup;
+  popup.querySelector('#expiryEditDate').focus();
+
+  setTimeout(() => {
+    document.addEventListener('click', function closePopup(e) {
+      if (!popup.contains(e.target) && e.target !== el) {
+        popup.remove(); _expiryEditOpen = null;
+        document.removeEventListener('click', closePopup);
+      }
+    });
+  }, 100);
+}
+
+function applyExpiryEdit(idx) {
+  const item = fridgeItems[idx];
+  if (!item) return;
+  const val = document.getElementById('expiryEditDate').value;
+  item.expiry_date = val || '';
+  if (_expiryEditOpen) { _expiryEditOpen.remove(); _expiryEditOpen = null; }
+  saveFridge();
+  renderFridge();
+  showToast('Date de péremption mise à jour', 'success');
+}
+
+function clearExpiryEdit(idx) {
+  const item = fridgeItems[idx];
+  if (!item) return;
+  item.expiry_date = '';
+  if (_expiryEditOpen) { _expiryEditOpen.remove(); _expiryEditOpen = null; }
+  saveFridge();
+  renderFridge();
+  showToast('Date de péremption supprimée', 'success');
 }
 
 let _usePopupOpen = null;
