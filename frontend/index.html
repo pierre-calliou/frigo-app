@@ -1999,6 +1999,7 @@ async function sendChat() {
 
   try {
     const data = await groqFetch({
+      provider: 'gemini',
       model: 'llama-3.3-70b-versatile',
       messages: [
         { role: 'system', content: getChatSystemPrompt() },
@@ -2188,6 +2189,7 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
 
   try {
     const data = await groqFetch({
+      provider: 'groq',
       model: 'llama-3.3-70b-versatile',
       messages: [{ role: 'user', content: prompt }],
       temperature: 0.7,
