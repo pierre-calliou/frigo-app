@@ -1728,12 +1728,12 @@ function addManualProduct() {
 function syncProductWithRecipesAndShopping(productName, addedQtyStr) {
   // Met à jour la liste de courses quand un produit est ajouté au frigo :
   // si on ajoute 2kg de pommes alors qu'il en reste 3kg sur la liste, on ne laisse que 1kg.
-  const nameLower = productName.toLowerCase();
+  const nameLower = productName.trim().toLowerCase();
   const addedInfo = addedQtyStr ? parseShoppingQty(addedQtyStr) : null;
   let changed = false;
 
   shoppingList = shoppingList.filter(item => {
-    if (!item.name.toLowerCase().includes(nameLower)) return true;
+    if (item.name.trim().toLowerCase() !== nameLower) return true;
     changed = true;
 
     if (!addedInfo) return false; // quantité ajoutée inconnue → on retire l'article comme avant
