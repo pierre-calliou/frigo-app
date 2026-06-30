@@ -1056,6 +1056,7 @@ def scan_receipt():
                 headers={
                     "Content-Type": "application/json",
                     "Authorization": "Bearer " + key,
+                    "User-Agent": "Mozilla/5.0 (compatible; FrigoApp/1.0)",
                 },
                 method="POST",
             )
@@ -1166,6 +1167,7 @@ def groq_proxy():
                 headers={
                     "Content-Type": "application/json",
                     "Authorization": "Bearer " + key,
+                    "User-Agent": "Mozilla/5.0 (compatible; FrigoApp/1.0)",
                 },
                 method="POST",
             )
