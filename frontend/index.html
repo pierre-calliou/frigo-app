@@ -1496,7 +1496,7 @@ function addReceiptItemsToFridge() {
         added_at: new Date().toISOString()
       });
     }
-    syncProductWithRecipesAndShopping(item.name);
+    syncProductWithRecipesAndShopping(item.name, item.quantity);
   });
 
   saveFridge();
@@ -1713,7 +1713,7 @@ function addManualProduct() {
   }
 
   saveFridge();
-  syncProductWithRecipesAndShopping(name);
+  syncProductWithRecipesAndShopping(name, qty);
   showToast('❄️ ' + name + ' ajouté au frigo !');
 
   // Réinitialiser le formulaire
@@ -1725,12 +1725,33 @@ function addManualProduct() {
   document.getElementById('manualForm').classList.remove('show');
 }
 
-function syncProductWithRecipesAndShopping(productName) {
-  // Retirer le produit de la liste de courses s'il y est
+function syncProductWithRecipesAndShopping(productName, addedQtyStr) {
+  // Met à jour la liste de courses quand un produit est ajouté au frigo :
+  // si on ajoute 2kg de pommes alors qu'il en reste 3kg sur la liste, on ne laisse que 1kg.
   const nameLower = productName.toLowerCase();
-  const before = shoppingList.length;
-  shoppingList = shoppingList.filter(i => !i.name.toLowerCase().includes(nameLower));
-  if (shoppingList.length < before) {
+  const addedInfo = addedQtyStr ? parseShoppingQty(addedQtyStr) : null;
+  let changed = false;
+
+  shoppingList = shoppingList.filter(item => {
+    if (!item.name.toLowerCase().includes(nameLower)) return true;
+    changed = true;
+
+    if (!addedInfo) return false; // quantité ajoutée inconnue → on retire l'article comme avant
+
+    const existing = parseShoppingQty(item.quantity);
+    if (!unitsCompatible(existing.unit, addedInfo.unit)) return false; // unités incompatibles → on retire l'article
+
+    const exBase = toBaseUnit(existing.num, existing.unit);
+    const addBase = toBaseUnit(addedInfo.num, addedInfo.unit);
+    const remainingBase = exBase.num - addBase.num;
+    if (remainingBase <= 0.001) return false; // tout est couvert par ce qu'on vient d'ajouter
+
+    const remaining = fromBaseUnit(remainingBase, exBase.unit);
+    item.quantity = formatShoppingQty(remaining.num, remaining.unit) || (remaining.num + ' ' + remaining.unit);
+    return true; // on garde l'article avec la quantité restante mise à jour
+  });
+
+  if (changed) {
     saveShoppingList();
     renderShoppingList();
   }
@@ -1752,7 +1773,7 @@ function addToFridge() {
   showToast('❄️ ' + currentProduct.name + ' ajouté !');
 
   // Vérifier si ce produit est dans la liste de courses ou dans une recette générée
-  syncProductWithRecipesAndShopping(currentProduct.name);
+  syncProductWithRecipesAndShopping(currentProduct.name, currentProduct.quantity);
 
   clearPreview();
   refreshRecipeIngredients();
