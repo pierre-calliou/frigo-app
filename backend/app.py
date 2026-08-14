@@ -545,8 +545,12 @@ def delete_account():
         return jsonify({"success": False, "error": "Non connecté"}), 401
     data = request.get_json(silent=True) or {}
     password = data.get("password") if isinstance(data, dict) else None
-    if not isinstance(password, str) or not verify_password(password, user["password_hash"]):
-        return jsonify({"success": False, "error": "Mot de passe requis pour supprimer le compte"}), 401
+    is_google = user["username"].startswith("google_")
+    if is_google:
+        if password != "__google_account__":
+            return jsonify({"success": False, "error": "Action non autorisée"}), 403
+    elif not isinstance(password, str) or not verify_password(password, user["password_hash"]):
+        return jsonify({"success": False, "error": "Mot de passe incorrect"}), 401
     username = user["username"]
     # Effacement synchrone en base (une seule transaction) avant de purger le cache.
     conn = None
