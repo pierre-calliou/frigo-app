@@ -236,6 +236,21 @@
     .fridge-item.expiring-soon { border-color: rgba(251,191,36,0.35); }
     .expiry-stat   { background: rgba(248,113,113,0.12); border-color: rgba(248,113,113,0.3); }
     .expiry-stat .num { color: #f87171; }
+
+    .btn-danger { background: rgba(248,113,113,0.12); color: #f87171; border: 1px solid rgba(248,113,113,0.3); border-radius: 12px; padding: 0.65rem 1.25rem; font-size: 0.875rem; cursor: pointer; transition: all 0.2s; font-family: 'DM Sans', sans-serif; }
+    .btn-danger:hover { background: rgba(248,113,113,0.22); border-color: #f87171; }
+    #deleteAccountModal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:9999; align-items:center; justify-content:center; }
+    #deleteAccountModal.open { display:flex; }
+    .delete-modal-box { background:var(--surface); border:1px solid rgba(248,113,113,0.3); border-radius:20px; padding:2rem; max-width:360px; width:90%; }
+    .delete-modal-box h3 { font-family:'Syne',sans-serif; margin-bottom:0.5rem; color:#f87171; }
+    .delete-modal-box p { color:var(--muted); font-size:0.9rem; margin-bottom:1rem; }
+    .delete-modal-box input { width:100%; background:var(--surface2); border:1px solid var(--border); color:var(--text); border-radius:10px; padding:0.7rem 1rem; font-size:0.95rem; margin-bottom:1rem; box-sizing:border-box; }
+    .delete-modal-box input:focus { outline:none; border-color:#f87171; }
+    .delete-modal-actions { display:flex; gap:0.75rem; }
+    .delete-modal-actions .btn-cancel { flex:1; background:var(--surface2); border:1px solid var(--border); color:var(--text); border-radius:10px; padding:0.65rem; cursor:pointer; font-family:'DM Sans',sans-serif; }
+    .delete-modal-actions .btn-confirm-delete { flex:1; background:#f87171; color:#fff; border:none; border-radius:10px; padding:0.65rem; cursor:pointer; font-weight:600; font-family:'DM Sans',sans-serif; }
+    .delete-modal-actions .btn-confirm-delete:disabled { opacity:0.5; cursor:not-allowed; }
+
     .empty-fridge { text-align: center; padding: 4rem 2rem; color: var(--muted); }
     .empty-fridge .icon { font-size: 3rem; opacity: 0.4; margin-bottom: 1rem; }
 
@@ -2723,7 +2738,7 @@ function saveTools() {
 }
 
 function getActiveTools() {
-  return kitchenTools.filter(t => t.active).map(t => t.label.replace(/^[^a-zA-ZÀ-ÿ]*/, '').trim());
+  return kitchenTools.filter(t => t.active).map(t => escHtml(t.label).replace(/^[^a-zA-ZÀ-ÿ]*/, '').trim());
 }
 
 function renderTools() {
@@ -2731,7 +2746,7 @@ function renderTools() {
   if (!grid) return;
   grid.innerHTML = kitchenTools.map(tool => `
     <div class="tool-chip ${tool.active ? 'active' : ''}" id="tool-${tool.id}">
-      <span class="tool-chip-toggle" onclick="toggleTool('${tool.id}')">${tool.label}</span>
+      <span class="tool-chip-toggle" onclick="toggleTool('${tool.id}')">${escHtml(tool.label)}</span>
       ${!DEFAULT_TOOLS.find(d => d.id === tool.id) ? `<span class="tool-chip-remove" onclick="removeTool('${tool.id}')">✕</span>` : ''}
     </div>
   `).join('');
@@ -2749,13 +2764,63 @@ function removeTool(id) {
 
 function addCustomTool() {
   const input = document.getElementById('customToolInput');
-  const name = input.value.trim();
+  const name = input.value.trim().slice(0, 50);
   if (!name) return;
   const id = 'custom_' + Date.now();
   kitchenTools.push({ id, label: name, active: true });
   saveTools(); renderTools();
   input.value = '';
   showToast(name + ' ajouté !', 'success');
+}
+
+
+function openDeleteAccountModal() {
+  const user = JSON.parse(localStorage.getItem('auth_user') || '{}');
+  const isGoogle = (user.email || user.identifiant || '').startsWith('google_');
+  // Les comptes Google n'ont pas de mot de passe
+  document.getElementById('deleteAccountPwField').style.display = isGoogle ? 'none' : 'block';
+  document.getElementById('deleteAccountPw').value = '';
+  document.getElementById('deleteAccountErr').style.display = 'none';
+  document.getElementById('deleteAccountModal').classList.add('open');
+}
+function closeDeleteAccountModal() {
+  document.getElementById('deleteAccountModal').classList.remove('open');
+}
+async function confirmDeleteAccount() {
+  const btn = document.getElementById('btnConfirmDelete');
+  const errEl = document.getElementById('deleteAccountErr');
+  const user = JSON.parse(localStorage.getItem('auth_user') || '{}');
+  const isGoogle = (user.email || user.identifiant || '').startsWith('google_');
+  const pw = document.getElementById('deleteAccountPw').value;
+  if (!isGoogle && !pw) {
+    errEl.textContent = 'Entre ton mot de passe pour confirmer.';
+    errEl.style.display = 'block';
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = 'Suppression...';
+  try {
+    const res = await fetch(API_URL + '/api/auth/account', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + localStorage.getItem('auth_token') },
+      body: JSON.stringify({ password: isGoogle ? '__google_account__' : pw })
+    });
+    const data = await res.json();
+    if (data.success) {
+      localStorage.clear();
+      window.location.href = 'login.html';
+    } else {
+      errEl.textContent = data.error || 'Erreur lors de la suppression.';
+      errEl.style.display = 'block';
+      btn.disabled = false;
+      btn.textContent = 'Supprimer';
+    }
+  } catch(e) {
+    errEl.textContent = 'Erreur réseau, réessaie.';
+    errEl.style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Supprimer';
+  }
 }
 
 window.showPage = function(name, btn) {
@@ -4330,5 +4395,21 @@ loadFromServer();
   }
 </style>
 
+
+<!-- Modal suppression compte -->
+<div id="deleteAccountModal">
+  <div class="delete-modal-box">
+    <h3>⚠️ Supprimer mon compte</h3>
+    <p>Cette action est <strong>irréversible</strong>. Toutes tes données seront effacées définitivement.</p>
+    <div id="deleteAccountPwField">
+      <input type="password" id="deleteAccountPw" placeholder="Confirme ton mot de passe" />
+    </div>
+    <div id="deleteAccountErr" style="color:#f87171;font-size:0.85rem;margin-bottom:0.75rem;display:none;"></div>
+    <div class="delete-modal-actions">
+      <button class="btn-cancel" onclick="closeDeleteAccountModal()">Annuler</button>
+      <button class="btn-confirm-delete" id="btnConfirmDelete" onclick="confirmDeleteAccount()">Supprimer</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>
