@@ -1087,6 +1087,83 @@
     <div class="stats-tip" id="statsTip"></div>
   </div>
 </div>
+<div class="page" id="Jour">
+  <div class="favorites-layout">
+    <div class="favorites-header">
+      <div>
+        <div class="section-title" style="font-size:1.4rem">Recette du jour</div>
+        <div style="color:var(--muted);font-size:0.9rem;margin-top:0.25rem">Toutes tes recettes likées</div>
+      </div>
+      <div class="favorites-tabs">
+        <button class="fav-tab active" onclick="switchFavTab('all',this)">Tout</button>
+        <button class="fav-tab" onclick="switchFavTab('ia',this)">🤖 IA</button>
+        <button class="fav-tab" onclick="switchFavTab('community',this)">🌍 Communauté</button>
+      </div>
+    </div>
+    <div class="favorites-grid" id="favoritesGrid">
+      <div class="fav-empty" style="grid-column:1/-1"><div class="icon">⭐</div><p>Aucun favori pour l'instant.<br/>Like des recettes IA ou de la communauté !</p></div>
+    </div>
+  </div>
+</div>
+
+<div class="page" id="page-community">
+  <div class="community-layout">
+    <div class="community-header">
+      <div>
+        <div class="section-title" style="font-size:1.4rem">🌍 Communauté</div>
+        <div style="color:var(--muted);font-size:0.9rem;margin-top:0.25rem">Recettes partagées par tous les utilisateurs</div>
+      </div>
+      <button class="btn-primary" onclick="openShareModal()" style="font-size:0.9rem;padding:0.7rem 1.5rem;">+ Partager une recette</button>
+    </div>
+    <div class="community-feed" id="communityFeed">
+      <div class="community-empty"><div class="icon">🌍</div><p>Chargement des recettes...</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal partage manuel -->
+<div class="share-modal-overlay" id="shareModalOverlay">
+  <div class="share-modal">
+    <h3>📤 Partager une recette</h3>
+    <div class="share-field">
+      <label>Nom de la recette *</label>
+      <input type="text" id="shareRecipeName" placeholder="Ex: Tarte aux pommes maison" />
+    </div>
+    <div class="share-field">
+      <label>Emoji</label>
+      <input type="text" id="shareRecipeEmoji" placeholder="🍎" maxlength="2" style="width:80px" />
+    </div>
+    <div class="share-field">
+      <label>Description *</label>
+      <textarea id="shareRecipeDesc" rows="3" placeholder="Décris ta recette en quelques mots..."></textarea>
+    </div>
+    <div class="share-field">
+      <label>Temps de préparation</label>
+      <input type="text" id="shareRecipeTime" placeholder="Ex: 30 min" />
+    </div>
+    <div class="share-field">
+      <label>Difficulté</label>
+      <input type="text" id="shareRecipeDiff" placeholder="Ex: Facile" />
+    </div>
+    <div class="share-field">
+      <label>Ingrédients (un par ligne)</label>
+      <textarea id="shareRecipeIngredients" rows="4" placeholder="2 pommes
+1 pâte brisée
+50g de sucre"></textarea>
+    </div>
+    <div class="share-field">
+      <label>Étapes (une par ligne)</label>
+      <textarea id="shareRecipeSteps" rows="5" placeholder="Préchauffer le four à 180°
+Éplucher et couper les pommes
+..."></textarea>
+    </div>
+    <div class="share-modal-actions">
+      <button class="btn-primary" onclick="submitShareModal()" style="flex:1">📤 Publier</button>
+      <button class="btn-secondary" onclick="closeShareModal()" style="flex:1">Annuler</button>
+    </div>
+  </div>
+</div>
+
 <div class="page" id="page-settings">
   <div class="settings-layout">
     <div>
@@ -2496,223 +2573,7 @@ function showRecipeDetail(index) {
     </div>
   `;
 }
-// ============================
-// LISTE DE COURSES
-// ============================
-let shoppingList = JSON.parse(localStorage.getItem(userKey('Jour')) || '[]');
 
-function saveShoppingList() {
-  localStorage.setItem(userKey('shoppingList'), JSON.stringify(shoppingList));
-  updateShoppingBadge();
-  syncToServer('shopping_list', shoppingList);
-  renderShoppingList();
-}
-
-function updateShoppingBadge() {
-  const badge = document.getElementById('shoppingBadge');
-  const unchecked = shoppingList.filter(i => !i.checked).length;
-  if (badge) { badge.textContent = unchecked; badge.style.display = unchecked > 0 ? 'inline' : 'none'; }
-}
-
-// Parseur de quantité : "100 g" → { num: 100, unit: "g" }
-function parseShoppingQty(qtyStr) {
-  if (!qtyStr && qtyStr !== 0) return { num: 1, unit: 'pcs' };
-  const s = String(qtyStr).trim();
-  const m = s.match(/^([0-9]+(?:[.,][0-9]+)?)\s*(.*)$/);
-  if (m) {
-    const num = parseFloat(m[1].replace(',', '.'));
-    const unit = m[2].trim() || 'pcs';
-    return { num: isNaN(num) ? 1 : num, unit };
-  }
-  return { num: 1, unit: s || 'pcs' };
-}
-
-// Formateur : { num: 150, unit: "g" } → "150 g"
-function formatShoppingQty(num, unit) {
-  const n = Math.round(num * 10) / 10;
-  if (!unit || unit === 'pcs') return n <= 1 ? '' : n + ' pcs';
-  return n + ' ' + unit;
-}
-
-// Vérifie si deux unités sont compatibles pour fusionner (même famille)
-function unitsCompatible(u1, u2) {
-  const weightUnits = ['g', 'kg'];
-  const volUnits = ['ml', 'l', 'L', 'cl', 'dl'];
-  const same = (arr) => arr.includes(u1.toLowerCase()) && arr.includes(u2.toLowerCase());
-  return u1 === u2 || same(weightUnits) || same(volUnits);
-}
-
-// Convertit en unité de base (g pour poids, ml pour volume)
-function toBaseUnit(num, unit) {
-  const u = unit.toLowerCase();
-  if (u === 'kg') return { num: num * 1000, unit: 'g' };
-  if (u === 'l') return { num: num * 1000, unit: 'ml' };
-  if (u === 'cl') return { num: num * 10, unit: 'ml' };
-  if (u === 'dl') return { num: num * 100, unit: 'ml' };
-  return { num, unit };
-}
-
-// Convertit depuis base vers unité la plus lisible
-function fromBaseUnit(num, baseUnit) {
-  if (baseUnit === 'g' && num >= 1000) return { num: Math.round(num / 100) / 10, unit: 'kg' };
-  if (baseUnit === 'ml' && num >= 1000) return { num: Math.round(num / 100) / 10, unit: 'L' };
-  return { num: Math.round(num * 10) / 10, unit: baseUnit };
-}
-
-function addToShoppingList(ingredients, recipeName) {
-  let added = 0;
-  ingredients.forEach(ing => {
-    if (ing.have === true) return; // déjà dans le frigo → skip
-    const ingName = (ing.name || '').trim();
-    if (!ingName) return;
-
-    const { num: newNum, unit: newUnit } = parseShoppingQty(ing.quantity);
-    const exists = shoppingList.find(i => i.name.toLowerCase() === ingName.toLowerCase());
-
-    if (exists) {
-      // Fusionner les quantités si unités compatibles
-      const { num: exNum, unit: exUnit } = parseShoppingQty(exists.quantity);
-      if (unitsCompatible(exUnit, newUnit)) {
-        const base1 = toBaseUnit(exNum, exUnit);
-        const base2 = toBaseUnit(newNum, newUnit);
-        if (base1.unit === base2.unit) {
-          const merged = fromBaseUnit(base1.num + base2.num, base1.unit);
-          exists.quantity = formatShoppingQty(merged.num, merged.unit) || exists.quantity;
-          exists.merged = true;
-          exists.recipe = exists.recipe === recipeName ? recipeName : (exists.recipe + ' + ' + recipeName);
-        }
-        // si unités compatibles mais base différente (ex: g+kg) → déjà géré ci-dessus
-      }
-      // Si unités incompatibles → on laisse l'existant, pas de doublon quand même
-      added++; // on compte quand même comme "traité"
-    } else {
-      if (ingName.toLowerCase().includes('agathe')) { if (typeof playAgatheEasterEgg === 'function') playAgatheEasterEgg(); return; }
-      shoppingList.push({
-        id: Date.now() + Math.random(),
-        name: ingName,
-        quantity: formatShoppingQty(newNum, newUnit) || (ing.quantity || ''),
-        recipe: recipeName,
-        checked: false,
-        merged: false
-      });
-      added++;
-    }
-  });
-  saveShoppingList();
-  return added;
-}
-
-// Ajout manuel depuis le formulaire de la page Courses
-function addManualShoppingItem() {
-  const nameEl = document.getElementById('shoppingAddName');
-  const qtyEl = document.getElementById('shoppingAddQty');
-  const unitEl = document.getElementById('shoppingAddUnit');
-  const name = (nameEl ? nameEl.value : '').trim();
-  if (!name) { showToast('Entre un nom de produit', 'error'); return; }
-
-  // 🥚 Easter egg Agathe - bloquer immédiatement
-  if (name.toLowerCase().includes('agathe')) {
-    if (typeof playAgatheEasterEgg === 'function') playAgatheEasterEgg();
-    if (nameEl) nameEl.value = '';
-    if (qtyEl) qtyEl.value = '';
-    return;
-  }
-
-  // 🥚 Easter egg Burnout
-  if (name.toLowerCase().includes('burn out') || name.toLowerCase().includes('burnout')) {
-    if (typeof playBurnoutEasterEgg === 'function') playBurnoutEasterEgg();
-    showToast("C'est horrible hein ! 😬🔥", 'error');
-    if (nameEl) nameEl.value = '';
-    if (qtyEl) qtyEl.value = '';
-    return;
-  }
-  const qtyNum = qtyEl ? parseFloat(qtyEl.value) || 1 : 1;
-  const unit = unitEl ? unitEl.value : 'pcs';
-  const qtyStr = formatShoppingQty(qtyNum, unit) || String(qtyNum);
-
-  // Fusionner si l'article existe déjà
-  const exists = shoppingList.find(i => i.name.toLowerCase() === name.toLowerCase());
-  if (exists) {
-    const { num: exNum, unit: exUnit } = parseShoppingQty(exists.quantity);
-    const { num: newNum, unit: newUnit } = parseShoppingQty(qtyStr);
-    if (unitsCompatible(exUnit, newUnit)) {
-      const base1 = toBaseUnit(exNum, exUnit);
-      const base2 = toBaseUnit(newNum, newUnit);
-      if (base1.unit === base2.unit) {
-        const merged = fromBaseUnit(base1.num + base2.num, base1.unit);
-        exists.quantity = formatShoppingQty(merged.num, merged.unit) || exists.quantity;
-        exists.merged = true;
-      }
-    }
-    if (name.toLowerCase().includes('agathe')) { if (typeof playAgatheEasterEgg === 'function') playAgatheEasterEgg(); if (nameEl) nameEl.value=''; if (qtyEl) qtyEl.value=''; return; }
-    showToast('Quantité mise à jour pour ' + name + ' !', 'success');
-  } else {
-    if (name.toLowerCase().includes('agathe')) { if (typeof playAgatheEasterEgg === 'function') playAgatheEasterEgg(); if (nameEl) nameEl.value=''; if (qtyEl) qtyEl.value=''; return; }
-    shoppingList.push({ id: Date.now() + Math.random(), name, quantity: qtyStr, recipe: 'Manuel', checked: false, merged: false });
-    showToast('➕ ' + name + ' ajouté !', 'success');
-  }
-
-  saveShoppingList();
-  if (nameEl) nameEl.value = '';
-  if (qtyEl) qtyEl.value = '';
-}
-
-function renderShoppingList() {
-  const container = document.getElementById('shoppingContent');
-  if (!container) return;
-
-  if (shoppingList.length === 0) {
-    container.innerHTML = '<div class="shopping-empty"><div class="icon">🛒</div><p>Ta liste est vide.<br/>Choisis une recette pour ajouter<br/>les ingrédients manquants !</p></div>';
-    return;
-  }
-
-  // Grouper par recette
-  const byRecipe = {};
-  shoppingList.forEach(item => {
-    const key = item.recipe || 'Autre';
-    if (!byRecipe[key]) byRecipe[key] = [];
-    byRecipe[key].push(item);
-  });
-
-  container.innerHTML = Object.entries(byRecipe).map(([recipe, items]) => `
-    <div class="shopping-section">
-      <div class="shopping-section-title">📋 ${escHtml(recipe)}</div>
-      <div class="shopping-list">
-        ${items.map(item => `
-          <div class="shopping-item ${item.checked ? 'checked' : ''}" id="sitem-${item.id}">
-            <div class="shopping-checkbox ${item.checked ? 'done' : ''}" onclick="toggleShoppingItem(${item.id})">
-              ${item.checked ? '✓' : ''}
-            </div>
-            <div class="shopping-name">${escHtml(item.name)}</div>
-            <div class="shopping-qty ${item.merged ? 'shopping-qty-merged' : ''}" title="${item.merged ? 'Quantité cumulée de plusieurs recettes' : ''}">${escHtml(item.quantity)}${item.merged ? ' ✦' : ''}</div>
-            <button class="btn-remove-shopping" onclick="removeShoppingItem(${item.id})">✕</button>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-  `).join('');
-}
-
-function toggleShoppingItem(id) {
-  const item = shoppingList.find(i => i.id === id);
-  if (item) { item.checked = !item.checked; saveShoppingList(); renderShoppingList(); }
-}
-
-function removeShoppingItem(id) {
-  shoppingList = shoppingList.filter(i => i.id !== id);
-  saveShoppingList(); renderShoppingList();
-}
-
-function clearCheckedItems() {
-  shoppingList = shoppingList.filter(i => !i.checked);
-  saveShoppingList(); renderShoppingList();
-}
-
-function clearAllItems() {
-  if (!confirm('Vider toute la liste ?')) return;
-  shoppingList = [];
-  saveShoppingList(); renderShoppingList();
-}
 // ============================
 // LISTE DE COURSES
 // ============================
