@@ -590,7 +590,6 @@
     <button class="nav-link" onclick="showPage('chat',this)">🤖 IA</button>
     <button class="nav-link" onclick="showPage('community',this)">🌍 Communauté</button>
     <button class="nav-link" onclick="showPage('favorites',this)">⭐ Favoris</button>
-    <button class="nav-link" onclick="showPage('Jour',this)">📰 Recette du jour</button>
     <button class="nav-link" onclick="showPage('shopping',this)" id="navShopping">🛒 Courses <span id="shoppingBadge" style="display:none;background:var(--danger);color:#fff;border-radius:100px;font-size:0.65rem;padding:0.1rem 0.4rem;margin-left:0.25rem;font-weight:700;"></span></button>
     <button class="nav-link nav-settings-btn" onclick="showPage('settings',this)">⚙️ Réglages</button>
   </div>
@@ -1087,84 +1086,6 @@
     <div class="stats-tip" id="statsTip"></div>
   </div>
 </div>
-  /* ACCUEIL */
-<div class="page" id="Jour">x
-  <div class="favorites-layout">
-    <div class="favorites-header">
-      <div>
-        <div class="section-title" style="font-size:1.4rem">Recette du jour</div>
-        <div style="color:var(--muted);font-size:0.9rem;margin-top:0.25rem">Toutes tes recettes likées</div>
-      </div>
-      <div class="favorites-tabs">
-        <button class="fav-tab active" onclick="switchFavTab('all',this)">Tout</button>
-        <button class="fav-tab" onclick="switchFavTab('ia',this)">🤖 IA</button>
-        <button class="fav-tab" onclick="switchFavTab('community',this)">🌍 Communauté</button>
-      </div>
-    </div>
-    <div class="favorites-grid" id="favoritesGrid">
-      <div class="fav-empty" style="grid-column:1/-1"><div class="icon">⭐</div><p>Aucun favori pour l'instant.<br/>Like des recettes IA ou de la communauté !</p></div>
-    </div>
-  </div>
-</div>
-
-<div class="page" id="page-community">
-  <div class="community-layout">
-    <div class="community-header">
-      <div>
-        <div class="section-title" style="font-size:1.4rem">🌍 Communauté</div>
-        <div style="color:var(--muted);font-size:0.9rem;margin-top:0.25rem">Recettes partagées par tous les utilisateurs</div>
-      </div>
-      <button class="btn-primary" onclick="openShareModal()" style="font-size:0.9rem;padding:0.7rem 1.5rem;">+ Partager une recette</button>
-    </div>
-    <div class="community-feed" id="communityFeed">
-      <div class="community-empty"><div class="icon">🌍</div><p>Chargement des recettes...</p></div>
-    </div>
-  </div>
-</div>
-
-<!-- Modal partage manuel -->
-<div class="share-modal-overlay" id="shareModalOverlay">
-  <div class="share-modal">
-    <h3>📤 Partager une recette</h3>
-    <div class="share-field">
-      <label>Nom de la recette *</label>
-      <input type="text" id="shareRecipeName" placeholder="Ex: Tarte aux pommes maison" />
-    </div>
-    <div class="share-field">
-      <label>Emoji</label>
-      <input type="text" id="shareRecipeEmoji" placeholder="🍎" maxlength="2" style="width:80px" />
-    </div>
-    <div class="share-field">
-      <label>Description *</label>
-      <textarea id="shareRecipeDesc" rows="3" placeholder="Décris ta recette en quelques mots..."></textarea>
-    </div>
-    <div class="share-field">
-      <label>Temps de préparation</label>
-      <input type="text" id="shareRecipeTime" placeholder="Ex: 30 min" />
-    </div>
-    <div class="share-field">
-      <label>Difficulté</label>
-      <input type="text" id="shareRecipeDiff" placeholder="Ex: Facile" />
-    </div>
-    <div class="share-field">
-      <label>Ingrédients (un par ligne)</label>
-      <textarea id="shareRecipeIngredients" rows="4" placeholder="2 pommes
-1 pâte brisée
-50g de sucre"></textarea>
-    </div>
-    <div class="share-field">
-      <label>Étapes (une par ligne)</label>
-      <textarea id="shareRecipeSteps" rows="5" placeholder="Préchauffer le four à 180°
-Éplucher et couper les pommes
-..."></textarea>
-    </div>
-    <div class="share-modal-actions">
-      <button class="btn-primary" onclick="submitShareModal()" style="flex:1">📤 Publier</button>
-      <button class="btn-secondary" onclick="closeShareModal()" style="flex:1">Annuler</button>
-    </div>
-  </div>
-</div>
-
 <div class="page" id="page-settings">
   <div class="settings-layout">
     <div>
@@ -1274,10 +1195,10 @@ function closeMenu() {
 function buildMobileMenu() {
   const NAV_LABELS = {
     home:'🏠 Accueil', frigo:'❄️ Frigo', scan:'📷 Scanner', recipes:'🍳 Recettes',
-    stats:'📊 Stats', chat:'🤖 IA', community:'🌍 Communauté', favorites:'⭐ Favoris', Jour:'📰 Recette du jour',
+    stats:'📊 Stats', chat:'🤖 IA', community:'🌍 Communauté', favorites:'⭐ Favoris',
     shopping:'🛒 Courses', settings:'⚙️ Réglages'
   };
-  const pages = ['home','frigo','scan','recipes','stats','chat','community','favorites','Recette-du-jour','shopping','settings'];
+  const pages = ['home','frigo','scan','recipes','stats','chat','community','favorites','shopping','settings'];
   const menu = document.getElementById('mobileMenu');
   if (!menu) return;
   menu.innerHTML = pages.map(name =>
