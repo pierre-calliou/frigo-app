@@ -590,6 +590,7 @@
     <button class="nav-link" onclick="showPage('chat',this)">🤖 IA</button>
     <button class="nav-link" onclick="showPage('community',this)">🌍 Communauté</button>
     <button class="nav-link" onclick="showPage('favorites',this)">⭐ Favoris</button>
+    <button class="nav-link" onclick="showPage('Recette du jour',this)">📰 Recette du jour</button>
     <button class="nav-link" onclick="showPage('shopping',this)" id="navShopping">🛒 Courses <span id="shoppingBadge" style="display:none;background:var(--danger);color:#fff;border-radius:100px;font-size:0.65rem;padding:0.1rem 0.4rem;margin-left:0.25rem;font-weight:700;"></span></button>
     <button class="nav-link nav-settings-btn" onclick="showPage('settings',this)">⚙️ Réglages</button>
   </div>
@@ -1195,10 +1196,10 @@ function closeMenu() {
 function buildMobileMenu() {
   const NAV_LABELS = {
     home:'🏠 Accueil', frigo:'❄️ Frigo', scan:'📷 Scanner', recipes:'🍳 Recettes',
-    stats:'📊 Stats', chat:'🤖 IA', community:'🌍 Communauté', favorites:'⭐ Favoris',
+    stats:'📊 Stats', chat:'🤖 IA', community:'🌍 Communauté', favorites:'⭐ Favoris', Recette du jour:'📰 Recette du jour',
     shopping:'🛒 Courses', settings:'⚙️ Réglages'
   };
-  const pages = ['home','frigo','scan','recipes','stats','chat','community','favorites','shopping','settings'];
+  const pages = ['home','frigo','scan','recipes','stats','chat','community','favorites','Recette du jour','shopping','settings'];
   const menu = document.getElementById('mobileMenu');
   if (!menu) return;
   menu.innerHTML = pages.map(name =>
