@@ -1,8 +1,624 @@
-<h1>L'utilisation des cookies</h1>
-<p>Vous le savez, en Europe et donc en France, les sites internets sont obligés de vous faire savoir quelles données on garde sur vous. Dans notre cas, les cookies sont fondamentals pour : </p>
-<ul>
-  <li> La gestion de session</li>
-  <li> Garder en mémoire vos recette générée, vos produits, les recettes que vous publiez dans la communautée, et même vos ustensiles.</li>
-  <li> Et ne pas vous demander de vous connecter tout le temps</li>
-</ul>
-<p>Rassurez vous, le chat IA ne sauvgarde pas les données. </p>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Confidentialité & Cookies — ReviveFood</title>
+
+  <meta
+    name="description"
+    content="Découvrez comment ReviveFood utilise les cookies et protège vos données."
+  >
+
+  <style>
+    :root {
+      --green: #22c55e;
+      --green-dark: #16a34a;
+      --green-light: #dcfce7;
+      --bg: #f6faf7;
+      --card: #ffffff;
+      --text: #17251c;
+      --muted: #6b7c70;
+      --border: #e5eee7;
+      --shadow: 0 12px 35px rgba(22, 101, 52, 0.08);
+      --radius: 24px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family:
+        Inter,
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        Roboto,
+        sans-serif;
+
+      background:
+        radial-gradient(
+          circle at top left,
+          rgba(34, 197, 94, 0.10),
+          transparent 35%
+        ),
+        var(--bg);
+
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: min(920px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    /* NAVIGATION */
+
+    header {
+      padding: 20px 0;
+    }
+
+    .navbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+
+      border: 1px solid var(--border);
+      border-radius: 18px;
+
+      padding: 12px 16px;
+
+      box-shadow: 0 5px 20px rgba(22, 101, 52, 0.05);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+
+      font-weight: 800;
+      font-size: 1.05rem;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+
+      display: grid;
+      place-items: center;
+
+      border-radius: 12px;
+      background: var(--green-light);
+
+      font-size: 21px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+
+      color: var(--muted);
+
+      font-size: 0.9rem;
+      font-weight: 600;
+
+      transition: 0.2s ease;
+    }
+
+    .back-link:hover {
+      color: var(--green-dark);
+      transform: translateX(-2px);
+    }
+
+    /* HERO */
+
+    .hero {
+      text-align: center;
+      padding: 65px 20px 35px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+
+      background: var(--green-light);
+      color: var(--green-dark);
+
+      border-radius: 999px;
+
+      padding: 7px 14px;
+
+      font-size: 0.82rem;
+      font-weight: 700;
+
+      margin-bottom: 18px;
+    }
+
+    .hero h1 {
+      font-size: clamp(2.2rem, 6vw, 4rem);
+
+      line-height: 1.05;
+
+      letter-spacing: -0.04em;
+
+      margin-bottom: 18px;
+    }
+
+    .hero h1 span {
+      color: var(--green);
+    }
+
+    .hero p {
+      max-width: 650px;
+      margin: 0 auto;
+
+      color: var(--muted);
+
+      font-size: 1.05rem;
+    }
+
+    /* CARTE PRINCIPALE */
+
+    .privacy-card {
+      background: var(--card);
+
+      border: 1px solid var(--border);
+
+      border-radius: var(--radius);
+
+      box-shadow: var(--shadow);
+
+      padding: clamp(25px, 5vw, 50px);
+
+      margin-bottom: 30px;
+    }
+
+    .privacy-section {
+      padding: 8px 0 30px;
+    }
+
+    .privacy-section + .privacy-section {
+      border-top: 1px solid var(--border);
+      padding-top: 30px;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+
+      font-size: 1.35rem;
+
+      margin-bottom: 12px;
+    }
+
+    .section-icon {
+      width: 42px;
+      height: 42px;
+
+      display: grid;
+      place-items: center;
+
+      flex-shrink: 0;
+
+      background: var(--green-light);
+
+      border-radius: 13px;
+
+      font-size: 20px;
+    }
+
+    .privacy-section p {
+      color: var(--muted);
+
+      margin-bottom: 15px;
+    }
+
+    /* LISTE */
+
+    .privacy-list {
+      list-style: none;
+
+      display: grid;
+
+      gap: 12px;
+
+      margin-top: 20px;
+    }
+
+    .privacy-list li {
+      display: flex;
+      align-items: flex-start;
+
+      gap: 12px;
+
+      padding: 14px 16px;
+
+      background: #f8fbf9;
+
+      border: 1px solid var(--border);
+
+      border-radius: 15px;
+
+      color: #34443a;
+    }
+
+    .check {
+      display: grid;
+      place-items: center;
+
+      width: 25px;
+      height: 25px;
+
+      flex-shrink: 0;
+
+      border-radius: 50%;
+
+      background: var(--green-light);
+
+      color: var(--green-dark);
+
+      font-size: 13px;
+
+      font-weight: 900;
+    }
+
+    /* BLOC IA */
+
+    .ai-notice {
+      display: flex;
+      align-items: flex-start;
+
+      gap: 15px;
+
+      background: linear-gradient(
+        135deg,
+        #f0fdf4,
+        #ecfdf5
+      );
+
+      border: 1px solid #bbf7d0;
+
+      border-radius: 18px;
+
+      padding: 20px;
+
+      margin-top: 20px;
+    }
+
+    .ai-icon {
+      width: 45px;
+      height: 45px;
+
+      display: grid;
+      place-items: center;
+
+      flex-shrink: 0;
+
+      border-radius: 14px;
+
+      background: white;
+
+      font-size: 22px;
+    }
+
+    .ai-notice strong {
+      display: block;
+
+      margin-bottom: 3px;
+
+      color: #166534;
+    }
+
+    .ai-notice p {
+      margin: 0;
+
+      font-size: 0.94rem;
+    }
+
+    /* FOOTER */
+
+    footer {
+      text-align: center;
+
+      color: var(--muted);
+
+      font-size: 0.85rem;
+
+      padding: 10px 0 40px;
+    }
+
+    .footer-brand {
+      color: var(--green-dark);
+
+      font-weight: 800;
+    }
+
+    /* MOBILE */
+
+    @media (max-width: 600px) {
+
+      .container {
+        width: min(100% - 20px, 920px);
+      }
+
+      header {
+        padding-top: 10px;
+      }
+
+      .navbar {
+        border-radius: 15px;
+      }
+
+      .back-link {
+        font-size: 0.8rem;
+      }
+
+      .hero {
+        padding: 45px 10px 25px;
+      }
+
+      .privacy-card {
+        border-radius: 20px;
+
+        padding: 22px 18px;
+      }
+
+      .section-title {
+        font-size: 1.15rem;
+      }
+
+      .privacy-list li {
+        font-size: 0.94rem;
+      }
+
+      .ai-notice {
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- NAVIGATION -->
+
+  <header>
+    <div class="container">
+
+      <nav class="navbar">
+
+        <a href="/" class="brand">
+          <span class="brand-icon">🥦</span>
+          <span>ReviveFood</span>
+        </a>
+
+        <a href="/" class="back-link">
+          ← Retour à l'application
+        </a>
+
+      </nav>
+
+    </div>
+  </header>
+
+
+  <!-- CONTENU -->
+
+  <main class="container">
+
+    <section class="hero">
+
+      <div class="badge">
+        🔒 Confidentialité
+      </div>
+
+      <h1>
+        Tes données,<br>
+        <span>ton frigo.</span>
+      </h1>
+
+      <p>
+        On aime la cuisine, pas fouiller dans ta vie privée.
+        Voici simplement ce que ReviveFood utilise pour faire
+        fonctionner ton expérience.
+      </p>
+
+    </section>
+
+
+    <!-- CARTE -->
+
+    <article class="privacy-card">
+
+      <!-- COOKIES -->
+
+      <section class="privacy-section">
+
+        <h2 class="section-title">
+          <span class="section-icon">🍪</span>
+          L'utilisation des cookies
+        </h2>
+
+        <p>
+          Comme tous les sites internet en Europe, ReviveFood utilise
+          certains cookies et mécanismes de stockage pour faire
+          fonctionner correctement l'application.
+        </p>
+
+        <p>
+          Ces données servent principalement à conserver ton expérience
+          entre tes différentes visites.
+        </p>
+
+
+        <ul class="privacy-list">
+
+          <li>
+
+            <span class="check">
+              ✓
+            </span>
+
+            <span>
+              <strong>Gestion de session</strong><br>
+
+              Maintenir ta connexion et assurer le bon fonctionnement
+              de ton compte.
+            </span>
+
+          </li>
+
+
+          <li>
+
+            <span class="check">
+              ✓
+            </span>
+
+            <span>
+              <strong>Garder tes données utiles</strong><br>
+
+              Mémoriser tes recettes générées, tes produits,
+              les recettes que tu publies dans la communauté
+              ainsi que tes ustensiles et appareils.
+            </span>
+
+          </li>
+
+
+          <li>
+
+            <span class="check">
+              ✓
+            </span>
+
+            <span>
+              <strong>Éviter les connexions répétées</strong><br>
+
+              Te permettre de rester connecté afin de ne pas avoir
+              à saisir tes identifiants à chaque visite.
+            </span>
+
+          </li>
+
+        </ul>
+
+      </section>
+
+
+      <!-- IA -->
+
+      <section class="privacy-section">
+
+        <h2 class="section-title">
+
+          <span class="section-icon">
+            🤖
+          </span>
+
+          Et l'assistant IA ?
+
+        </h2>
+
+
+        <p>
+          Pas d'inquiétude : les conversations avec l'assistant
+          culinaire ne sont pas sauvegardées dans ton espace personnel.
+        </p>
+
+
+        <div class="ai-notice">
+
+          <div class="ai-icon">
+            🤖
+          </div>
+
+          <div>
+
+            <strong>
+              Ta conversation reste temporaire
+            </strong>
+
+            <p>
+              Le chat IA utilise les informations nécessaires
+              pour répondre à ta demande, mais les conversations
+              ne sont pas conservées comme des données personnelles
+              dans ton compte.
+            </p>
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- OBJECTIF -->
+
+      <section class="privacy-section">
+
+        <h2 class="section-title">
+
+          <span class="section-icon">
+            🌱
+          </span>
+
+          Notre objectif
+
+        </h2>
+
+
+        <p>
+          ReviveFood a été pensé pour t'aider à mieux gérer ton frigo,
+          cuisiner ce que tu as déjà et réduire le gaspillage alimentaire.
+        </p>
+
+
+        <p>
+          On essaie donc de garder les choses simples :
+          <strong>
+            les données utiles pour ton expérience, et rien de plus.
+          </strong>
+        </p>
+
+      </section>
+
+    </article>
+
+  </main>
+
+
+  <!-- FOOTER -->
+
+  <footer>
+
+    <span class="footer-brand">
+      🥦 ReviveFood
+    </span>
+
+    <br>
+
+    Ton frigo intelligent, contre le gaspillage.
+
+  </footer>
+
+</body>
+</html>
