@@ -251,6 +251,26 @@
     .delete-modal-actions .btn-confirm-delete { flex:1; background:#f87171; color:#fff; border:none; border-radius:10px; padding:0.65rem; cursor:pointer; font-weight:600; font-family:'DM Sans',sans-serif; }
     .delete-modal-actions .btn-confirm-delete:disabled { opacity:0.5; cursor:not-allowed; }
 
+    /* ── Cookie popup ─────────────────────────────────────────────────────── */
+    #cookiePopup { display:none; position:fixed; bottom:1.5rem; left:50%; transform:translateX(-50%); z-index:10000; width:min(480px,95vw); background:var(--surface); border:1px solid var(--border); border-radius:20px; box-shadow:0 12px 40px rgba(0,0,0,0.7); overflow:hidden; font-family:'DM Sans',sans-serif; }
+    #cookiePopup.open { display:block; animation:popupSlideUp 0.4s cubic-bezier(.22,1,.36,1); }
+    @keyframes popupSlideUp { from { opacity:0; transform:translateX(-50%) translateY(30px); } to { opacity:1; transform:translateX(-50%) translateY(0); } }
+    .cookie-header { background:linear-gradient(135deg,#3d2800,#1a1200); padding:1.2rem 1.5rem 1rem; border-bottom:1px solid var(--border); }
+    .cookie-title { font-family:'Syne',sans-serif; font-size:1.1rem; font-weight:700; color:#f5c842; margin-bottom:0.15rem; display:flex; align-items:center; gap:0.5rem; }
+    .cookie-subtitle { font-size:0.78rem; color:var(--muted); }
+    .cookie-recipe { padding:1rem 1.5rem; font-size:0.82rem; line-height:1.6; color:var(--muted); border-bottom:1px solid var(--border); }
+    .cookie-recipe strong { color:var(--text); }
+    .cookie-recipe .recipe-row { display:flex; gap:1.5rem; flex-wrap:wrap; margin-bottom:0.5rem; }
+    .cookie-recipe .step { display:flex; gap:0.4rem; align-items:flex-start; }
+    .cookie-recipe .step-num { background:#f5c842; color:#1a1200; border-radius:50%; width:18px; height:18px; min-width:18px; font-size:0.7rem; font-weight:700; display:flex; align-items:center; justify-content:center; margin-top:2px; }
+    .cookie-rgpd { padding:1rem 1.5rem; font-size:0.8rem; color:var(--muted); line-height:1.5; border-bottom:1px solid var(--border); }
+    .cookie-rgpd a { color:var(--accent); text-decoration:none; }
+    .cookie-actions { display:flex; gap:0.75rem; padding:1rem 1.5rem; }
+    .cookie-btn-accept { flex:1; background:#f5c842; color:#1a1200; border:none; border-radius:12px; padding:0.7rem; font-weight:700; font-size:0.9rem; cursor:pointer; font-family:'Syne',sans-serif; transition:opacity 0.2s; }
+    .cookie-btn-accept:hover { opacity:0.85; }
+    .cookie-btn-refuse { flex:1; background:var(--surface2); color:var(--muted); border:1px solid var(--border); border-radius:12px; padding:0.7rem; font-size:0.85rem; cursor:pointer; font-family:'DM Sans',sans-serif; transition:opacity 0.2s; }
+    .cookie-btn-refuse:hover { opacity:0.7; }
+
     .empty-fridge { text-align: center; padding: 4rem 2rem; color: var(--muted); }
     .empty-fridge .icon { font-size: 3rem; opacity: 0.4; margin-bottom: 1rem; }
 
@@ -1107,6 +1127,7 @@
       <div class="settings-card-title">👤 Mon compte</div>
       <div class="settings-card-sub" id="settingsUserInfo"></div>
       <button id="settingsLogoutBtn" class="btn-scan" style="margin-top:1rem;padding:0.65rem 1.25rem;font-size:0.875rem;" onclick="logout()">🚪 Se déconnecter</button>
+      <button class="btn-scan" style="margin-top:0.75rem;padding:0.65rem 1.25rem;font-size:0.875rem;background:transparent;border:1px solid #f87171;color:#f87171;" onclick="openDeleteAccountModal()">🗑️ Supprimer mon compte</button>
     </div>
 
     <div class="settings-card">
@@ -2786,6 +2807,20 @@ function openDeleteAccountModal() {
 function closeDeleteAccountModal() {
   document.getElementById('deleteAccountModal').classList.remove('open');
 }
+
+// ── Consentement cookies ──────────────────────────────────────────────────────
+function setCookieConsent(accepted) {
+  localStorage.setItem('cookie_consent', accepted ? 'accepted' : 'refused');
+  localStorage.setItem('cookie_consent_date', new Date().toISOString());
+  document.getElementById('cookiePopup').classList.remove('open');
+}
+
+function checkCookieConsent() {
+  const consent = localStorage.getItem('cookie_consent');
+  if (!consent) {
+    setTimeout(() => document.getElementById('cookiePopup').classList.add('open'), 1200);
+  }
+}
 async function confirmDeleteAccount() {
   const btn = document.getElementById('btnConfirmDelete');
   const errEl = document.getElementById('deleteAccountErr');
@@ -4128,6 +4163,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (_pwa.isIOS && !_pwa.isStandalone && !_pwa.wasDismissed()) {
     _showBanner('ios');
   }
+  checkCookieConsent();
 });
 
 // Si on perd le réseau et que le modèle n'est pas encore chargé, le charger immédiatement
@@ -4415,5 +4451,36 @@ loadFromServer();
     </div>
   </div>
 </div>
+
+<!-- Popup consentement cookies -->
+<div id="cookiePopup">
+  <div class="cookie-header">
+    <div class="cookie-title">🍪 Avant de croquer dans nos cookies…</div>
+    <div class="cookie-subtitle">On vous propose d'abord la recette !</div>
+  </div>
+  <div class="cookie-recipe">
+    <strong>Recette des cookies chunky au chocolat</strong>
+    <div class="recipe-row" style="margin-top:0.5rem">
+      <span>🧈 125 g beurre mou</span>
+      <span>🍬 100 g sucre roux</span>
+      <span>🥚 1 œuf</span>
+      <span>🌾 200 g farine</span>
+      <span>🍫 150 g pépites choco</span>
+      <span>🧂 1 pincée sel</span>
+    </div>
+    <div class="step"><div class="step-num">1</div><span>Préchauffer le four à 180°C. Crémer le beurre avec le sucre.</span></div>
+    <div class="step"><div class="step-num">2</div><span>Ajouter l'œuf, puis la farine + sel. Incorporer les pépites.</span></div>
+    <div class="step"><div class="step-num">3</div><span>Former des boules, aplatir légèrement. Enfourner 10–12 min.</span></div>
+    <div class="step"><div class="step-num">4</div><span>Laisser refroidir 5 min sur la plaque — le centre reste fondant 🤤</span></div>
+  </div>
+  <div class="cookie-rgpd">
+    Maintenant, les vrais cookies 🙂 — ReviveFood utilise des cookies techniques (session, authentification) indispensables au fonctionnement, ainsi que des cookies analytiques pour améliorer l'app. Aucune donnée n'est revendue à des tiers. <a href="privacy.html" target="_blank">Politique de confidentialité →</a>
+  </div>
+  <div class="cookie-actions">
+    <button class="cookie-btn-refuse" onclick="setCookieConsent(false)">Refuser les analytiques</button>
+    <button class="cookie-btn-accept" onclick="setCookieConsent(true)">Tout accepter 🍪</button>
+  </div>
+</div>
+
 </body>
 </html>
