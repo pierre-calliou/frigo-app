@@ -15,6 +15,7 @@
 begin;
 
 drop table if exists public.community_recipes cascade;
+drop table if exists public.cookie_consents    cascade;
 drop table if exists public.sessions          cascade;
 drop table if exists public.user_data         cascade;
 drop table if exists public.users             cascade;
@@ -56,6 +57,17 @@ create table public.community_recipes (
 create index community_created_idx on public.community_recipes (created_at desc);
 create index community_author_idx  on public.community_recipes (author);
 
+create table public.cookie_consents (
+    id         text primary key,
+    username   text,       -- null si répondu en mode invité (non connecté)
+    accepted   boolean not null,
+    user_agent text,
+    created_at text
+);
+-- Preuve RGPD : recherche par utilisateur et tri chronologique
+create index cookie_consents_username_idx  on public.cookie_consents (username);
+create index cookie_consents_created_idx   on public.cookie_consents (created_at desc);
+
 commit;
 
 -- ──────────────────────────────────────────────
@@ -69,15 +81,17 @@ alter table public.users             enable row level security;
 alter table public.sessions          enable row level security;
 alter table public.user_data         enable row level security;
 alter table public.community_recipes enable row level security;
+alter table public.cookie_consents   enable row level security;
 
 -- Ceinture + bretelles : on retire explicitement tout droit aux rôles exposés par l'API.
 revoke all on public.users             from anon, authenticated;
 revoke all on public.sessions          from anon, authenticated;
 revoke all on public.user_data         from anon, authenticated;
 revoke all on public.community_recipes from anon, authenticated;
+revoke all on public.cookie_consents   from anon, authenticated;
 
 -- ──────────────────────────────────────────────
 --  3) VÉRIFICATION (optionnel)
 -- ──────────────────────────────────────────────
 -- select tablename, rowsecurity from pg_tables where schemaname = 'public';
--- => rowsecurity doit être true sur les 4 tables.
+-- => rowsecurity doit être true sur les 5 tables.
