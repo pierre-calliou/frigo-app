@@ -180,6 +180,12 @@ def init_db():
             comments TEXT DEFAULT '[]', created_at TEXT
         )
     """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS cookie_consents (
+            id TEXT PRIMARY KEY, username TEXT, accepted BOOLEAN NOT NULL,
+            user_agent TEXT, created_at TEXT
+        )
+    """)
     conn.commit()
 
     global cache
@@ -585,6 +591,33 @@ def delete_account():
             cache["sessions"].pop(t, None)
         save_cache(cache)
     return jsonify({"success": True})
+
+# ─────────────────────────────────────────────
+#  CONSENTEMENT COOKIES (RGPD) — enregistré même en mode invité
+# ─────────────────────────────────────────────
+
+@app.route("/api/cookie-consent", methods=["POST"])
+@limiter.limit("20 per minute")
+def set_cookie_consent_route():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("accepted"), bool):
+        return jsonify({"success": False, "error": "Requête invalide"}), 400
+    accepted = data["accepted"]
+    # Optionnel : rattache la réponse à l'utilisateur connecté, sinon reste anonyme.
+    user = get_user_by_token(_bearer_token())
+    username = user["username"] if user else None
+    consent_id = str(uuid.uuid4())
+    user_agent = (request.headers.get("User-Agent") or "")[:500]
+    created_at = datetime.now().isoformat()
+    try:
+        db_write([(
+            "INSERT INTO cookie_consents (id, username, accepted, user_agent, created_at) VALUES (%s, %s, %s, %s, %s)",
+            (consent_id, username, accepted, user_agent, created_at)
+        )])
+    except Exception as e:
+        print(f"cookie-consent error: {e}")
+        return jsonify({"success": False, "error": "Base de données indisponible, réessaie"}), 503
+    return jsonify({"success": True, "id": consent_id})
 
 # ─────────────────────────────────────────────
 #  USER DATA
