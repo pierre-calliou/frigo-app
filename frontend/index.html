@@ -252,23 +252,23 @@
     .delete-modal-actions .btn-confirm-delete:disabled { opacity:0.5; cursor:not-allowed; }
 
     /* ── Cookie popup ─────────────────────────────────────────────────────── */
-    #cookiePopup { display:none; position:fixed; bottom:1.5rem; left:50%; transform:translateX(-50%); z-index:10000; width:min(480px,95vw); background:var(--surface); border:1px solid var(--border); border-radius:20px; box-shadow:0 12px 40px rgba(0,0,0,0.7); overflow:hidden; font-family:'DM Sans',sans-serif; }
+    #cookiePopup { display:none; position:fixed; bottom:1.5rem; left:50%; transform:translateX(-50%); z-index:10000; width:min(680px,95vw); max-height:85vh; overflow-y:auto; background:var(--surface); border:1px solid var(--border); border-radius:24px; box-shadow:0 12px 40px rgba(0,0,0,0.7); font-family:'DM Sans',sans-serif; }
     #cookiePopup.open { display:block; animation:popupSlideUp 0.4s cubic-bezier(.22,1,.36,1); }
     @keyframes popupSlideUp { from { opacity:0; transform:translateX(-50%) translateY(30px); } to { opacity:1; transform:translateX(-50%) translateY(0); } }
-    .cookie-header { background:linear-gradient(135deg,#3d2800,#1a1200); padding:1.2rem 1.5rem 1rem; border-bottom:1px solid var(--border); }
-    .cookie-title { font-family:'Syne',sans-serif; font-size:1.1rem; font-weight:700; color:#f5c842; margin-bottom:0.15rem; display:flex; align-items:center; gap:0.5rem; }
-    .cookie-subtitle { font-size:0.78rem; color:var(--muted); }
-    .cookie-recipe { padding:1rem 1.5rem; font-size:0.82rem; line-height:1.6; color:var(--muted); border-bottom:1px solid var(--border); }
-    .cookie-recipe strong { color:var(--text); }
-    .cookie-recipe .recipe-row { display:flex; gap:1.5rem; flex-wrap:wrap; margin-bottom:0.5rem; }
-    .cookie-recipe .step { display:flex; gap:0.4rem; align-items:flex-start; }
-    .cookie-recipe .step-num { background:#f5c842; color:#1a1200; border-radius:50%; width:18px; height:18px; min-width:18px; font-size:0.7rem; font-weight:700; display:flex; align-items:center; justify-content:center; margin-top:2px; }
-    .cookie-rgpd { padding:1rem 1.5rem; font-size:0.8rem; color:var(--muted); line-height:1.5; border-bottom:1px solid var(--border); }
+    .cookie-header { background:linear-gradient(135deg,#3d2800,#1a1200); padding:1.75rem 2rem 1.35rem; border-bottom:1px solid var(--border); }
+    .cookie-title { font-family:'Syne',sans-serif; font-size:1.4rem; font-weight:700; color:#f5c842; margin-bottom:0.3rem; display:flex; align-items:center; gap:0.6rem; }
+    .cookie-subtitle { font-size:0.95rem; color:var(--muted); }
+    .cookie-recipe { padding:1.35rem 2rem; font-size:0.95rem; line-height:1.75; color:var(--muted); border-bottom:1px solid var(--border); }
+    .cookie-recipe strong { color:var(--text); font-size:1rem; }
+    .cookie-recipe .recipe-row { display:flex; gap:1.75rem; flex-wrap:wrap; margin-bottom:0.85rem; margin-top:0.75rem; }
+    .cookie-recipe .step { display:flex; gap:0.6rem; align-items:flex-start; margin-bottom:0.35rem; }
+    .cookie-recipe .step-num { background:#f5c842; color:#1a1200; border-radius:50%; width:22px; height:22px; min-width:22px; font-size:0.8rem; font-weight:700; display:flex; align-items:center; justify-content:center; margin-top:2px; }
+    .cookie-rgpd { padding:1.35rem 2rem; font-size:0.9rem; color:var(--muted); line-height:1.65; border-bottom:1px solid var(--border); }
     .cookie-rgpd a { color:var(--accent); text-decoration:none; }
-    .cookie-actions { display:flex; gap:0.75rem; padding:1rem 1.5rem; }
-    .cookie-btn-accept { flex:1; background:#f5c842; color:#1a1200; border:none; border-radius:12px; padding:0.7rem; font-weight:700; font-size:0.9rem; cursor:pointer; font-family:'Syne',sans-serif; transition:opacity 0.2s; }
+    .cookie-actions { display:flex; gap:1rem; padding:1.35rem 2rem; }
+    .cookie-btn-accept { flex:1; background:#f5c842; color:#1a1200; border:none; border-radius:14px; padding:0.9rem; font-weight:700; font-size:1rem; cursor:pointer; font-family:'Syne',sans-serif; transition:opacity 0.2s; }
     .cookie-btn-accept:hover { opacity:0.85; }
-    .cookie-btn-refuse { flex:1; background:var(--surface2); color:var(--muted); border:1px solid var(--border); border-radius:12px; padding:0.7rem; font-size:0.85rem; cursor:pointer; font-family:'DM Sans',sans-serif; transition:opacity 0.2s; }
+    .cookie-btn-refuse { flex:1; background:var(--surface2); color:var(--muted); border:1px solid var(--border); border-radius:14px; padding:0.9rem; font-size:0.95rem; cursor:pointer; font-family:'DM Sans',sans-serif; transition:opacity 0.2s; }
     .cookie-btn-refuse:hover { opacity:0.7; }
 
     .empty-fridge { text-align: center; padding: 4rem 2rem; color: var(--muted); }
@@ -2813,6 +2813,17 @@ function setCookieConsent(accepted) {
   localStorage.setItem('cookie_consent', accepted ? 'accepted' : 'refused');
   localStorage.setItem('cookie_consent_date', new Date().toISOString());
   document.getElementById('cookiePopup').classList.remove('open');
+
+  // Sauvegarde la réponse dans Supabase (fonctionne aussi en mode invité).
+  const authToken = localStorage.getItem('auth_token');
+  fetch(API_URL + '/api/cookie-consent', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(authToken ? { 'Authorization': 'Bearer ' + authToken } : {})
+    },
+    body: JSON.stringify({ accepted })
+  }).catch(err => console.warn('Enregistrement du consentement échoué :', err));
 }
 
 function checkCookieConsent() {
