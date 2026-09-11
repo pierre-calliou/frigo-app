@@ -186,6 +186,8 @@ def init_db():
             user_agent TEXT, created_at TEXT
         )
     """)
+    # Migration : ajouter email si la table existait avant cette colonne
+    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT")
     conn.commit()
 
     global cache
@@ -208,12 +210,6 @@ def init_db():
         save_cache(cache)
 
     cur.close(); conn.close()
-    # Migration douce : ajouter la colonne email si elle n'existe pas encore
-    try:
-        cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT")
-        conn.commit()
-    except Exception:
-        pass
     print(f"DB initialized — {len(cache['users'])} users chargés dans le cache")
 
 try:
