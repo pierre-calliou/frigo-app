@@ -140,6 +140,17 @@
     .btn-eye:hover { color: var(--text); }
     /* Masque l'œil natif du navigateur (Edge/Chrome) pour ne garder que notre bouton */
     input[type="password"]::-ms-reveal, input[type="password"]::-ms-clear { display: none; }
+
+    /* Bouton Google */
+    .btn-google {
+      width: 100%; background: #fff; border: 1.5px solid #e0e0e0;
+      color: #3c4043; cursor: pointer; padding: 0.8rem 1rem;
+      border-radius: 12px; font-family: 'DM Sans', sans-serif; font-size: 0.95rem;
+      font-weight: 500; display: flex; align-items: center; justify-content: center;
+      gap: 0.6rem; transition: all 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .btn-google:hover { background: #f8f8f8; box-shadow: 0 2px 8px rgba(0,0,0,0.15); border-color: #bbb; }
+    .btn-google:disabled { opacity: 0.6; cursor: not-allowed; }
 </style>
 </head>
 <body>
@@ -183,6 +194,10 @@
     <div class="field">
       <label>Prénom (optionnel)</label>
       <input type="text" id="register-name" placeholder="Pierre" autocomplete="given-name" />
+    </div>
+    <div class="field">
+      <label>Adresse e-mail <span style="color:var(--danger)">*</span></label>
+      <input type="email" id="register-email" placeholder="toi@exemple.com" autocomplete="email" />
     </div>
     <div class="field">
       <label>Identifiant</label>
@@ -278,9 +293,12 @@ async function submitLogin() {
 async function submitRegister() {
   hideErrors();
   const name = document.getElementById('register-name').value.trim();
+  const email = document.getElementById('register-email').value.trim();
   const identifiant = document.getElementById('register-identifiant').value.trim();
   const password = document.getElementById('register-password').value;
 
+  if (!email) { showError('register-error', 'Adresse e-mail requise'); return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { showError('register-error', 'Adresse e-mail invalide'); return; }
   if (!identifiant || !password) { showError('register-error', 'Identifiant et mot de passe requis'); return; }
   if (password.length < 6) { showError('register-error', 'Mot de passe trop court (6 caractères minimum)'); return; }
 
@@ -289,7 +307,7 @@ async function submitRegister() {
     const res = await fetch(`${API_URL}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: identifiant, password, name })
+      body: JSON.stringify({ username: identifiant, password, name, email })
     });
     const data = await res.json();
     if (data.success) {
