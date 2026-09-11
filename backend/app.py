@@ -158,7 +158,7 @@ def init_db():
     cur.execute("""
         CREATE TABLE IF NOT EXISTS users (
             id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL,
-            name TEXT, password_hash TEXT NOT NULL, created_at TEXT
+            name TEXT, email TEXT, password_hash TEXT NOT NULL, created_at TEXT
         )
     """)
     cur.execute("""
@@ -208,6 +208,12 @@ def init_db():
         save_cache(cache)
 
     cur.close(); conn.close()
+    # Migration douce : ajouter la colonne email si elle n'existe pas encore
+    try:
+        cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT")
+        conn.commit()
+    except Exception:
+        pass
     print(f"DB initialized — {len(cache['users'])} users chargés dans le cache")
 
 try:
@@ -311,16 +317,20 @@ def register():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"success": False, "error": "Requête invalide"}), 400
-    username_raw = data.get("username") or data.get("email") or ""
+    username_raw = data.get("username") or ""
     password = data.get("password") or ""
     name_raw = data.get("name") or ""
+    email_raw = data.get("email") or ""
     # Validation de type : refuse les objets/tableaux (bloque l'injection d'opérateurs)
-    if not isinstance(username_raw, str) or not isinstance(password, str) or not isinstance(name_raw, str):
+    if not isinstance(username_raw, str) or not isinstance(password, str) or not isinstance(name_raw, str) or not isinstance(email_raw, str):
         return jsonify({"success": False, "error": "Identifiants invalides"}), 400
     username = username_raw.strip().lower()
     name = name_raw.strip()
+    email = email_raw.strip().lower()
     if not username or not password:
         return jsonify({"success": False, "error": "Identifiant et mot de passe requis"}), 400
+    if email and "@" not in email:
+        return jsonify({"success": False, "error": "Adresse e-mail invalide"}), 400
     if len(username) > 50 or len(name) > 50:
         return jsonify({"success": False, "error": "Identifiant ou nom trop long (50 caractères maximum)"}), 400
     if len(password) < 4:
@@ -337,8 +347,8 @@ def register():
     # Écriture synchrone en base AVANT de toucher au cache : si la DB échoue, on n'a rien créé.
     try:
         db_write([
-            ("INSERT INTO users (id,username,name,password_hash,created_at) VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-                (user_id, username, name or username, pw_hash, now)),
+            ("INSERT INTO users (id,username,name,email,password_hash,created_at) VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                (user_id, username, name or username, email or None, pw_hash, now)),
             ("INSERT INTO user_data (username) VALUES (%s) ON CONFLICT DO NOTHING", (username,)),
             ("INSERT INTO sessions (token,username,created_at) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
                 (token, username, now)),
@@ -347,7 +357,7 @@ def register():
         return jsonify({"success": False, "error": "Base de données indisponible, réessaie"}), 503
     with cache_lock:
         cache["users"][username] = {"id": user_id, "username": username, "name": name or username,
-                                    "password_hash": pw_hash, "created_at": now}
+                                    "email": email or None, "password_hash": pw_hash, "created_at": now}
         cache["sessions"][token] = {"username": username, "created_at": now}
         cache["user_data"][username] = {"fridge_items": [], "shopping_list": [], "recipes": [], "settings": {}}
         save_cache(cache)
