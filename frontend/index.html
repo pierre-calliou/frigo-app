@@ -2386,6 +2386,7 @@ function recipeCardHtml(r, i) {
         <div style="display:flex;gap:0.4rem;align-items:center;">
           <button title="Ajouter aux favoris" onclick="toggleIAFavorite(${i},this)" id="favbtn-${i}" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.85rem;padding:0.2rem 0.55rem;border-radius:6px;transition:all 0.2s;">⭐</button>
           <button title="Partager dans la communauté" onclick="shareRecipeToCommunity(${i})" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:6px;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent2)';this.style.color='var(--accent2)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">🌍</button>
+          <button title="Recette réalisée — retire les ingrédients du frigo" onclick="event.stopPropagation();markRecipeMadeIA(${i})" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:6px;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">✅</button>
           <button onclick="deleteRecipe(${i})" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:1rem;padding:0.2rem 0.4rem;border-radius:6px;transition:color 0.2s;" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--muted)'">✕</button>
         </div>
       </div>
@@ -2474,6 +2475,7 @@ function showRecipeDetail(index) {
     <div style="display:flex;gap:0.75rem;margin-bottom:1.5rem;flex-wrap:wrap;">
       <button class="btn-back" style="margin:0" onclick="displayRecipes(window._currentRecipes)">← Retour</button>
       ${missingCount > 0 ? `<button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;" onclick="addRecipeToShopping(${index})">🛒 Ajouter ${missingCount} manquant(s) à la liste</button>` : '<span style="color:var(--accent);font-size:0.9rem;align-self:center;">✅ Tout est dans ton frigo !</span>'}
+      <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent2);" onclick="markRecipeMadeIA(${index})">🍽️ Recette réalisée</button>
     </div>
     <div class="recipe-detail show">
       <div class="recipe-detail-header">
@@ -2984,6 +2986,9 @@ function renderCommunity() {
           <button class="community-btn" onclick="addCommunityToShopping(${ci})">
             🛒 Courses
           </button>
+          <button class="community-btn" onclick="markRecipeMadeCommunity(${ci})">
+            🍽️ Réalisée
+          </button>
           <button class="community-btn" onclick="showCommunityDetail(${ci})">
             👁️ Voir la recette
           </button>
@@ -3104,7 +3109,10 @@ function showCommunityDetail(ci) {
   const feed = document.getElementById('communityFeed');
   feed.innerHTML = `
     <div>
-      <button class="btn-back" style="margin-bottom:1.5rem" onclick="loadCommunity()">← Retour</button>
+      <div style="display:flex;gap:0.75rem;margin-bottom:1.5rem;flex-wrap:wrap;">
+        <button class="btn-back" style="margin:0" onclick="loadCommunity()">← Retour</button>
+        <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent2);width:auto;" onclick="markRecipeMadeCommunity(${ci})">🍽️ Recette réalisée</button>
+      </div>
       <div class="recipe-detail show">
         <div class="recipe-detail-header">
           <div class="recipe-detail-emoji">${escHtml(r.emoji || '🍳')}</div>
@@ -3317,6 +3325,7 @@ function renderFavorites() {
         </div>
         <div class="fav-card-actions">
           <button class="fav-btn" onclick="showFavDetail(${fi})">👁️ Voir</button>
+          <button class="fav-btn" onclick="markRecipeMadeFav(${fi})">🍽️ Réalisée</button>
           <button class="fav-btn remove" onclick="removeFavorite(${fi})">✕ Retirer</button>
         </div>
       </div>`;
@@ -3346,7 +3355,10 @@ function showFavDetail(fi) {
   const grid = document.getElementById('favoritesGrid');
   grid.innerHTML = `
     <div style="grid-column:1/-1">
-      <button class="btn-back" style="margin-bottom:1.5rem" onclick="renderFavorites()">← Retour</button>
+      <div style="display:flex;gap:0.75rem;margin-bottom:1.5rem;flex-wrap:wrap;">
+        <button class="btn-back" style="margin:0" onclick="renderFavorites()">← Retour</button>
+        <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent2);width:auto;" onclick="markRecipeMadeFav(${fi})">🍽️ Recette réalisée</button>
+      </div>
       <div class="recipe-detail show">
         <div class="recipe-detail-header">
           <div class="recipe-detail-emoji">${escHtml(r.emoji || '🍳')}</div>
@@ -3385,6 +3397,86 @@ function showFavDetail(fi) {
         </div>` : ''}
       </div>
     </div>`;
+}
+
+// ============================
+// RECETTE RÉALISÉE → retire du frigo les produits utilisés
+// ============================
+
+// Retire du frigo tout article correspondant à un ingrédient de la recette
+// (matching flou identique à celui utilisé pour calculer ing.have).
+// Retourne le nombre de produits retirés et les noms d'ingrédients non trouvés dans le frigo.
+function removeRecipeIngredientsFromFridge(recipe) {
+  if (!recipe || !Array.isArray(recipe.ingredients) || recipe.ingredients.length === 0) {
+    return { removed: 0, notFound: [] };
+  }
+  const notFound = [];
+  let removed = 0;
+  recipe.ingredients.forEach(ing => {
+    const ingName = (typeof ing === 'string' ? ing : (ing.name || '')).toLowerCase().trim();
+    if (!ingName) return;
+    const matches = fridgeItems.filter(i => {
+      const fname = (i.name || '').toLowerCase().trim();
+      return fname && (fname.includes(ingName) || ingName.includes(fname));
+    });
+    if (matches.length === 0) {
+      notFound.push(typeof ing === 'string' ? ing : ing.name);
+      return;
+    }
+    const barcodesToRemove = matches.map(m => m.barcode);
+    fridgeItems = fridgeItems.filter(i => !barcodesToRemove.includes(i.barcode));
+    removed += matches.length;
+  });
+  saveFridge();
+  renderFridge();
+  if (typeof refreshRecipeIngredients === 'function') refreshRecipeIngredients();
+  return { removed, notFound };
+}
+
+function _confirmRecipeMade(recipe) {
+  if (!recipe) return false;
+  return confirm(`Marquer "${recipe.name}" comme réalisée ?\nLes produits correspondants seront retirés du frigo.`);
+}
+
+function _notifyRecipeMade(removed, notFound) {
+  if (removed > 0) {
+    const suffix = notFound.length > 0 ? ` (introuvable au frigo : ${notFound.join(', ')})` : '';
+    showToast(`✅ Recette réalisée — ${removed} produit(s) retiré(s) du frigo${suffix}`, 'success');
+  } else {
+    showToast('Recette marquée comme réalisée', 'success');
+  }
+}
+
+// Recette IA (onglet Recettes) — window._currentRecipes
+function markRecipeMadeIA(index) {
+  const recipe = window._currentRecipes && window._currentRecipes[index];
+  if (!recipe) return;
+  if (!_confirmRecipeMade(recipe)) return;
+  const { removed, notFound } = removeRecipeIngredientsFromFridge(recipe);
+  _notifyRecipeMade(removed, notFound);
+}
+
+// Recette communauté — communityRecipes
+function markRecipeMadeCommunity(ci) {
+  const cr = communityRecipes[ci];
+  if (!cr) return;
+  const recipe = cr.recipe;
+  if (!_confirmRecipeMade(recipe)) return;
+  const { removed, notFound } = removeRecipeIngredientsFromFridge(recipe);
+  _notifyRecipeMade(removed, notFound);
+}
+
+// Recette en favori (IA ou communauté) — favorites, filtrée selon l'onglet actif
+function markRecipeMadeFav(fi) {
+  const toShow = currentFavTab === 'all' ? favorites
+    : currentFavTab === 'ia' ? favorites.filter(f => f.type === 'ia')
+    : favorites.filter(f => f.type === 'community');
+  const fav = toShow[fi];
+  if (!fav) return;
+  const recipe = fav.recipe;
+  if (!_confirmRecipeMade(recipe)) return;
+  const { removed, notFound } = removeRecipeIngredientsFromFridge(recipe);
+  _notifyRecipeMade(removed, notFound);
 }
 
 // ============================
