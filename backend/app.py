@@ -11,8 +11,29 @@ from datetime import datetime, timedelta
 import pg8000
 import threading
 import bcrypt
+import hashlib
+import hmac
+import secrets
+import io
+import urllib.parse
+import urllib.request
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 app = Flask(__name__)
+
+# Derrière le proxy de Render : sans ça, get_remote_address() renvoie l'IP du proxy
+# pour TOUT LE MONDE et la limitation de débit bloque (ou protège) tous les utilisateurs d'un coup.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=0)
+
+# Taille maximale d'une requête (anti-DoS) : 10 Mo (photos de tickets en base64)
+app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
+
+# Client ID Google OAuth (valeur publique, déjà présente dans login.html).
+# Sert à vérifier que le jeton Google a bien été émis POUR ce site.
+GOOGLE_CLIENT_ID = os.environ.get(
+    "GOOGLE_CLIENT_ID",
+    "841845279921-bcu2ks1tqfa28o3ivhn58d73suk8vq1c.apps.googleusercontent.com",
+).strip()
 
 # ─────────────────────────────────────────────
 #  CORS — restreint aux origines autorisées
@@ -22,7 +43,8 @@ _ALLOWED_ORIGINS = [o.strip() for o in _ALLOWED_ORIGINS if o.strip()]
 if not _ALLOWED_ORIGINS:
     # Fallback développement local uniquement
     _ALLOWED_ORIGINS = ["http://localhost:3000", "http://localhost:5000"]
-CORS(app, origins=_ALLOWED_ORIGINS, supports_credentials=True)
+# Pas de cookies : l'authentification passe par l'en-tête Authorization, donc pas de credentials.
+CORS(app, origins=_ALLOWED_ORIGINS, supports_credentials=False)
 
 # ─────────────────────────────────────────────
 #  RATE LIMITING — protège les endpoints sensibles du brute force
@@ -33,6 +55,15 @@ limiter = Limiter(
     default_limits=[],
     storage_uri="memory://",
 )
+
+def _login_username_key():
+    """Clé de limitation par identifiant visé (protège un compte contre le brute force distribué)."""
+    data = request.get_json(silent=True)
+    u = ""
+    if isinstance(data, dict):
+        raw = data.get("username") or data.get("email") or ""
+        u = raw.strip().lower()[:50] if isinstance(raw, str) else ""
+    return "login-user:" + u
 
 @app.errorhandler(429)
 def _ratelimit_handler(e):
@@ -46,6 +77,10 @@ def _security_headers(resp):
     resp.headers["X-Frame-Options"] = "DENY"
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "no-referrer"
+    resp.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    resp.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    resp.headers["Cross-Origin-Resource-Policy"] = "same-site"
+    resp.headers["Cache-Control"] = "no-store"
     # L'API ne renvoie que du JSON : politique stricte par défaut.
     resp.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
     return resp
@@ -101,22 +136,17 @@ def dict_rows(cur, rows):
 #  CACHE LOCAL
 # ─────────────────────────────────────────────
 
-CACHE_FILE = "cache.json"
 cache_lock = threading.Lock()
 EMPTY_CACHE = {"users": {}, "sessions": {}, "user_data": {}}
 
 def load_cache():
-    if os.path.exists(CACHE_FILE):
-        try:
-            with open(CACHE_FILE, "r") as f:
-                return json.load(f)
-        except Exception:
-            pass
+    # Le cache vit uniquement en mémoire, reconstruit depuis la base au démarrage.
+    # (Avant : écrit dans cache.json en clair, avec hash des mots de passe et jetons de session.)
     return json.loads(json.dumps(EMPTY_CACHE))
 
 def save_cache(c):
-    with open(CACHE_FILE, "w") as f:
-        json.dump(c, f)
+    # Volontairement vide : aucune donnée sensible n'est écrite sur le disque.
+    return None
 
 cache = load_cache()
 
@@ -188,6 +218,14 @@ def init_db():
     """)
     # Migration : ajouter email si la table existait avant cette colonne
     cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT")
+    # Migration sécurité : les jetons sont désormais stockés HACHÉS (SHA-256 = 64 caractères hex).
+    # Les anciens jetons en clair (36 caractères) sont supprimés : les utilisateurs devront se reconnecter une fois.
+    cur.execute("DELETE FROM sessions WHERE length(token) <> 64")
+    # Purge des sessions expirées (minimisation / durée de conservation)
+    cur.execute("SELECT token, created_at FROM sessions")
+    for tok, created in cur.fetchall():
+        if _session_expired({"created_at": created}):
+            cur.execute("DELETE FROM sessions WHERE token = %s", (tok,))
     conn.commit()
 
     global cache
@@ -212,11 +250,6 @@ def init_db():
     cur.close(); conn.close()
     print(f"DB initialized — {len(cache['users'])} users chargés dans le cache")
 
-try:
-    init_db()
-except Exception as e:
-    print(f"DB init error: {e}")
-
 # ─────────────────────────────────────────────
 #  HELPERS
 # ─────────────────────────────────────────────
@@ -235,11 +268,38 @@ def verify_password(password: str, password_hash: str) -> bool:
 # Durée de vie des tokens : 30 jours.
 TOKEN_TTL = timedelta(days=30)
 
+def _new_token():
+    """Jeton aléatoire cryptographiquement sûr (256 bits)."""
+    return secrets.token_urlsafe(32)
+
+def _hash_token(token):
+    """Seul le hash du jeton est stocké (base + cache) : une fuite de la base ne donne pas de sessions valides."""
+    return hashlib.sha256((token or "").encode()).hexdigest()
+
+# Hash factice : on fait quand même un bcrypt si l'utilisateur n'existe pas (anti-énumération par temps de réponse)
+_DUMMY_HASH = bcrypt.hashpw(b"dummy-password", bcrypt.gensalt()).decode()
+
+def _clean_name(value):
+    """Retire les caractères de contrôle et < > des noms affichés (défense en profondeur contre le XSS)."""
+    return re.sub(r"[\x00-\x1f\x7f<>]", "", value or "").strip()
+
+def _public_id(username):
+    """Identifiant public pseudonyme (évite d'exposer les e-mails des comptes Google dans la communauté)."""
+    secret = (os.environ.get("PUBLIC_ID_SECRET") or os.environ.get("DB_PASSWORD") or "dev").encode()
+    return "u_" + hmac.new(secret, username.encode(), hashlib.sha256).hexdigest()[:20]
+
+def _mask_user(username, me):
+    return username if (me and username == me) else _public_id(username)
+
+# Longueur minimale des mots de passe (OWASP : 8 minimum)
+MIN_PASSWORD_LEN = 8
+
 # Code-barres : uniquement alphanumérique, tiret/underscore (bloque ../, injections d'URL).
 _BARCODE_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 def _bearer_token():
-    return request.headers.get("Authorization", "").replace("Bearer ", "").strip()
+    h = request.headers.get("Authorization", "")
+    return h[7:].strip() if h.startswith("Bearer ") else ""
 
 def _session_username(entry):
     """Supporte le nouveau format {username, created_at} et l'ancien (token -> username)."""
@@ -249,14 +309,14 @@ def _session_username(entry):
 
 def _session_expired(entry):
     if not isinstance(entry, dict):
-        return False  # sessions héritées (sans horodatage) : non expirées de force
+        return True  # sessions héritées (sans horodatage) : considérées comme expirées
     created = entry.get("created_at")
     if not created:
-        return False
+        return True
     try:
         return datetime.now() - datetime.fromisoformat(created) > TOKEN_TTL
     except Exception:
-        return False
+        return True
 
 def _async_delete_session(token):
     def write():
@@ -271,14 +331,14 @@ def _async_delete_session(token):
 def get_user_by_token(token):
     if not token:
         return None
+    th = _hash_token(token)
     with cache_lock:
-        entry = cache["sessions"].get(token)
+        entry = cache["sessions"].get(th)
         if not entry:
             return None
         if _session_expired(entry):
-            cache["sessions"].pop(token, None)
-            save_cache(cache)
-            _async_delete_session(token)
+            cache["sessions"].pop(th, None)
+            _async_delete_session(th)
             return None
         username = _session_username(entry)
         return cache["users"].get(username)
@@ -304,11 +364,19 @@ def get_product_info(barcode):
         print(f"API error: {e}")
     return None
 
+# Initialisation de la base (après la définition des helpers dont init_db a besoin)
+try:
+    init_db()
+except Exception as e:
+    print(f"DB init error: {e}")
+
 # ─────────────────────────────────────────────
 #  AUTH
 # ─────────────────────────────────────────────
 
 @app.route("/api/auth/register", methods=["POST"])
+@limiter.limit("5 per minute")
+@limiter.limit("20 per hour")
 def register():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -321,23 +389,28 @@ def register():
     if not isinstance(username_raw, str) or not isinstance(password, str) or not isinstance(name_raw, str) or not isinstance(email_raw, str):
         return jsonify({"success": False, "error": "Identifiants invalides"}), 400
     username = username_raw.strip().lower()
-    name = name_raw.strip()
+    name = _clean_name(name_raw)
     email = email_raw.strip().lower()
     if not username or not password:
         return jsonify({"success": False, "error": "Identifiant et mot de passe requis"}), 400
-    if email and "@" not in email:
+    if re.search(r"[\s<>\"'`\x00-\x1f\x7f]", username):
+        return jsonify({"success": False, "error": "Identifiant invalide (espaces et caractères spéciaux interdits)"}), 400
+    # Le préfixe "google_" est réservé aux comptes créés via Google (empêche de pré-créer le compte d'une victime)
+    if username.startswith("google_"):
+        return jsonify({"success": False, "error": "Identifiant invalide"}), 400
+    if email and (len(email) > 254 or not re.fullmatch(r"[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+", email)):
         return jsonify({"success": False, "error": "Adresse e-mail invalide"}), 400
     if len(username) > 50 or len(name) > 50:
         return jsonify({"success": False, "error": "Identifiant ou nom trop long (50 caractères maximum)"}), 400
-    if len(password) < 4:
-        return jsonify({"success": False, "error": "Mot de passe trop court (4 caractères minimum)"}), 400
+    if len(password) < MIN_PASSWORD_LEN:
+        return jsonify({"success": False, "error": f"Mot de passe trop court ({MIN_PASSWORD_LEN} caractères minimum)"}), 400
     if len(password) > 128:
         return jsonify({"success": False, "error": "Mot de passe trop long (128 caractères maximum)"}), 400
     with cache_lock:
         if username in cache["users"]:
             return jsonify({"success": False, "error": "Cet identifiant est déjà utilisé"}), 409
     user_id = str(uuid.uuid4())
-    token = str(uuid.uuid4())
+    token = _new_token()
     now = datetime.now().isoformat()
     pw_hash = hash_password(password)
     # Écriture synchrone en base AVANT de toucher au cache : si la DB échoue, on n'a rien créé.
@@ -347,14 +420,14 @@ def register():
                 (user_id, username, name or username, email or None, pw_hash, now)),
             ("INSERT INTO user_data (username) VALUES (%s) ON CONFLICT DO NOTHING", (username,)),
             ("INSERT INTO sessions (token,username,created_at) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
-                (token, username, now)),
+                (_hash_token(token), username, now)),
         ])
     except Exception:
         return jsonify({"success": False, "error": "Base de données indisponible, réessaie"}), 503
     with cache_lock:
         cache["users"][username] = {"id": user_id, "username": username, "name": name or username,
                                     "email": email or None, "password_hash": pw_hash, "created_at": now}
-        cache["sessions"][token] = {"username": username, "created_at": now}
+        cache["sessions"][_hash_token(token)] = {"username": username, "created_at": now}
         cache["user_data"][username] = {"fridge_items": [], "shopping_list": [], "recipes": [], "settings": {}}
         save_cache(cache)
     return jsonify({"success": True, "token": token, "user": {"email": username, "name": name or username}})
@@ -362,6 +435,7 @@ def register():
 
 @app.route("/api/auth/login", methods=["POST"])
 @limiter.limit("5 per minute")
+@limiter.limit("10 per hour", key_func=_login_username_key)
 def login():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -380,24 +454,26 @@ def login():
     with cache_lock:
         user = cache["users"].get(username)
     # bcrypt est coûteux : on le vérifie hors du verrou pour ne pas sérialiser toutes les requêtes.
-    if not user or not verify_password(password, user["password_hash"]):
+    if not user:
+        verify_password(password, _DUMMY_HASH)  # même durée de réponse qu'un vrai échec
         return jsonify({"success": False, "error": "Identifiant ou mot de passe incorrect"}), 401
-    token = str(uuid.uuid4())
+    if not verify_password(password, user["password_hash"]):
+        return jsonify({"success": False, "error": "Identifiant ou mot de passe incorrect"}), 401
+    token = _new_token()
     now = datetime.now().isoformat()
     try:
         db_write([("INSERT INTO sessions (token,username,created_at) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
-                   (token, username, now))])
+                   (_hash_token(token), username, now))])
     except Exception:
         return jsonify({"success": False, "error": "Base de données indisponible, réessaie"}), 503
     with cache_lock:
-        cache["sessions"][token] = {"username": username, "created_at": now}
-        save_cache(cache)
+        cache["sessions"][_hash_token(token)] = {"username": username, "created_at": now}
     return jsonify({"success": True, "token": token, "user": {"email": username, "name": user["name"]}})
 
 
 @app.route("/api/auth/logout", methods=["POST"])
 def logout():
-    token = _bearer_token()
+    token = _hash_token(_bearer_token())
     with cache_lock:
         entry = cache["sessions"].get(token)
         username = _session_username(entry) if entry else None
@@ -422,40 +498,49 @@ def logout():
 
 
 @app.route("/api/auth/google", methods=["POST"])
+@limiter.limit("10 per minute")
 def google_auth():
     """Connexion / inscription via Google OAuth (access_token côté client)."""
-    import urllib.request as _ureq
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"success": False, "error": "Requête invalide"}), 400
 
     access_token = data.get("access_token", "")
-    email_raw    = data.get("email", "")
-    name_raw     = data.get("name", "")
-    google_id    = data.get("google_id", "")
-
-    if not isinstance(access_token, str) or not isinstance(email_raw, str):
+    if not isinstance(access_token, str) or not access_token or len(access_token) > 4096:
         return jsonify({"success": False, "error": "Données invalides"}), 400
 
-    # Vérification du token Google auprès de l'API Google
+    # 1) Vérifie que le jeton a été émis pour NOTRE application (sinon n'importe quel jeton Google
+    #    volé ou obtenu via un autre site permettrait de se connecter à n'importe quel compte).
     try:
-        req = _ureq.Request(
+        info_req = urllib.request.Request(
+            "https://oauth2.googleapis.com/tokeninfo?access_token=" + urllib.parse.quote(access_token, safe="")
+        )
+        with urllib.request.urlopen(info_req, timeout=5) as resp:
+            tokeninfo = json.loads(resp.read().decode())
+        if not GOOGLE_CLIENT_ID or GOOGLE_CLIENT_ID not in (tokeninfo.get("aud"), tokeninfo.get("azp")):
+            return jsonify({"success": False, "error": "Token Google invalide ou expiré"}), 401
+    except Exception:
+        return jsonify({"success": False, "error": "Token Google invalide ou expiré"}), 401
+
+    # 2) Récupère le profil auprès de Google
+    try:
+        req = urllib.request.Request(
             "https://www.googleapis.com/oauth2/v3/userinfo",
             headers={"Authorization": "Bearer " + access_token}
         )
-        with _ureq.urlopen(req, timeout=5) as resp:
+        with urllib.request.urlopen(req, timeout=5) as resp:
             profile = json.loads(resp.read().decode())
     except Exception:
         return jsonify({"success": False, "error": "Token Google invalide ou expiré"}), 401
 
-    # L'email vérifié par Google est la source de vérité
-    email = (profile.get("email") or email_raw).strip().lower()
-    name  = (profile.get("name") or profile.get("given_name") or name_raw or email.split("@")[0]).strip()
-    if not email:
-        return jsonify({"success": False, "error": "Email introuvable"}), 400
+    # 3) L'e-mail doit venir de Google ET être vérifié (on n'accepte JAMAIS l'e-mail envoyé par le client)
+    email = (profile.get("email") or "").strip().lower()
+    if not email or len(email) > 254 or profile.get("email_verified") not in (True, "true"):
+        return jsonify({"success": False, "error": "Email Google non vérifié"}), 400
+    name = _clean_name(profile.get("name") or profile.get("given_name") or email.split("@")[0])[:50] or email.split("@")[0][:50]
 
-    # Sanitize : username = "google_" + email (max 50 chars)
-    username = ("google_" + email)[:50]
+    # Pas de troncature (deux e-mails longs partageant le même début auraient fusionné en un seul compte)
+    username = "google_" + email
 
     with cache_lock:
         existing = cache["users"].get(username)
@@ -463,37 +548,36 @@ def google_auth():
     if not existing:
         # Création automatique du compte Google
         user_id  = str(uuid.uuid4())
-        token    = str(uuid.uuid4())
+        token    = _new_token()
         now      = datetime.now().isoformat()
-        pw_hash  = hash_password(str(uuid.uuid4()))  # mot de passe aléatoire, inutilisable
+        pw_hash  = hash_password(secrets.token_urlsafe(32))  # mot de passe aléatoire, inutilisable
         try:
             db_write([
                 ("INSERT INTO users (id,username,name,password_hash,created_at) VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
                     (user_id, username, name, pw_hash, now)),
                 ("INSERT INTO user_data (username) VALUES (%s) ON CONFLICT DO NOTHING", (username,)),
                 ("INSERT INTO sessions (token,username,created_at) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
-                    (token, username, now)),
+                    (_hash_token(token), username, now)),
             ])
         except Exception:
             return jsonify({"success": False, "error": "Base de données indisponible, réessaie"}), 503
         with cache_lock:
             cache["users"][username] = {"id": user_id, "username": username, "name": name,
                                         "password_hash": pw_hash, "created_at": now}
-            cache["sessions"][token] = {"username": username, "created_at": now}
+            cache["sessions"][_hash_token(token)] = {"username": username, "created_at": now}
             cache["user_data"][username] = {"fridge_items": [], "shopping_list": [], "recipes": [], "settings": {}}
-            save_cache(cache)
     else:
         # Connexion au compte Google existant
-        token = str(uuid.uuid4())
+        token = _new_token()
         now   = datetime.now().isoformat()
+        name  = existing.get("name") or name
         try:
             db_write([("INSERT INTO sessions (token,username,created_at) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
-                       (token, username, now))])
+                       (_hash_token(token), username, now))])
         except Exception:
             return jsonify({"success": False, "error": "Base de données indisponible, réessaie"}), 503
         with cache_lock:
-            cache["sessions"][token] = {"username": username, "created_at": now}
-            save_cache(cache)
+            cache["sessions"][_hash_token(token)] = {"username": username, "created_at": now}
 
     return jsonify({"success": True, "token": token, "user": {"email": username, "name": name}})
 
@@ -506,6 +590,7 @@ def me():
 
 
 @app.route("/api/auth/change-password", methods=["POST"])
+@limiter.limit("5 per minute")
 def change_password():
     """Change le mot de passe et révoque TOUTES les sessions existantes (Finding 3/9)."""
     user = get_user_by_token(_bearer_token())
@@ -520,20 +605,20 @@ def change_password():
         return jsonify({"success": False, "error": "Mots de passe invalides"}), 400
     if not verify_password(old, user["password_hash"]):
         return jsonify({"success": False, "error": "Mot de passe actuel incorrect"}), 401
-    if len(new) < 4:
-        return jsonify({"success": False, "error": "Nouveau mot de passe trop court (4 caractères minimum)"}), 400
+    if len(new) < MIN_PASSWORD_LEN:
+        return jsonify({"success": False, "error": f"Nouveau mot de passe trop court ({MIN_PASSWORD_LEN} caractères minimum)"}), 400
     if len(new) > 128:
         return jsonify({"success": False, "error": "Nouveau mot de passe trop long (128 caractères maximum)"}), 400
     username = user["username"]
     new_hash = hash_password(new)
     now = datetime.now().isoformat()
-    new_token = str(uuid.uuid4())
+    new_token = _new_token()
     try:
         db_write([
             ("UPDATE users SET password_hash = %s WHERE username = %s", (new_hash, username)),
             ("DELETE FROM sessions WHERE username = %s", (username,)),
             ("INSERT INTO sessions (token,username,created_at) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
-                (new_token, username, now)),
+                (_hash_token(new_token), username, now)),
         ])
     except Exception:
         return jsonify({"success": False, "error": "Base de données indisponible, réessaie"}), 503
@@ -544,12 +629,13 @@ def change_password():
         for t in [t for t, e in cache["sessions"].items() if _session_username(e) == username]:
             cache["sessions"].pop(t, None)
         # …puis émet un nouveau token pour l'appareil courant.
-        cache["sessions"][new_token] = {"username": username, "created_at": now}
+        cache["sessions"][_hash_token(new_token)] = {"username": username, "created_at": now}
         save_cache(cache)
     return jsonify({"success": True, "token": new_token})
 
 
 @app.route("/api/auth/account", methods=["DELETE"])
+@limiter.limit("5 per minute")
 def delete_account():
     """Droit à l'effacement (RGPD art. 17) : supprime le compte et toutes ses données."""
     user = get_user_by_token(_bearer_token())
@@ -581,6 +667,8 @@ def delete_account():
                 cur.execute("UPDATE community_recipes SET comments = %s, likes = %s WHERE id = %s",
                     (json.dumps(new_comments), json.dumps(new_likes), r["id"]))
         cur.execute("DELETE FROM user_data WHERE username = %s", (username,))
+        # Dissocie les preuves de consentement cookies du compte (la preuve anonyme est conservée)
+        cur.execute("UPDATE cookie_consents SET username = NULL WHERE username = %s", (username,))
         cur.execute("DELETE FROM sessions WHERE username = %s", (username,))
         cur.execute("DELETE FROM users WHERE username = %s", (username,))
         conn.commit(); cur.close(); conn.close()
@@ -613,7 +701,7 @@ def set_cookie_consent_route():
     user = get_user_by_token(_bearer_token())
     username = user["username"] if user else None
     consent_id = str(uuid.uuid4())
-    user_agent = (request.headers.get("User-Agent") or "")[:500]
+    user_agent = (request.headers.get("User-Agent") or "")[:200]
     created_at = datetime.now().isoformat()
     try:
         db_write([(
@@ -645,6 +733,7 @@ def get_userdata(key):
 
 
 @app.route("/api/userdata/<key>", methods=["POST"])
+@limiter.limit("60 per minute")
 def set_userdata(key):
     user = get_user_by_token(_bearer_token())
     if not user:
@@ -667,6 +756,8 @@ def set_userdata(key):
     }
     safe_col = col_map[key]
     payload = json.dumps(new_data)
+    if len(payload) > 1_000_000:  # 1 Mo max par clé (anti-pollution / DoS)
+        return jsonify({"success": False, "error": "Données trop volumineuses"}), 413
     sql = (
         f"INSERT INTO user_data (username, {safe_col}) VALUES (%s, %s) "
         f"ON CONFLICT (username) DO UPDATE SET {safe_col} = %s"
@@ -687,6 +778,7 @@ def set_userdata(key):
 # ─────────────────────────────────────────────
 
 @app.route("/api/scan/<barcode>", methods=["GET"])
+@limiter.limit("30 per minute")
 def scan_product(barcode):
     if not _BARCODE_RE.match(barcode or ""):
         return jsonify({"success": False, "error": "Code-barres invalide"}), 400
@@ -697,6 +789,7 @@ def scan_product(barcode):
 
 
 @app.route("/api/scan/image", methods=["POST"])
+@limiter.limit("10 per minute")
 def scan_image():
     # Authentification requise
     if not get_user_by_token(_bearer_token()):
@@ -714,6 +807,11 @@ def scan_image():
         if "," in image_data:
             image_data = image_data.split(",")[1]
         img_bytes = base64.b64decode(image_data)
+        # Anti "bombe de décompression" : on vérifie les dimensions avant de décoder l'image en mémoire
+        from PIL import Image
+        with Image.open(io.BytesIO(img_bytes)) as _im:
+            if _im.width * _im.height > 25_000_000:
+                return jsonify({"success": False, "error": "Image trop grande"}), 413
         img_array = np.frombuffer(img_bytes, dtype=np.uint8)
         img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
         if img is None:
@@ -737,7 +835,7 @@ def scan_image():
 # ─────────────────────────────────────────────
 #  MODÉRATION IA
 # ─────────────────────────────────────────────
-import os, json as _json, re, urllib.request
+import json as _json
 
 def moderate_content(text, content_type="recette"):
     """Retourne (ok: bool, reason: str). Appel Anthropic."""
@@ -784,7 +882,10 @@ def moderate_content(text, content_type="recette"):
 # ─────────────────────────────────────────────
 
 @app.route("/api/community", methods=["GET"])
+@limiter.limit("60 per minute")
 def get_community():
+    me_user = get_user_by_token(_bearer_token())
+    me = me_user["username"] if me_user else None
     try:
         conn = get_db(); cur = conn.cursor()
         cur.execute("SELECT * FROM community_recipes ORDER BY created_at DESC")
@@ -792,11 +893,19 @@ def get_community():
         cur.close(); conn.close()
         result = []
         for r in rows:
+            # RGPD : les identifiants (= e-mail pour les comptes Google) des AUTRES utilisateurs
+            # ne sont jamais exposés publiquement ; seul le sien reste lisible pour que l'interface fonctionne.
+            likes = [_mask_user(l, me) for l in json.loads(r["likes"] or "[]")]
+            comments = []
+            for c in json.loads(r["comments"] or "[]"):
+                c = dict(c)
+                c["author"] = _mask_user(c.get("author") or "", me)
+                comments.append(c)
             result.append({
-                "id": r["id"], "author": r["author"], "author_name": r["author_name"],
+                "id": r["id"], "author": _mask_user(r["author"], me), "author_name": r["author_name"],
                 "recipe": json.loads(r["recipe"]),
-                "likes": json.loads(r["likes"] or "[]"),
-                "comments": json.loads(r["comments"] or "[]"),
+                "likes": likes,
+                "comments": comments,
                 "created_at": r["created_at"]
             })
         return jsonify({"success": True, "recipes": result})
@@ -806,6 +915,7 @@ def get_community():
 
 
 @app.route("/api/community", methods=["POST"])
+@limiter.limit("5 per minute")
 def post_community():
     user = get_user_by_token(_bearer_token())
     if not user:
@@ -820,7 +930,10 @@ def post_community():
         # Limites de taille (anti-DoS / pollution de base)
         if len(str(recipe.get("name", ""))) > 200 or len(str(recipe.get("description", ""))) > 2000:
             return jsonify({"success": False, "error": "Recette trop longue"}), 400
-        recipe_text = str(recipe.get("name","")) + " " + str(recipe.get("description","")) + " " + " ".join(recipe.get("steps",[]) if isinstance(recipe.get("steps",[]), list) else [])
+        if len(json.dumps(recipe)) > 50_000:
+            return jsonify({"success": False, "error": "Recette trop longue"}), 400
+        _steps = recipe.get("steps", [])
+        recipe_text = str(recipe.get("name","")) + " " + str(recipe.get("description","")) + " " + " ".join(str(x) for x in _steps) if isinstance(_steps, list) else str(recipe.get("name","")) + " " + str(recipe.get("description",""))
         ok_mod, reason_mod = moderate_content(recipe_text, "recette")
         if not ok_mod:
             return jsonify({"success": False, "error": "Recette refusée par la modération : " + (reason_mod or "contenu inapproprié")}), 400
@@ -838,13 +951,14 @@ def post_community():
 
 
 @app.route("/api/community/<recipe_id>/like", methods=["POST"])
+@limiter.limit("60 per minute")
 def like_community(recipe_id):
     user = get_user_by_token(_bearer_token())
     if not user:
         return jsonify({"success": False, "error": "Non connecté"}), 401
     try:
         conn = get_db(); cur = conn.cursor()
-        cur.execute("SELECT likes FROM community_recipes WHERE id = %s", (recipe_id,))
+        cur.execute("SELECT likes FROM community_recipes WHERE id = %s FOR UPDATE", (recipe_id,))
         row = dict_row(cur, cur.fetchone())
         if not row:
             cur.close(); conn.close()
@@ -857,13 +971,14 @@ def like_community(recipe_id):
             likes.append(user["username"])
         cur.execute("UPDATE community_recipes SET likes = %s WHERE id = %s", (json.dumps(likes), recipe_id))
         conn.commit(); cur.close(); conn.close()
-        return jsonify({"success": True, "likes": likes})
+        return jsonify({"success": True, "likes": [_mask_user(l, user["username"]) for l in likes]})
     except Exception as e:
         print(f"community endpoint error: {e}")
         return jsonify({"success": False, "error": "Erreur serveur"}), 500
 
 
 @app.route("/api/community/<recipe_id>/comment", methods=["POST"])
+@limiter.limit("10 per minute")
 def comment_community(recipe_id):
     user = get_user_by_token(_bearer_token())
     if not user:
@@ -884,7 +999,7 @@ def comment_community(recipe_id):
         if not ok_mod:
             return jsonify({"success": False, "error": "Commentaire refusé par la modération : " + (reason_mod or "contenu inapproprié")}), 400
         conn = get_db(); cur = conn.cursor()
-        cur.execute("SELECT comments FROM community_recipes WHERE id = %s", (recipe_id,))
+        cur.execute("SELECT comments FROM community_recipes WHERE id = %s FOR UPDATE", (recipe_id,))
         row = dict_row(cur, cur.fetchone())
         if not row:
             cur.close(); conn.close()
@@ -903,6 +1018,7 @@ def comment_community(recipe_id):
 
 
 @app.route("/api/community/<recipe_id>", methods=["DELETE"])
+@limiter.limit("30 per minute")
 def delete_community(recipe_id):
     user = get_user_by_token(_bearer_token())
     if not user:
@@ -926,6 +1042,7 @@ def delete_community(recipe_id):
 
 
 @app.route("/api/community/<recipe_id>/comment/<comment_id>", methods=["DELETE"])
+@limiter.limit("30 per minute")
 def delete_comment(recipe_id, comment_id):
     """Suppression d'un commentaire par son auteur (RGPD art. 17)."""
     user = get_user_by_token(_bearer_token())
@@ -933,7 +1050,7 @@ def delete_comment(recipe_id, comment_id):
         return jsonify({"success": False, "error": "Non connecté"}), 401
     try:
         conn = get_db(); cur = conn.cursor()
-        cur.execute("SELECT comments FROM community_recipes WHERE id = %s", (recipe_id,))
+        cur.execute("SELECT comments FROM community_recipes WHERE id = %s FOR UPDATE", (recipe_id,))
         row = dict_row(cur, cur.fetchone())
         if not row:
             cur.close(); conn.close()
@@ -958,6 +1075,7 @@ def delete_comment(recipe_id, comment_id):
 #  PROXY GROQ — rotation automatique des clés
 # ─────────────────────────────────────────────
 import urllib.request as _url_req
+from urllib.error import HTTPError as _HTTPError
 import json as _json_mod
 import threading as _threading
 
@@ -1082,10 +1200,12 @@ def scan_receipt():
         return jsonify({"success": False, "error": "Scan de ticket indisponible (IA non configurée)"}), 503
 
     body = request.get_json(silent=True)
-    if not body or not body.get("image"):
+    if not isinstance(body, dict) or not isinstance(body.get("image"), str) or not body.get("image"):
         return jsonify({"success": False, "error": "Image manquante"}), 400
 
     image_b64 = body["image"]
+    if len(image_b64) > 8_000_000:  # ~6 Mo binaire après base64
+        return jsonify({"success": False, "error": "Image trop volumineuse"}), 413
     # Accepte un data URL ("data:image/jpeg;base64,...") ou du base64 brut
     mime_type = "image/jpeg"
     if image_b64.startswith("data:"):
@@ -1094,6 +1214,11 @@ def scan_receipt():
             mime_type = header.split(":")[1].split(";")[0] or mime_type
         except Exception:
             pass
+
+    if mime_type not in ("image/jpeg", "image/png", "image/webp"):
+        mime_type = "image/jpeg"
+    if not re.fullmatch(r"[A-Za-z0-9+/=\s_-]+", image_b64):
+        return jsonify({"success": False, "error": "Image invalide"}), 400
 
     today_str = datetime.utcnow().strftime("%Y-%m-%d")
     receipt_prompt = _RECEIPT_PROMPT + f"\nDate du jour (si aucune date n'est lisible sur le ticket) : {today_str}."
@@ -1140,7 +1265,7 @@ def scan_receipt():
                 products = []
             return jsonify({"success": True, "products": products})
 
-        except _url_req.HTTPError as e:
+        except _HTTPError as e:
             status = e.code
             msg = f"HTTP {status}"
             try:
@@ -1170,7 +1295,7 @@ def groq_proxy():
     ou Gemini si le frontend envoie explicitement {"provider": "gemini"} (chat textuel).
     Accessible aux invités, mais rate-limité par IP (plus strict si non connecté)."""
     body = request.get_json(silent=True)
-    if not body:
+    if not isinstance(body, dict) or not body:
         return jsonify({"error": "Corps JSON manquant"}), 400
 
     # Choix du provider demandé par le frontend. Par défaut : Groq.
@@ -1182,6 +1307,20 @@ def groq_proxy():
     filtered = {k: v for k, v in body.items() if k in allowed_fields}
     if "messages" not in filtered:
         return jsonify({"error": "Champ 'messages' requis"}), 400
+
+    # Validation côté serveur (anti-abus de nos quotas IA et anti-DoS)
+    msgs = filtered["messages"]
+    if (not isinstance(msgs, list) or not msgs or len(msgs) > 40
+            or not all(isinstance(m, dict) for m in msgs)
+            or sum(len(str(m.get("content", ""))) for m in msgs) > 40_000):
+        return jsonify({"error": "Messages invalides ou trop longs"}), 400
+    # Modèle : liste blanche (le client ne choisit pas un modèle plus cher). Valeur par défaut = celle du site.
+    _ALLOWED_MODELS = {"openai/gpt-oss-20b"}
+    if filtered.get("model") not in _ALLOWED_MODELS:
+        filtered["model"] = "openai/gpt-oss-20b"
+    mt = filtered.get("max_tokens")
+    filtered["max_tokens"] = min(mt, 8192) if isinstance(mt, int) and mt > 0 else 2048
+    filtered.pop("stream", None)  # le frontend n'utilise pas le streaming et la réponse est relayée en bloc
 
     # ── Gemini (API native generateContent) — utilisé pour le chat textuel ──
     if provider == "gemini":
@@ -1201,7 +1340,7 @@ def groq_proxy():
                 with _url_req.urlopen(req, timeout=60) as resp:
                     data = _json_mod.loads(resp.read().decode("utf-8"))
                 return jsonify(_from_gemini_response(data))
-            except _url_req.HTTPError as e:
+            except _HTTPError as e:
                 detail = ""
                 try: detail = e.read().decode("utf-8")[:300]
                 except Exception: pass
@@ -1239,7 +1378,7 @@ def groq_proxy():
             with _url_req.urlopen(req, timeout=30) as resp:
                 data = _json_mod.loads(resp.read().decode("utf-8"))
                 return jsonify(data)
-        except _url_req.HTTPError as e:
+        except _HTTPError as e:
             status = e.code
             msg = f"HTTP {status}"
             try:
@@ -1261,7 +1400,7 @@ def groq_proxy():
                 _rotate_groq_key(f"server_{status}")
                 continue
             # Autre erreur HTTP non récupérable : message générique
-            return jsonify({"error": "Service IA indisponible"}), status
+            return jsonify({"error": "Service IA indisponible"}), 502
         except Exception as e:
             print(f"[Groq] clé {(_groq_key_index % len(_GROQ_KEYS)) + 1}: {str(e)}")
             _rotate_groq_key(str(e))
@@ -1274,11 +1413,8 @@ def groq_proxy():
 
 @app.route("/api/health", methods=["GET"])
 def health():
-    with cache_lock:
-        nb_users = len(cache["users"])
-        nb_sessions = len(cache["sessions"])
-    return jsonify({"status": "ok", "cache": {"users": nb_users, "sessions": nb_sessions},
-                    "timestamp": datetime.now().isoformat()})
+    # Ne divulgue plus le nombre d'utilisateurs / de sessions (information interne)
+    return jsonify({"status": "ok"})
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
