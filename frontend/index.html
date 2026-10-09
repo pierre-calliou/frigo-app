@@ -1443,7 +1443,6 @@ async function scanReceipt(input) {
         'Content-Type': 'application/json',
         ...(token ? { 'Authorization': 'Bearer ' + token } : {})
       },
-      credentials: 'include',
       body: JSON.stringify({ image: base64 })
     });
     const data = await res.json();
@@ -2177,7 +2176,6 @@ async function groqFetch(body) {
       'Content-Type': 'application/json',
       ...(token ? { 'Authorization': 'Bearer ' + token } : {})
     },
-    credentials: 'include',
     body: JSON.stringify(body)
   });
   const data = await res.json();
