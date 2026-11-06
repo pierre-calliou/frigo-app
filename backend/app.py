@@ -17,6 +17,8 @@ import secrets
 import io
 import urllib.parse
 import urllib.request
+import smtplib
+from email.message import EmailMessage
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 app = Flask(__name__)
@@ -197,6 +199,12 @@ def init_db():
         )
     """)
     cur.execute("""
+        CREATE TABLE IF NOT EXISTS email_codes (
+            username TEXT PRIMARY KEY, code_hash TEXT NOT NULL,
+            expires_at TEXT NOT NULL, attempts INTEGER DEFAULT 0
+        )
+    """)
+    cur.execute("""
         CREATE TABLE IF NOT EXISTS user_data (
             username TEXT PRIMARY KEY,
             fridge_items TEXT DEFAULT '[]', shopping_list TEXT DEFAULT '[]',
@@ -218,6 +226,7 @@ def init_db():
     """)
     # Migration : ajouter email si la table existait avant cette colonne
     cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT")
+    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN DEFAULT FALSE")
     # Migration sécurité : les jetons sont désormais stockés HACHÉS (SHA-256 = 64 caractères hex).
     # Les anciens jetons en clair (36 caractères) sont supprimés : les utilisateurs devront se reconnecter une fois.
     cur.execute("DELETE FROM sessions WHERE length(token) <> 64")
@@ -370,6 +379,65 @@ try:
 except Exception as e:
     print(f"DB init error: {e}")
 
+
+# ─────────────────────────────────────────────
+#  CODE DE CONFIRMATION PAR E-MAIL (SMTP)
+# ─────────────────────────────────────────────
+CODE_TTL = timedelta(minutes=10)   # durée de validité du code
+CODE_MAX_ATTEMPTS = 5              # essais max avant invalidation du code
+
+def _code_hash(username, code):
+    secret = (os.environ.get("EMAIL_CODE_SECRET") or os.environ.get("DB_PASSWORD") or "dev").encode()
+    return hmac.new(secret, f"{username}:{code}".encode(), hashlib.sha256).hexdigest()
+
+def _new_code():
+    """Code à 6 chiffres cryptographiquement aléatoire."""
+    return f"{secrets.randbelow(1000000):06d}"
+
+def send_email(to, subject, text, html):
+    """Envoi SMTP. Ne lève jamais d'exception : un mail raté ne doit pas casser l'inscription."""
+    host = os.environ.get("SMTP_HOST")
+    user = os.environ.get("SMTP_USER")
+    password = os.environ.get("SMTP_PASSWORD")
+    if not host or not user or not password:
+        print("SMTP non configuré (SMTP_HOST / SMTP_USER / SMTP_PASSWORD) — mail non envoyé")
+        return False
+    port = int(os.environ.get("SMTP_PORT", "587"))
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = os.environ.get("MAIL_FROM", user)
+    msg["To"] = to
+    msg.set_content(text)
+    msg.add_alternative(html, subtype="html")
+    try:
+        if port == 465:
+            with smtplib.SMTP_SSL(host, port, timeout=15) as smtp:
+                smtp.login(user, password); smtp.send_message(msg)
+        else:
+            with smtplib.SMTP(host, port, timeout=15) as smtp:
+                smtp.starttls(); smtp.login(user, password); smtp.send_message(msg)
+        return True
+    except Exception as e:
+        print(f"Erreur envoi mail : {e}")
+        return False
+
+def send_code_email(name, email, code):
+    esc = lambda v: v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    safe_name = _clean_name(name) or "toi"
+    subject = f"{code} — ton code de confirmation ReviveFood"
+    text = (f"Salut {safe_name} !\n\nTon code de confirmation ReviveFood : {code}\n"
+            "Il est valable 10 minutes. Saisis-le sur la page d'inscription pour accéder à ton compte.\n\n"
+            "Si tu n'es pas à l'origine de cette inscription, ignore simplement ce message.")
+    html = f"""<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px">
+  <h2 style="color:#2e7d32">Bienvenue sur ReviveFood 🧊</h2>
+  <p>Salut {esc(safe_name)} !</p>
+  <p>Voici ton code de confirmation :</p>
+  <p style="text-align:center;font-size:34px;letter-spacing:8px;font-weight:bold;margin:24px 0">{code}</p>
+  <p>Saisis-le sur la page d'inscription (valable 10 minutes).</p>
+  <p style="color:#777;font-size:12px">Si tu n'es pas à l'origine de cette inscription, ignore simplement ce message.</p>
+</div>"""
+    send_email(email, subject, text, html)
+
 # ─────────────────────────────────────────────
 #  AUTH
 # ─────────────────────────────────────────────
@@ -410,27 +478,102 @@ def register():
         if username in cache["users"]:
             return jsonify({"success": False, "error": "Cet identifiant est déjà utilisé"}), 409
     user_id = str(uuid.uuid4())
-    token = _new_token()
     now = datetime.now().isoformat()
     pw_hash = hash_password(password)
+    needs_code = bool(email)
+    token = None if needs_code else _new_token()
+    stmts = [
+        ("INSERT INTO users (id,username,name,email,password_hash,created_at) VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+            (user_id, username, name or username, email or None, pw_hash, now)),
+        ("INSERT INTO user_data (username) VALUES (%s) ON CONFLICT DO NOTHING", (username,)),
+    ]
+    code = None
+    if needs_code:
+        # Un code aléatoire à 6 chiffres est généré ; seul son hash est stocké.
+        code = _new_code()
+        stmts.append(("INSERT INTO email_codes (username,code_hash,expires_at,attempts) VALUES (%s,%s,%s,0) "
+                      "ON CONFLICT (username) DO UPDATE SET code_hash=EXCLUDED.code_hash, expires_at=EXCLUDED.expires_at, attempts=0",
+                      (username, _code_hash(username, code), (datetime.now() + CODE_TTL).isoformat())))
+    else:
+        stmts.append(("INSERT INTO sessions (token,username,created_at) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
+                      (_hash_token(token), username, now)))
     # Écriture synchrone en base AVANT de toucher au cache : si la DB échoue, on n'a rien créé.
     try:
-        db_write([
-            ("INSERT INTO users (id,username,name,email,password_hash,created_at) VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-                (user_id, username, name or username, email or None, pw_hash, now)),
-            ("INSERT INTO user_data (username) VALUES (%s) ON CONFLICT DO NOTHING", (username,)),
-            ("INSERT INTO sessions (token,username,created_at) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
-                (_hash_token(token), username, now)),
-        ])
+        db_write(stmts)
     except Exception:
         return jsonify({"success": False, "error": "Base de données indisponible, réessaie"}), 503
     with cache_lock:
         cache["users"][username] = {"id": user_id, "username": username, "name": name or username,
-                                    "email": email or None, "password_hash": pw_hash, "created_at": now}
-        cache["sessions"][_hash_token(token)] = {"username": username, "created_at": now}
+                                    "email": email or None, "password_hash": pw_hash, "created_at": now,
+                                    "email_verified": False}
+        if token:
+            cache["sessions"][_hash_token(token)] = {"username": username, "created_at": now}
         cache["user_data"][username] = {"fridge_items": [], "shopping_list": [], "recipes": [], "settings": {}}
         save_cache(cache)
+    if needs_code:
+        # Envoi du mail en arrière-plan ; l'utilisateur n'est PAS connecté tant que le code n'est pas validé.
+        threading.Thread(target=send_code_email, args=(name or username, email, code), daemon=True).start()
+        return jsonify({"success": True, "pending": True, "username": username})
     return jsonify({"success": True, "token": token, "user": {"email": username, "name": name or username}})
+
+
+@app.route("/api/auth/verify-code", methods=["POST"])
+@limiter.limit("10 per minute")
+@limiter.limit("40 per hour")
+def verify_code():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "error": "Requête invalide"}), 400
+    username = data.get("username")
+    code = data.get("code")
+    if not isinstance(username, str) or not isinstance(code, str):
+        return jsonify({"success": False, "error": "Requête invalide"}), 400
+    username = username.strip().lower()
+    code = code.strip()
+    if not username or len(username) > 50 or not re.fullmatch(r"\d{6}", code):
+        return jsonify({"success": False, "error": "Code incorrect"}), 400
+    try:
+        conn = get_db(); cur = conn.cursor()
+        cur.execute("SELECT code_hash, expires_at, attempts FROM email_codes WHERE username = %s", (username,))
+        row = cur.fetchone()
+        cur.close(); conn.close()
+    except Exception:
+        return jsonify({"success": False, "error": "Base de données indisponible, réessaie"}), 503
+    if not row:
+        return jsonify({"success": False, "error": "Code incorrect ou expiré"}), 400
+    code_hash, expires_at, attempts = row
+    try:
+        expired = datetime.fromisoformat(expires_at) < datetime.now()
+    except Exception:
+        expired = True
+    if expired or (attempts or 0) >= CODE_MAX_ATTEMPTS:
+        try: db_write([("DELETE FROM email_codes WHERE username = %s", (username,))])
+        except Exception: pass
+        return jsonify({"success": False, "error": "Code incorrect ou expiré"}), 400
+    if not hmac.compare_digest(code_hash, _code_hash(username, code)):
+        try: db_write([("UPDATE email_codes SET attempts = attempts + 1 WHERE username = %s", (username,))])
+        except Exception: pass
+        return jsonify({"success": False, "error": "Code incorrect"}), 400
+    with cache_lock:
+        user = cache["users"].get(username)
+    if not user:
+        return jsonify({"success": False, "error": "Compte introuvable"}), 404
+    token = _new_token()
+    now = datetime.now().isoformat()
+    try:
+        db_write([
+            ("DELETE FROM email_codes WHERE username = %s", (username,)),
+            ("UPDATE users SET email_verified = TRUE WHERE username = %s", (username,)),
+            ("INSERT INTO sessions (token,username,created_at) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
+             (_hash_token(token), username, now)),
+        ])
+    except Exception:
+        return jsonify({"success": False, "error": "Base de données indisponible, réessaie"}), 503
+    with cache_lock:
+        if username in cache["users"]:
+            cache["users"][username]["email_verified"] = True
+        cache["sessions"][_hash_token(token)] = {"username": username, "created_at": now}
+    return jsonify({"success": True, "token": token, "user": {"email": username, "name": user["name"]}})
 
 
 @app.route("/api/auth/login", methods=["POST"])
