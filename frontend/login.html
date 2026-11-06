@@ -221,6 +221,20 @@
     <button class="guest-btn" onclick="continueAsGuest()">👤 Continuer sans compte</button>
   </div>
 
+  <!-- CODE DE CONFIRMATION -->
+  <div class="form" id="form-code">
+    <div class="error-msg" id="code-error"></div>
+    <div class="success-msg show" id="code-info">Un code à 6 chiffres vient d'être envoyé à ton adresse e-mail.</div>
+    <div class="field">
+      <label>Code de confirmation</label>
+      <input type="text" id="code-input" placeholder="123456" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+        onkeyup="if(event.key==='Enter') submitCode()" />
+    </div>
+    <button class="btn-submit" id="btn-code" onclick="submitCode()">Valider le code</button>
+    <div class="divider">ou</div>
+    <button class="guest-btn" onclick="continueAsGuest()">👤 Continuer sans compte</button>
+  </div>
+
   <p class="legal-note">
     En créant un compte ou en te connectant, tu confirmes avoir pris connaissance de notre
     <a href="privacy.html">politique de confidentialité</a> (données collectées, durée de conservation, tes droits).
@@ -255,6 +269,7 @@ function switchTab(tab) {
   document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'register')));
   document.getElementById('form-login').classList.toggle('active', tab === 'login');
   document.getElementById('form-register').classList.toggle('active', tab === 'register');
+  document.getElementById('form-code').classList.remove('active');
   hideErrors();
 }
 
@@ -274,7 +289,7 @@ function activeErrorId() {
 function setLoading(btnId, loading) {
   const btn = document.getElementById(btnId);
   btn.disabled = loading;
-  btn.innerHTML = loading ? '<span class="spinner"></span>Chargement...' : (btnId === 'btn-login' ? 'Se connecter' : 'Créer mon compte');
+  btn.innerHTML = loading ? '<span class="spinner"></span>Chargement...' : (btnId === 'btn-login' ? 'Se connecter' : btnId === 'btn-code' ? 'Valider le code' : 'Créer mon compte');
 }
 
 function saveSessionAndGo(data) {
@@ -309,6 +324,39 @@ async function submitLogin() {
   setLoading('btn-login', false);
 }
 
+let pendingUsername = null;
+
+function showCodeForm() {
+  document.getElementById('form-login').classList.remove('active');
+  document.getElementById('form-register').classList.remove('active');
+  document.getElementById('form-code').classList.add('active');
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  hideErrors();
+  document.getElementById('code-info').classList.add('show');
+  document.getElementById('code-input').focus();
+}
+
+// Code bon -> connecté puis index.html. Code faux -> index.html en mode invité (non connecté).
+async function submitCode() {
+  const code = document.getElementById('code-input').value.trim();
+  document.getElementById('code-error').classList.remove('show');
+  if (!/^\d{6}$/.test(code)) { showError('code-error', 'Saisis le code à 6 chiffres reçu par e-mail'); return; }
+  setLoading('btn-code', true);
+  try {
+    const res = await fetch(`${API_URL}/api/auth/verify-code`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: pendingUsername, code })
+    });
+    const data = await res.json();
+    if (data.success && data.token) {
+      saveSessionAndGo(data);   // connecté -> index.html
+      return;
+    }
+  } catch (e) { /* serveur injoignable : on traite comme un code invalide */ }
+  continueAsGuest();            // code invalide -> index.html sans être connecté
+}
+
 async function submitRegister() {
   hideErrors();
   const name = document.getElementById('register-name').value.trim();
@@ -330,6 +378,12 @@ async function submitRegister() {
       body: JSON.stringify({ username: identifiant, password, name, email })
     });
     const data = await res.json();
+    if (data.success && data.pending) {
+      pendingUsername = data.username;
+      showCodeForm();
+      setLoading('btn-register', false);
+      return;
+    }
     if (data.success && data.token) {
       saveSessionAndGo(data);
       return;
