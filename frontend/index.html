@@ -22,6 +22,52 @@
       --accent: #4ade80; --accent2: #22d3ee; --accent3: #f59e0b;
       --text: #e8f5e9; --muted: #6b8f72; --border: #1e2f21; --danger: #f87171;
     }
+    /* ===== THÈME CLAIR ===== */
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #fdf3e0; --surface: #fffaf0; --surface2: #f6e9cf;
+      --accent: #3fae3a; --accent2: #f57c10; --accent3: #d97706;
+      --text: #1b3a1f; --muted: #5f6f58; --border: #e7d9b9; --danger: #dc3545;
+    }
+    [data-theme="light"] nav { background: rgba(253,243,224,0.92); }
+    [data-theme="light"] .mobile-menu { background: rgba(253,243,224,0.98); }
+    [data-theme="light"] .btn-primary, [data-theme="light"] .btn-scan, [data-theme="light"] .btn-add-manual,
+    [data-theme="light"] .btn-confirm, [data-theme="light"] .qty-edit-popup button,
+    [data-theme="light"] .expiry-edit-popup .expiry-edit-btns button, [data-theme="light"] .btn-generate,
+    [data-theme="light"] .shopping-add-btn, [data-theme="light"] .journal-submit,
+    [data-theme="light"] .community-comment-input button, [data-theme="light"] .btn-add-tool,
+    [data-theme="light"] .btn-send, [data-theme="light"] .chat-msg.user .chat-bubble,
+    [data-theme="light"] .chat-msg.user .chat-avatar, [data-theme="light"] .community-avatar,
+    [data-theme="light"] .step-num, [data-theme="light"] .constraint-check.checked,
+    [data-theme="light"] .shopping-checkbox.done { color: #10361a; }
+    [data-theme="light"] .recipe-card:hover { box-shadow: 0 12px 40px rgba(90,70,20,0.15); }
+    [data-theme="light"] .shopping-autocomplete, [data-theme="light"] .qty-edit-popup { box-shadow: 0 8px 30px rgba(90,70,20,0.2); }
+    [data-theme="light"] .hero-bg {
+      background:
+        radial-gradient(ellipse 260px 200px at 0% 100%, #9be07a 0 92%, transparent 93%),
+        radial-gradient(ellipse 280px 230px at 100% 100%, #ffc15a 0 92%, transparent 93%);
+    }
+    [data-theme="light"] .hero-bg::before, [data-theme="light"] .hero-bg::after { content: ''; position: absolute; }
+    [data-theme="light"] .hero-bg::before {
+      top: -90px; left: -110px; width: 340px; height: 300px;
+      background: linear-gradient(135deg, #8fdc6a, #5cb94a);
+      border-radius: 40% 60% 70% 30% / 40% 50% 60% 50%;
+    }
+    [data-theme="light"] .hero-bg::after {
+      top: -70px; right: -100px; width: 320px; height: 320px;
+      background: linear-gradient(135deg, #ffb347, #fcd88a);
+      border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%;
+    }
+    [data-theme="light"] .hero-tag { background: rgba(255,255,255,0.45); border: 1.5px solid var(--text); color: var(--text); }
+    .credits-pill { display: flex; align-items: center; gap: 0.35rem; background: var(--surface2); border: 1px solid var(--border); border-radius: 100px; padding: 0.3rem 0.8rem; font-size: 0.82rem; font-weight: 600; color: var(--text); white-space: nowrap; }
+    .credits-pill.low { color: var(--danger); border-color: var(--danger); }
+    .credits-big { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 2rem; color: var(--accent); }
+    .credits-list { margin-top: 0.75rem; padding-left: 1.1rem; color: var(--muted); font-size: 0.85rem; line-height: 1.7; }
+    .theme-options { display: flex; gap: 0.6rem; }
+    .theme-opt { flex: 1; background: var(--surface2); border: 1px solid var(--border); color: var(--muted); border-radius: 12px; padding: 0.75rem; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 0.9rem; transition: all 0.2s; }
+    .theme-opt:hover { border-color: var(--accent); }
+    .theme-opt.active { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
@@ -614,6 +660,7 @@
     <button class="nav-link" onclick="showPage('shopping',this)" id="navShopping">🛒 Courses <span id="shoppingBadge" style="display:none;background:var(--danger);color:#fff;border-radius:100px;font-size:0.65rem;padding:0.1rem 0.4rem;margin-left:0.25rem;font-weight:700;"></span></button>
     <button class="nav-link nav-settings-btn" onclick="showPage('settings',this)">⚙️ Réglages</button>
   </div>
+  <div class="credits-pill" id="creditsPill" title="Crédits IA">🪙 <span id="creditsValue">…</span></div>
   <div class="nav-user">
     <span class="nav-username" id="navUsername"></span>
     <button class="nav-logout" onclick="logout()">Déconnexion</button>
@@ -1115,6 +1162,22 @@
     </div>
 
     <div class="settings-card">
+      <div class="settings-card-title">🎨 Apparence</div>
+      <div class="settings-card-sub" id="themeSub">Choisis le thème de l'application</div>
+      <div class="theme-options">
+        <button class="theme-opt" data-theme-value="light" onclick="applyTheme('light')">☀️ Mode clair</button>
+        <button class="theme-opt" data-theme-value="dark" onclick="applyTheme('dark')">🌙 Mode sombre</button>
+      </div>
+    </div>
+
+    <div class="settings-card">
+      <div class="settings-card-title">🪙 Mes crédits IA</div>
+      <div class="settings-card-sub" id="creditsSettingsSub">Les crédits servent à utiliser l'IA</div>
+      <div class="credits-big"><span id="creditsSettingsValue">…</span> <span style="font-size:1rem;color:var(--muted);font-weight:600" id="creditsSettingsMax"></span></div>
+      <ul class="credits-list" id="creditsSettingsList"></ul>
+    </div>
+
+    <div class="settings-card">
       <div class="settings-card-title">🍳 Mes ustensiles &amp; appareils</div>
       <div class="settings-card-sub">Les recettes seront adaptées à ce que tu possèdes — clique pour activer/désactiver</div>
       <div class="tools-grid" id="toolsGrid"></div>
@@ -1441,11 +1504,13 @@ async function scanReceipt(input) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'X-Guest-Id': getGuestId(),
         ...(token ? { 'Authorization': 'Bearer ' + token } : {})
       },
       body: JSON.stringify({ image: base64 })
     });
     const data = await res.json();
+    if (typeof data.credits === 'number') updateCreditsUI(data.credits);
 
     if (!data.success || !Array.isArray(data.products) || data.products.length === 0) {
       throw new Error(data.error || 'Aucun produit détecté');
@@ -1462,7 +1527,7 @@ async function scanReceipt(input) {
     status.textContent = '✅ ' + _receiptItems.length + ' produit(s) détecté(s) sur le ticket';
     status.className = 'scan-status scanning';
   } catch (e) {
-    status.textContent = '❌ Ticket illisible — réessaie avec une photo plus nette';
+    status.textContent = (e && /crédit/i.test(e.message)) ? '❌ ' + e.message : '❌ Ticket illisible — réessaie avec une photo plus nette';
     status.className = 'scan-status error';
     setTimeout(() => {
       status.textContent = 'Prêt à scanner';
@@ -2174,11 +2239,13 @@ async function groqFetch(body) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      'X-Guest-Id': getGuestId(),
       ...(token ? { 'Authorization': 'Bearer ' + token } : {})
     },
     body: JSON.stringify(body)
   });
   const data = await res.json();
+  if (typeof data.credits === 'number') updateCreditsUI(data.credits);
   if (!res.ok) throw new Error(data.error || 'Erreur proxy Groq ' + res.status);
   return data;
 }
@@ -2349,7 +2416,7 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
     showToast(newRecipes.length + ' nouvelles recettes ajoutées !', 'success');
 
   } catch(e) {
-    right.innerHTML = '<div class="recipes-placeholder"><div class="icon">❌</div><p>Erreur lors de la génération.<br/>Vérifie ta clé API Groq.</p></div>';
+    right.innerHTML = '<div class="recipes-placeholder"><div class="icon">❌</div><p>' + ((e && /crédit/i.test(e.message)) ? e.message : 'Erreur lors de la génération.<br/>Vérifie ta clé API Groq.') + '</p></div>';
     console.error(e);
   }
 
@@ -4429,6 +4496,95 @@ renderFridge();
 updateShoppingBadge();
 buildMobileMenu();
 loadFromServer();
+
+// ============================
+// THÈME CLAIR / SOMBRE — enregistré dans la base de données (compte), jamais en local
+// ============================
+function isLoggedInAccount() {
+  const t = localStorage.getItem('auth_token');
+  return !!t && t !== 'guest' && t !== 'undefined' && t !== 'null';
+}
+function updateThemeButtons() {
+  const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  document.querySelectorAll('.theme-opt').forEach(b => b.classList.toggle('active', b.dataset.themeValue === cur));
+  const sub = document.getElementById('themeSub');
+  if (sub) sub.textContent = isLoggedInAccount()
+    ? "Choisis le thème de l'application — il est enregistré sur ton compte"
+    : "Mode invité : le thème n'est pas enregistré. Connecte-toi pour le conserver";
+}
+function applyTheme(t, persist = true) {
+  if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
+  else document.documentElement.removeAttribute('data-theme');
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute('content', t === 'light' ? '#fdf3e0' : '#4ade80');
+  updateThemeButtons();
+  if (persist && isLoggedInAccount()) {
+    fetch(API_URL + '/api/auth/theme', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + localStorage.getItem('auth_token') },
+      body: JSON.stringify({ theme: t })
+    }).then(r => { if (!r.ok) showToast("Thème non enregistré, réessaie", 'error'); })
+      .catch(() => showToast("Thème non enregistré, réessaie", 'error'));
+  }
+}
+async function loadTheme() {
+  updateThemeButtons();
+  if (!isLoggedInAccount()) return;
+  try {
+    const res = await fetch(API_URL + '/api/auth/me', { headers: { 'Authorization': 'Bearer ' + localStorage.getItem('auth_token') } });
+    const d = await res.json();
+    if (d.success && d.user) applyTheme(d.user.theme === 'light' ? 'light' : 'dark', false);
+  } catch (e) { /* hors-ligne : thème par défaut */ }
+}
+window.addEventListener('load', loadTheme);
+// ============================
+// CRÉDITS IA
+// ============================
+function getGuestId() {
+  let id = null;
+  try { id = localStorage.getItem('guest_id'); } catch (e) {}
+  if (!id || !/^[A-Za-z0-9-]{16,64}$/.test(id)) {
+    id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+       : (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
+    try { localStorage.setItem('guest_id', id); } catch (e) {}
+  }
+  return id;
+}
+let _creditsInfo = { max: 100, daily: 10, is_guest: false, costs: { chat: 1, recipe: 5, receipt: 1 } };
+function updateCreditsUI(n, info) {
+  if (info) _creditsInfo = Object.assign(_creditsInfo, info);
+  const pill = document.getElementById('creditsPill');
+  const v = document.getElementById('creditsValue');
+  if (v) v.textContent = n;
+  if (pill) pill.classList.toggle('low', n <= 10);
+  const sv = document.getElementById('creditsSettingsValue');
+  if (sv) sv.textContent = n;
+  const sm = document.getElementById('creditsSettingsMax');
+  if (sm) sm.textContent = '/ ' + _creditsInfo.max;
+  const c = _creditsInfo.costs;
+  const list = document.getElementById('creditsSettingsList');
+  if (list) list.innerHTML =
+    '<li>+' + _creditsInfo.daily + ' crédits chaque jour (maximum ' + _creditsInfo.max + ')</li>' +
+    '<li>💬 Message à l\'assistant IA : ' + c.chat + ' crédit</li>' +
+    '<li>🧾 Scan de ticket de caisse : ' + c.receipt + ' crédit</li>' +
+    '<li>🍳 Génération de recettes : ' + c.recipe + ' crédits</li>';
+  const sub = document.getElementById('creditsSettingsSub');
+  if (sub) sub.textContent = _creditsInfo.is_guest
+    ? 'Mode invité : crée un compte pour obtenir plus de crédits'
+    : 'Tes crédits se rechargent automatiquement chaque jour';
+}
+async function loadCredits() {
+  try {
+    const token = localStorage.getItem('auth_token');
+    const res = await fetch(API_URL + '/api/credits', {
+      headers: { 'X-Guest-Id': getGuestId(), ...(token ? { 'Authorization': 'Bearer ' + token } : {}) }
+    });
+    const d = await res.json();
+    if (d.success) updateCreditsUI(d.credits, { max: d.max, daily: d.daily, is_guest: d.is_guest, costs: d.costs });
+  } catch (e) { /* hors-ligne : on garde l'affichage actuel */ }
+}
+window.addEventListener('load', loadCredits);
+
 </script>
   <div style="margin-top:40px;padding:20px;text-align:center;border-top:1px solid var(--border);color:var(--muted);">
   <h3 style="margin-bottom:10px;color:var(--text);">Nos réseaux</h3>
@@ -4585,4 +4741,4 @@ loadFromServer();
 </div>
 
 </body>
-</html>
+  </html>
