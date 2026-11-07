@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, make_response
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -7,7 +7,7 @@ import os
 import re
 import time
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import pg8000
 import threading
 import bcrypt
@@ -17,8 +17,6 @@ import secrets
 import io
 import urllib.parse
 import urllib.request
-import smtplib
-from email.message import EmailMessage
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 app = Flask(__name__)
@@ -199,6 +197,11 @@ def init_db():
         )
     """)
     cur.execute("""
+        CREATE TABLE IF NOT EXISTS credits (
+            owner TEXT PRIMARY KEY, balance INTEGER NOT NULL, last_refill TEXT NOT NULL
+        )
+    """)
+    cur.execute("""
         CREATE TABLE IF NOT EXISTS email_codes (
             username TEXT PRIMARY KEY, code_hash TEXT NOT NULL,
             expires_at TEXT NOT NULL, attempts INTEGER DEFAULT 0
@@ -227,6 +230,7 @@ def init_db():
     # Migration : ajouter email si la table existait avant cette colonne
     cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT")
     cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN DEFAULT FALSE")
+    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS theme TEXT DEFAULT 'dark'")
     # Migration sécurité : les jetons sont désormais stockés HACHÉS (SHA-256 = 64 caractères hex).
     # Les anciens jetons en clair (36 caractères) sont supprimés : les utilisateurs devront se reconnecter une fois.
     cur.execute("DELETE FROM sessions WHERE length(token) <> 64")
@@ -381,7 +385,7 @@ except Exception as e:
 
 
 # ─────────────────────────────────────────────
-#  CODE DE CONFIRMATION PAR E-MAIL (SMTP)
+#  CODE DE CONFIRMATION PAR E-MAIL (API HTTPS)
 # ─────────────────────────────────────────────
 CODE_TTL = timedelta(minutes=10)   # durée de validité du code
 CODE_MAX_ATTEMPTS = 5              # essais max avant invalidation du code
@@ -395,28 +399,34 @@ def _new_code():
     return f"{secrets.randbelow(1000000):06d}"
 
 def send_email(to, subject, text, html):
-    """Envoi SMTP. Ne lève jamais d'exception : un mail raté ne doit pas casser l'inscription."""
-    host = os.environ.get("SMTP_HOST")
-    user = os.environ.get("SMTP_USER")
-    password = os.environ.get("SMTP_PASSWORD")
-    if not host or not user or not password:
-        print("SMTP non configuré (SMTP_HOST / SMTP_USER / SMTP_PASSWORD) — mail non envoyé")
+    """Envoi via API HTTPS (port 443, non bloqué par Render). Brevo ou Resend selon la clé définie.
+    Ne lève jamais d'exception : un mail raté ne doit pas casser l'inscription."""
+    sender_email = os.environ.get("MAIL_FROM", "").strip()
+    sender_name = os.environ.get("MAIL_FROM_NAME", "ReviveFood")
+    brevo_key = os.environ.get("BREVO_API_KEY")
+    resend_key = os.environ.get("RESEND_API_KEY")
+    if not sender_email or not (brevo_key or resend_key):
+        print("Mail non configuré (MAIL_FROM + BREVO_API_KEY ou RESEND_API_KEY) — mail non envoyé")
         return False
-    port = int(os.environ.get("SMTP_PORT", "587"))
-    msg = EmailMessage()
-    msg["Subject"] = subject
-    msg["From"] = os.environ.get("MAIL_FROM", user)
-    msg["To"] = to
-    msg.set_content(text)
-    msg.add_alternative(html, subtype="html")
+    if brevo_key:
+        url = "https://api.brevo.com/v3/smtp/email"
+        headers = {"api-key": brevo_key, "accept": "application/json", "content-type": "application/json",
+                   "User-Agent": "revivefood/1.0"}
+        payload = {"sender": {"name": sender_name, "email": sender_email}, "to": [{"email": to}],
+                   "subject": subject, "htmlContent": html, "textContent": text}
+    else:
+        url = "https://api.resend.com/emails"
+        headers = {"Authorization": f"Bearer {resend_key}", "content-type": "application/json",
+                   "User-Agent": "revivefood/1.0"}
+        payload = {"from": f"{sender_name} <{sender_email}>", "to": [to],
+                   "subject": subject, "html": html, "text": text}
     try:
-        if port == 465:
-            with smtplib.SMTP_SSL(host, port, timeout=15) as smtp:
-                smtp.login(user, password); smtp.send_message(msg)
-        else:
-            with smtplib.SMTP(host, port, timeout=15) as smtp:
-                smtp.starttls(); smtp.login(user, password); smtp.send_message(msg)
-        return True
+        req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers=headers, method="POST")
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return 200 <= r.status < 300
+    except urllib.error.HTTPError as e:
+        print(f"Erreur envoi mail : HTTP {e.code} {e.read().decode(errors='ignore')[:300]}")
+        return False
     except Exception as e:
         print(f"Erreur envoi mail : {e}")
         return False
@@ -437,6 +447,148 @@ def send_code_email(name, email, code):
   <p style="color:#777;font-size:12px">Si tu n'es pas à l'origine de cette inscription, ignore simplement ce message.</p>
 </div>"""
     send_email(email, subject, text, html)
+
+
+# ─────────────────────────────────────────────
+#  CRÉDITS IA
+#  Comptes : 100 crédits à l'ouverture, +10 par jour (plafonné à 100).
+#  Invités : 50 crédits (identifiés par un X-Guest-Id généré côté navigateur), plafond 50.
+#  Coûts : chat IA 1 · ticket de caisse 1 · génération de recettes 5.
+# ─────────────────────────────────────────────
+# --- CREDITS CORE START ---
+def _env_int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except Exception:
+        return default
+
+CREDITS_USER_START = _env_int("CREDITS_USER_START", 100)
+CREDITS_USER_MAX = _env_int("CREDITS_USER_MAX", 100)
+CREDITS_GUEST_START = _env_int("CREDITS_GUEST_START", 50)
+CREDITS_GUEST_MAX = _env_int("CREDITS_GUEST_MAX", 50)
+CREDITS_DAILY = _env_int("CREDITS_DAILY", 10)
+COST_CHAT = _env_int("CREDIT_COST_CHAT", 1)
+COST_RECIPE = _env_int("CREDIT_COST_RECIPE", 5)
+COST_RECEIPT = _env_int("CREDIT_COST_RECEIPT", 1)
+GUEST_WALLETS_PER_IP_PER_DAY = _env_int("GUEST_WALLETS_PER_IP_PER_DAY", 5)
+try:
+    from zoneinfo import ZoneInfo
+    _CREDITS_TZ = ZoneInfo("Europe/Paris")   # le « jour » change à minuit heure de Paris
+except Exception:
+    _CREDITS_TZ = timezone.utc
+_GUEST_ID_RE = re.compile(r"^[A-Za-z0-9-]{16,64}$")
+_guest_wallet_log = {}
+_guest_wallet_lock = threading.Lock()
+
+def _guest_wallet_allowed():
+    """Limite le nombre de nouveaux portefeuilles invités par IP et par jour (anti-contournement)."""
+    ip = get_remote_address()
+    now = time.time()
+    with _guest_wallet_lock:
+        recent = [t for t in _guest_wallet_log.get(ip, []) if now - t < 86400]
+        if len(recent) >= GUEST_WALLETS_PER_IP_PER_DAY:
+            _guest_wallet_log[ip] = recent
+            return False
+        recent.append(now)
+        _guest_wallet_log[ip] = recent
+        return True
+
+def _credits_apply(owner, start, cap, cost=0, refund=False):
+    """Une seule transaction (ligne verrouillée) : crée le portefeuille si besoin, applique la recharge
+    quotidienne (+CREDITS_DAILY par jour écoulé, jusqu'au plafond), puis débite / rembourse.
+    Retourne (ok, solde, erreur) avec erreur dans {None, "db", "guest_limit"}."""
+    conn = None
+    try:
+        conn = get_db(); cur = conn.cursor()
+        today = datetime.now(_CREDITS_TZ).date()
+        cur.execute("INSERT INTO credits (owner,balance,last_refill) VALUES (%s,%s,%s) ON CONFLICT (owner) DO NOTHING",
+                    (owner, start, today.isoformat()))
+        created = cur.rowcount == 1
+        if created and owner.startswith("g:") and not _guest_wallet_allowed():
+            conn.rollback(); conn.close()
+            return (False, 0, "guest_limit")
+        cur.execute("SELECT balance, last_refill FROM credits WHERE owner = %s FOR UPDATE", (owner,))
+        bal, last = cur.fetchone()
+        try:
+            days = (today - datetime.fromisoformat(last).date()).days
+        except Exception:
+            days = 0
+        if days > 0:
+            bal = max(bal, min(cap, bal + CREDITS_DAILY * days))
+        ok = True
+        if refund:
+            bal = max(bal, min(cap, bal + cost))
+        elif cost > 0:
+            if bal >= cost:
+                bal -= cost
+            else:
+                ok = False
+        cur.execute("UPDATE credits SET balance = %s, last_refill = %s WHERE owner = %s", (bal, today.isoformat(), owner))
+        conn.commit(); cur.close(); conn.close()
+        return (ok, bal, None)
+    except Exception as e:
+        print(f"credits error: {e}")
+        if conn:
+            try: conn.rollback()
+            except Exception: pass
+            try: conn.close()
+            except Exception: pass
+        return (False, 0, "db")
+# --- CREDITS CORE END ---
+
+def _credit_owner():
+    """(owner, solde_initial, plafond, est_invité) ou None si on ne peut pas identifier l'appelant."""
+    user = get_user_by_token(_bearer_token())
+    if user:
+        return ("u:" + user["username"], CREDITS_USER_START, CREDITS_USER_MAX, False)
+    gid = request.headers.get("X-Guest-Id", "")
+    if _GUEST_ID_RE.match(gid):
+        return ("g:" + gid, CREDITS_GUEST_START, CREDITS_GUEST_MAX, True)
+    return None
+
+def _credits_error(err):
+    if err == "guest_limit":
+        return jsonify({"success": False, "error": "Trop d'invités créés depuis cette connexion aujourd'hui. Crée un compte pour continuer.", "credits": 0}), 429
+    return jsonify({"success": False, "error": "Crédits indisponibles, réessaie dans un instant"}), 503
+
+def _run_with_credits(cost, core):
+    """Débite `cost` crédits, exécute la requête IA, et rembourse si elle échoue."""
+    who = _credit_owner()
+    if not who:
+        return jsonify({"success": False, "error": "Identifiant invité manquant, recharge la page"}), 400
+    owner, start, cap, _ = who
+    ok, bal, err = _credits_apply(owner, start, cap, cost=cost)
+    if err:
+        return _credits_error(err)
+    if not ok:
+        return jsonify({"success": False, "insufficient_credits": True, "credits": bal, "cost": cost,
+                        "error": f"Crédits insuffisants ({bal} restants, {cost} nécessaires). Tu gagnes {CREDITS_DAILY} crédits par jour."}), 402
+    try:
+        resp = make_response(core())
+    except Exception:
+        _credits_apply(owner, start, cap, cost=cost, refund=True)
+        raise
+    if resp.status_code >= 400:
+        _, bal, _ = _credits_apply(owner, start, cap, cost=cost, refund=True)
+    if resp.is_json:
+        data = resp.get_json(silent=True)
+        if isinstance(data, dict):
+            data["credits"] = bal
+            resp.set_data(json.dumps(data))
+    return resp
+
+@app.route("/api/credits", methods=["GET"])
+@limiter.limit("60 per minute")
+def get_credits():
+    who = _credit_owner()
+    if not who:
+        return jsonify({"success": False, "error": "Identifiant invité manquant"}), 400
+    owner, start, cap, is_guest = who
+    ok, bal, err = _credits_apply(owner, start, cap)
+    if err:
+        return _credits_error(err)
+    return jsonify({"success": True, "credits": bal, "max": cap, "daily": CREDITS_DAILY, "is_guest": is_guest,
+                    "costs": {"chat": COST_CHAT, "recipe": COST_RECIPE, "receipt": COST_RECEIPT}})
 
 # ─────────────────────────────────────────────
 #  AUTH
@@ -729,7 +881,30 @@ def me():
     user = get_user_by_token(_bearer_token())
     if not user:
         return jsonify({"success": False, "error": "Non connecté"}), 401
-    return jsonify({"success": True, "user": {"email": user["username"], "name": user["name"]}})
+    return jsonify({"success": True, "user": {"email": user["username"], "name": user["name"],
+                                              "theme": user.get("theme") or "dark"}})
+
+
+@app.route("/api/auth/theme", methods=["POST"])
+@limiter.limit("30 per minute")
+def set_theme():
+    """Enregistre le thème (clair/sombre) du compte en base de données."""
+    user = get_user_by_token(_bearer_token())
+    if not user:
+        return jsonify({"success": False, "error": "Non connecté"}), 401
+    data = request.get_json(silent=True)
+    theme = data.get("theme") if isinstance(data, dict) else None
+    if theme not in ("light", "dark"):
+        return jsonify({"success": False, "error": "Thème invalide"}), 400
+    username = user["username"]
+    try:
+        db_write([("UPDATE users SET theme = %s WHERE username = %s", (theme, username))])
+    except Exception:
+        return jsonify({"success": False, "error": "Base de données indisponible, réessaie"}), 503
+    with cache_lock:
+        if username in cache["users"]:
+            cache["users"][username]["theme"] = theme
+    return jsonify({"success": True, "theme": theme})
 
 
 @app.route("/api/auth/change-password", methods=["POST"])
@@ -813,6 +988,7 @@ def delete_account():
         # Dissocie les preuves de consentement cookies du compte (la preuve anonyme est conservée)
         cur.execute("UPDATE cookie_consents SET username = NULL WHERE username = %s", (username,))
         cur.execute("DELETE FROM sessions WHERE username = %s", (username,))
+        cur.execute("DELETE FROM credits WHERE owner = %s", ("u:" + username,))
         cur.execute("DELETE FROM users WHERE username = %s", (username,))
         conn.commit(); cur.close(); conn.close()
     except Exception as e:
@@ -1337,6 +1513,9 @@ _RECEIPT_PROMPT = (
 @app.route("/api/scan-receipt", methods=["POST"])
 @limiter.limit(_ai_rate_limit)
 def scan_receipt():
+    return _run_with_credits(COST_RECEIPT, _scan_receipt_core)
+
+def _scan_receipt_core():
     """Analyse une photo de ticket de caisse via Groq Vision et renvoie
     la liste des produits détectés (pour ajout en masse au frigo)."""
     if not _GROQ_KEYS:
@@ -1434,6 +1613,14 @@ def scan_receipt():
 @app.route("/api/groq", methods=["POST"])
 @limiter.limit(_ai_rate_limit)
 def groq_proxy():
+    b = request.get_json(silent=True)
+    provider = str(b.get("provider", "groq")).lower() if isinstance(b, dict) else "groq"
+    mt = b.get("max_tokens") if isinstance(b, dict) else None
+    # Génération de recettes (provider groq ou longue réponse) = COST_RECIPE ; chat IA = COST_CHAT
+    is_recipe = provider != "gemini" or (isinstance(mt, int) and mt > 2048)
+    return _run_with_credits(COST_RECIPE if is_recipe else COST_CHAT, _groq_proxy_core)
+
+def _groq_proxy_core():
     """Proxy IA (compatible OpenAI) : Groq par défaut (recettes, etc.),
     ou Gemini si le frontend envoie explicitement {"provider": "gemini"} (chat textuel).
     Accessible aux invités, mais rate-limité par IP (plus strict si non connecté)."""
