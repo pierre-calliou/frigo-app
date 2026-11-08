@@ -89,6 +89,24 @@
     .nav-link.active { color: var(--accent); }
     .nav-user { display: flex; align-items: center; gap: 0.75rem; }
     .nav-username { font-size: 0.85rem; color: var(--muted); }
+    /* ===== SCAN TICKET EN DIRECT ===== */
+    .rl-overlay { position: fixed; inset: 0; z-index: 3000; background: #000; color: #fff; flex-direction: column; }
+    .rl-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .rl-top { position: absolute; top: 0; left: 0; right: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: calc(env(safe-area-inset-top, 0px) + 0.75rem) 1rem 0.75rem; background: linear-gradient(rgba(0,0,0,0.7), transparent); font-weight: 600; }
+    .rl-x { background: rgba(0,0,0,0.45); border: none; color: #fff; width: 40px; height: 40px; border-radius: 50%; font-size: 1.1rem; cursor: pointer; }
+    .rl-guide { position: absolute; left: 8%; right: 8%; top: 16%; bottom: 32%; border: 2px dashed rgba(255,255,255,0.75); border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(0,0,0,0.25); }
+    .rl-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+    .rl-flash.on { opacity: 0.55; transition: none; }
+    .rl-bottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 1rem 1rem calc(env(safe-area-inset-bottom, 0px) + 1rem); background: linear-gradient(transparent, rgba(0,0,0,0.8)); display: flex; flex-direction: column; gap: 0.7rem; align-items: center; }
+    .rl-hint { font-size: 0.85rem; text-align: center; }
+    .rl-dots { display: flex; gap: 0.45rem; }
+    .rl-dot { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,0.25); border: 1px solid rgba(255,255,255,0.6); }
+    .rl-dot.on { background: #4ade80; border-color: #4ade80; }
+    .rl-actions { display: flex; gap: 0.6rem; width: 100%; max-width: 420px; }
+    .rl-btn { flex: 1; padding: 0.8rem; border-radius: 12px; border: none; font-weight: 700; font-size: 0.95rem; cursor: pointer; font-family: 'DM Sans', sans-serif; }
+    .rl-primary { background: #7c3aed; color: #fff; }
+    .rl-primary:disabled { opacity: 0.4; cursor: default; }
+    .rl-secondary { background: rgba(255,255,255,0.18); color: #fff; }
     .nav-logout { background: none; border: 1px solid var(--border); color: var(--muted); cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; padding: 0.4rem 0.85rem; border-radius: 8px; transition: all 0.2s; }
     .nav-logout:hover { border-color: var(--danger); color: var(--danger); }
     .nav-settings-btn { font-size: 0.875rem; padding: 0.5rem 1rem; }
@@ -672,6 +690,21 @@
 
 <div class="mobile-menu" id="mobileMenu"></div>
 
+<div id="receiptLive" class="rl-overlay" style="display:none">
+  <video id="receiptLiveVideo" class="rl-video" autoplay playsinline muted></video>
+  <div class="rl-top"><span>🧾 Scan du ticket</span><button class="rl-x" onclick="closeReceiptLive()" aria-label="Fermer">✕</button></div>
+  <div class="rl-guide"></div>
+  <div class="rl-flash" id="rlFlash"></div>
+  <div class="rl-bottom">
+    <div class="rl-hint" id="rlHint">Pose le ticket à plat, puis fais glisser lentement le téléphone de haut en bas</div>
+    <div class="rl-dots" id="rlDots"></div>
+    <div class="rl-actions">
+      <button class="rl-btn rl-secondary" onclick="captureReceiptFrameNow()">📸 Capturer</button>
+      <button class="rl-btn rl-primary" id="rlDone" onclick="finishReceiptLive()" disabled>✅ Terminer</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <!-- PAGE ACCUEIL -->
@@ -792,8 +825,11 @@
 
       <div class="divider-text">ou scanne ton ticket de course</div>
 
-      <label class="btn-scan" id="btnReceipt" style="display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;margin:0;width:100%;box-sizing:border-box;background:#7c3aed;border:none;">
-        🧾 Scanner un ticket de caisse
+      <button class="btn-scan" id="btnReceiptLive" onclick="openReceiptLive()" style="display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;margin:0;width:100%;box-sizing:border-box;background:#7c3aed;border:none;">
+        🧾 Scanner un ticket en direct
+      </button>
+      <label style="display:block;text-align:center;font-size:0.8rem;color:var(--muted);cursor:pointer;margin-top:0.5rem;text-decoration:underline;">
+        ou prendre une simple photo
         <input type="file" accept="image/*" capture="environment" style="display:none" onchange="scanReceipt(this)"/>
       </label>
 
@@ -1504,8 +1540,7 @@ async function scanReceipt(input) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Guest-Id': getGuestId(),
-        ...(token ? { 'Authorization': 'Bearer ' + token } : {})
+          ...(token ? { 'Authorization': 'Bearer ' + token } : {})
       },
       body: JSON.stringify({ image: base64 })
     });
@@ -1537,6 +1572,158 @@ async function scanReceipt(input) {
   }
   input.value = '';
 }
+
+// ============================
+// SCAN DE TICKET EN DIRECT (flux libre) — la caméra reste ouverte, les images nettes sont
+// capturées toutes seules quand tu fais glisser le téléphone le long du ticket.
+// ============================
+const RL = { stream: null, timer: null, frames: [], lastThumb: null, windowBest: null, windowStart: 0,
+             bestSharpEver: 0, sending: false, MAX: 5, WINDOW_MS: 1100, DIFF_MIN: 10 };
+
+function _rlThumb(video, w, h) {
+  const c = _rlThumb.c || (_rlThumb.c = document.createElement('canvas'));
+  c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(video, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data;
+  const g = new Float32Array(w * h);
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) g[j] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  return g;
+}
+function _rlSharpness(g, w, h) {            // variance du laplacien : plus c'est net, plus c'est grand
+  let sum = 0, sum2 = 0, n = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x;
+    const l = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w];
+    sum += l; sum2 += l * l; n++;
+  }
+  const m = sum / n;
+  return sum2 / n - m * m;
+}
+function _rlDiff(a, b) { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; }
+function _rlFullFrame(video) {
+  const scale = Math.min(1, 1280 / video.videoWidth);
+  const c = document.createElement('canvas');
+  c.width = Math.round(video.videoWidth * scale); c.height = Math.round(video.videoHeight * scale);
+  c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.72);
+}
+function _rlRenderDots() {
+  document.getElementById('rlDots').innerHTML = Array.from({ length: RL.MAX },
+    (_, i) => '<span class="rl-dot' + (i < RL.frames.length ? ' on' : '') + '"></span>').join('');
+  document.getElementById('rlDone').disabled = RL.frames.length === 0;
+}
+function _rlAccept(dataUrl, thumb) {
+  RL.frames.push(dataUrl);
+  RL.lastThumb = thumb;
+  _rlRenderDots();
+  const f = document.getElementById('rlFlash');
+  f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 80);
+  if (navigator.vibrate) navigator.vibrate(30);
+  document.getElementById('rlHint').textContent = RL.frames.length >= RL.MAX
+    ? 'Ticket complet, analyse en cours…'
+    : '✅ ' + RL.frames.length + ' image(s) — continue de descendre lentement le long du ticket';
+  if (RL.frames.length >= RL.MAX) setTimeout(finishReceiptLive, 400);
+}
+function _rlTick() {
+  const v = document.getElementById('receiptLiveVideo');
+  if (!v.videoWidth || RL.frames.length >= RL.MAX) return;
+  const w = 120, h = Math.max(40, Math.round(120 * v.videoHeight / v.videoWidth));
+  const g = _rlThumb(v, w, h);
+  const s = _rlSharpness(g, w, h);
+  RL.bestSharpEver = Math.max(RL.bestSharpEver, s);
+  if (!RL.windowBest || s > RL.windowBest.s) RL.windowBest = { s, g, cap: _rlFullFrame(v) };   // la plus nette de la fenêtre
+  if (performance.now() - RL.windowStart < RL.WINDOW_MS) return;
+  const best = RL.windowBest;
+  RL.windowBest = null; RL.windowStart = performance.now();
+  if (!best || RL.bestSharpEver < 6 || best.s < 0.4 * RL.bestSharpEver) return;            // trop flou
+  if (RL.lastThumb && _rlDiff(best.g, RL.lastThumb) < RL.DIFF_MIN) return;                 // même zone qu'avant
+  _rlAccept(best.cap, best.g);
+}
+function captureReceiptFrameNow() {            // secours : capture manuelle de l'image actuelle
+  const v = document.getElementById('receiptLiveVideo');
+  if (!v.videoWidth || RL.frames.length >= RL.MAX) return;
+  const w = 120, h = Math.max(40, Math.round(120 * v.videoHeight / v.videoWidth));
+  _rlAccept(_rlFullFrame(v), _rlThumb(v, w, h));
+}
+async function openReceiptLive() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showToast("Caméra indisponible ici — utilise « prendre une simple photo »", 'error'); return;
+  }
+  if (typeof stopCamera === 'function') { try { await stopCamera(); } catch (e) {} }   // libère la caméra du scan code-barres
+  try {
+    RL.stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+  } catch (e) {
+    showToast("Autorise l'accès à la caméra pour scanner ton ticket", 'error'); return;
+  }
+  Object.assign(RL, { frames: [], lastThumb: null, windowBest: null, windowStart: performance.now(), bestSharpEver: 0 });
+  const v = document.getElementById('receiptLiveVideo');
+  v.srcObject = RL.stream;
+  try { await v.play(); } catch (e) {}
+  document.getElementById('rlHint').textContent = 'Pose le ticket à plat, puis fais glisser lentement le téléphone de haut en bas';
+  _rlRenderDots();
+  document.getElementById('receiptLive').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+  RL.timer = setInterval(_rlTick, 250);
+}
+function closeReceiptLive() {
+  clearInterval(RL.timer); RL.timer = null;
+  if (RL.stream) RL.stream.getTracks().forEach(t => t.stop());
+  RL.stream = null;
+  const v = document.getElementById('receiptLiveVideo');
+  if (v) v.srcObject = null;
+  document.getElementById('receiptLive').style.display = 'none';
+  document.body.style.overflow = '';
+}
+async function finishReceiptLive() {
+  if (RL.sending) return;
+  if (RL.frames.length === 0) { showToast("Aucune image capturée pour l'instant", 'error'); return; }
+  const frames = RL.frames.slice();
+  closeReceiptLive();
+  await sendReceiptFrames(frames);
+}
+async function sendReceiptFrames(frames) {
+  RL.sending = true;
+  const status = document.getElementById('scanStatus');
+  status.textContent = '🧾 Analyse du ticket (' + frames.length + ' image' + (frames.length > 1 ? 's' : '') + ')…';
+  status.className = 'scan-status scanning';
+  try {
+    const token = localStorage.getItem('auth_token');
+    const res = await fetch(API_URL + '/api/scan-receipt', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': 'Bearer ' + token } : {}) },
+      body: JSON.stringify({ images: frames })
+    });
+    const data = await res.json();
+    if (typeof data.credits === 'number') updateCreditsUI(data.credits);
+    if (!data.success || !Array.isArray(data.products) || data.products.length === 0) {
+      throw new Error(data.error || 'Aucun produit détecté');
+    }
+    // On AJOUTE à la liste déjà détectée (ticket très long : on peut relancer un scan pour la suite)
+    const known = new Set(_receiptItems.map(i => i.name.toLowerCase()));
+    let added = 0;
+    data.products.forEach(p => {
+      const name = (p.name || 'Produit').trim();
+      if (known.has(name.toLowerCase())) return;
+      known.add(name.toLowerCase());
+      _receiptItems.push({ name, quantity: (p.quantity || '').trim(), emoji: p.emoji || '🛒',
+                           expiry_date: (p.expiry_date || '').trim(), selected: true });
+      added++;
+    });
+    renderReceiptPreview();
+    status.textContent = '✅ ' + added + ' nouveau(x) produit(s) — ' + _receiptItems.length + ' au total';
+    status.className = 'scan-status scanning';
+  } catch (e) {
+    status.textContent = (e && /crédit/i.test(e.message)) ? '❌ ' + e.message : '❌ Ticket illisible — réessaie plus lentement, avec plus de lumière';
+    status.className = 'scan-status error';
+    setTimeout(() => { status.textContent = 'Prêt à scanner'; status.className = 'scan-status'; }, 3500);
+    console.error(e);
+  }
+  RL.sending = false;
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && RL.stream) closeReceiptLive(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && RL.stream) closeReceiptLive(); });
 
 function renderReceiptPreview() {
   const wrap = document.getElementById('receiptPreview');
@@ -2239,7 +2426,6 @@ async function groqFetch(body) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Guest-Id': getGuestId(),
       ...(token ? { 'Authorization': 'Bearer ' + token } : {})
     },
     body: JSON.stringify(body)
@@ -4540,16 +4726,6 @@ window.addEventListener('load', loadTheme);
 // ============================
 // CRÉDITS IA
 // ============================
-function getGuestId() {
-  let id = null;
-  try { id = localStorage.getItem('guest_id'); } catch (e) {}
-  if (!id || !/^[A-Za-z0-9-]{16,64}$/.test(id)) {
-    id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
-       : (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
-    try { localStorage.setItem('guest_id', id); } catch (e) {}
-  }
-  return id;
-}
 let _creditsInfo = { max: 100, daily: 10, is_guest: false, costs: { chat: 1, recipe: 5, receipt: 1 } };
 function updateCreditsUI(n, info) {
   if (info) _creditsInfo = Object.assign(_creditsInfo, info);
@@ -4570,14 +4746,14 @@ function updateCreditsUI(n, info) {
     '<li>🍳 Génération de recettes : ' + c.recipe + ' crédits</li>';
   const sub = document.getElementById('creditsSettingsSub');
   if (sub) sub.textContent = _creditsInfo.is_guest
-    ? 'Mode invité : crée un compte pour obtenir plus de crédits'
+    ? 'Mode invité : crédits liés à ta connexion internet. Crée un compte pour obtenir plus de crédits'
     : 'Tes crédits se rechargent automatiquement chaque jour';
 }
 async function loadCredits() {
   try {
     const token = localStorage.getItem('auth_token');
     const res = await fetch(API_URL + '/api/credits', {
-      headers: { 'X-Guest-Id': getGuestId(), ...(token ? { 'Authorization': 'Bearer ' + token } : {}) }
+      headers: { ...(token ? { 'Authorization': 'Bearer ' + token } : {}) }
     });
     const d = await res.json();
     if (d.success) updateCreditsUI(d.credits, { max: d.max, daily: d.daily, is_guest: d.is_guest, costs: d.costs });
