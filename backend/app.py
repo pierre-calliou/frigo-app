@@ -202,12 +202,6 @@ def init_db():
         )
     """)
     cur.execute("""
-        CREATE TABLE IF NOT EXISTS email_codes (
-            username TEXT PRIMARY KEY, code_hash TEXT NOT NULL,
-            expires_at TEXT NOT NULL, attempts INTEGER DEFAULT 0
-        )
-    """)
-    cur.execute("""
         CREATE TABLE IF NOT EXISTS user_data (
             username TEXT PRIMARY KEY,
             fridge_items TEXT DEFAULT '[]', shopping_list TEXT DEFAULT '[]',
@@ -431,6 +425,17 @@ def send_email(to, subject, text, html):
         print(f"Erreur envoi mail : {e}")
         return False
 
+# Inscriptions en attente de confirmation : gardées UNIQUEMENT en mémoire du serveur (rien n'est écrit
+# dans Supabase tant que le code n'est pas validé). Le mot de passe n'y figure que sous forme de hash bcrypt.
+_pending_regs = {}
+_pending_lock = threading.Lock()
+PENDING_MAX = 2000
+
+def _purge_pending():
+    now = datetime.now()
+    for u in [u for u, p in _pending_regs.items() if p["expires"] < now]:
+        _pending_regs.pop(u, None)
+
 def send_code_email(name, email, code):
     esc = lambda v: v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     safe_name = _clean_name(name) or "toi"
@@ -452,7 +457,7 @@ def send_code_email(name, email, code):
 # ─────────────────────────────────────────────
 #  CRÉDITS IA
 #  Comptes : 100 crédits à l'ouverture, +10 par jour (plafonné à 100).
-#  Invités : 50 crédits (identifiés par un X-Guest-Id généré côté navigateur), plafond 50.
+#  Invités : 50 crédits liés à leur adresse IP (hashée), plafond 50.
 #  Coûts : chat IA 1 · ticket de caisse 1 · génération de recettes 5.
 # ─────────────────────────────────────────────
 # --- CREDITS CORE START ---
@@ -470,43 +475,36 @@ CREDITS_DAILY = _env_int("CREDITS_DAILY", 10)
 COST_CHAT = _env_int("CREDIT_COST_CHAT", 1)
 COST_RECIPE = _env_int("CREDIT_COST_RECIPE", 5)
 COST_RECEIPT = _env_int("CREDIT_COST_RECEIPT", 1)
-GUEST_WALLETS_PER_IP_PER_DAY = _env_int("GUEST_WALLETS_PER_IP_PER_DAY", 5)
 try:
     from zoneinfo import ZoneInfo
     _CREDITS_TZ = ZoneInfo("Europe/Paris")   # le « jour » change à minuit heure de Paris
 except Exception:
     _CREDITS_TZ = timezone.utc
-_GUEST_ID_RE = re.compile(r"^[A-Za-z0-9-]{16,64}$")
-_guest_wallet_log = {}
-_guest_wallet_lock = threading.Lock()
+import ipaddress as _ipaddress
 
-def _guest_wallet_allowed():
-    """Limite le nombre de nouveaux portefeuilles invités par IP et par jour (anti-contournement)."""
-    ip = get_remote_address()
-    now = time.time()
-    with _guest_wallet_lock:
-        recent = [t for t in _guest_wallet_log.get(ip, []) if now - t < 86400]
-        if len(recent) >= GUEST_WALLETS_PER_IP_PER_DAY:
-            _guest_wallet_log[ip] = recent
-            return False
-        recent.append(now)
-        _guest_wallet_log[ip] = recent
-        return True
+def _guest_ip_key():
+    """Clé anonyme d'un invité = hash (HMAC) de son adresse IP. En IPv6, on prend le préfixe /64
+    (les 64 derniers bits changent à chaque « adresse temporaire » du téléphone/PC)."""
+    ip = get_remote_address() or "unknown"
+    try:
+        addr = _ipaddress.ip_address(ip)
+        if addr.version == 6:
+            ip = str(_ipaddress.ip_network(f"{ip}/64", strict=False).network_address)
+    except Exception:
+        pass
+    secret = (os.environ.get("EMAIL_CODE_SECRET") or os.environ.get("DB_PASSWORD") or "dev").encode()
+    return hmac.new(secret, ("ip:" + ip).encode(), hashlib.sha256).hexdigest()[:32]
 
 def _credits_apply(owner, start, cap, cost=0, refund=False):
     """Une seule transaction (ligne verrouillée) : crée le portefeuille si besoin, applique la recharge
     quotidienne (+CREDITS_DAILY par jour écoulé, jusqu'au plafond), puis débite / rembourse.
-    Retourne (ok, solde, erreur) avec erreur dans {None, "db", "guest_limit"}."""
+    Retourne (ok, solde, erreur) avec erreur dans {None, "db"}."""
     conn = None
     try:
         conn = get_db(); cur = conn.cursor()
         today = datetime.now(_CREDITS_TZ).date()
         cur.execute("INSERT INTO credits (owner,balance,last_refill) VALUES (%s,%s,%s) ON CONFLICT (owner) DO NOTHING",
                     (owner, start, today.isoformat()))
-        created = cur.rowcount == 1
-        if created and owner.startswith("g:") and not _guest_wallet_allowed():
-            conn.rollback(); conn.close()
-            return (False, 0, "guest_limit")
         cur.execute("SELECT balance, last_refill FROM credits WHERE owner = %s FOR UPDATE", (owner,))
         bal, last = cur.fetchone()
         try:
@@ -537,26 +535,18 @@ def _credits_apply(owner, start, cap, cost=0, refund=False):
 # --- CREDITS CORE END ---
 
 def _credit_owner():
-    """(owner, solde_initial, plafond, est_invité) ou None si on ne peut pas identifier l'appelant."""
+    """(owner, solde_initial, plafond, est_invité). Compte connecté = son identifiant ; invité = son adresse IP (hashée)."""
     user = get_user_by_token(_bearer_token())
     if user:
         return ("u:" + user["username"], CREDITS_USER_START, CREDITS_USER_MAX, False)
-    gid = request.headers.get("X-Guest-Id", "")
-    if _GUEST_ID_RE.match(gid):
-        return ("g:" + gid, CREDITS_GUEST_START, CREDITS_GUEST_MAX, True)
-    return None
+    return ("g:" + _guest_ip_key(), CREDITS_GUEST_START, CREDITS_GUEST_MAX, True)
 
 def _credits_error(err):
-    if err == "guest_limit":
-        return jsonify({"success": False, "error": "Trop d'invités créés depuis cette connexion aujourd'hui. Crée un compte pour continuer.", "credits": 0}), 429
     return jsonify({"success": False, "error": "Crédits indisponibles, réessaie dans un instant"}), 503
 
 def _run_with_credits(cost, core):
     """Débite `cost` crédits, exécute la requête IA, et rembourse si elle échoue."""
-    who = _credit_owner()
-    if not who:
-        return jsonify({"success": False, "error": "Identifiant invité manquant, recharge la page"}), 400
-    owner, start, cap, _ = who
+    owner, start, cap, _ = _credit_owner()
     ok, bal, err = _credits_apply(owner, start, cap, cost=cost)
     if err:
         return _credits_error(err)
@@ -580,10 +570,7 @@ def _run_with_credits(cost, core):
 @app.route("/api/credits", methods=["GET"])
 @limiter.limit("60 per minute")
 def get_credits():
-    who = _credit_owner()
-    if not who:
-        return jsonify({"success": False, "error": "Identifiant invité manquant"}), 400
-    owner, start, cap, is_guest = who
+    owner, start, cap, is_guest = _credit_owner()
     ok, bal, err = _credits_apply(owner, start, cap)
     if err:
         return _credits_error(err)
@@ -629,44 +616,22 @@ def register():
     with cache_lock:
         if username in cache["users"]:
             return jsonify({"success": False, "error": "Cet identifiant est déjà utilisé"}), 409
-    user_id = str(uuid.uuid4())
-    now = datetime.now().isoformat()
+    if not email:
+        return jsonify({"success": False, "error": "Adresse e-mail requise pour recevoir le code de confirmation"}), 400
     pw_hash = hash_password(password)
-    needs_code = bool(email)
-    token = None if needs_code else _new_token()
-    stmts = [
-        ("INSERT INTO users (id,username,name,email,password_hash,created_at) VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-            (user_id, username, name or username, email or None, pw_hash, now)),
-        ("INSERT INTO user_data (username) VALUES (%s) ON CONFLICT DO NOTHING", (username,)),
-    ]
-    code = None
-    if needs_code:
-        # Un code aléatoire à 6 chiffres est généré ; seul son hash est stocké.
-        code = _new_code()
-        stmts.append(("INSERT INTO email_codes (username,code_hash,expires_at,attempts) VALUES (%s,%s,%s,0) "
-                      "ON CONFLICT (username) DO UPDATE SET code_hash=EXCLUDED.code_hash, expires_at=EXCLUDED.expires_at, attempts=0",
-                      (username, _code_hash(username, code), (datetime.now() + CODE_TTL).isoformat())))
-    else:
-        stmts.append(("INSERT INTO sessions (token,username,created_at) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
-                      (_hash_token(token), username, now)))
-    # Écriture synchrone en base AVANT de toucher au cache : si la DB échoue, on n'a rien créé.
-    try:
-        db_write(stmts)
-    except Exception:
-        return jsonify({"success": False, "error": "Base de données indisponible, réessaie"}), 503
-    with cache_lock:
-        cache["users"][username] = {"id": user_id, "username": username, "name": name or username,
-                                    "email": email or None, "password_hash": pw_hash, "created_at": now,
-                                    "email_verified": False}
-        if token:
-            cache["sessions"][_hash_token(token)] = {"username": username, "created_at": now}
-        cache["user_data"][username] = {"fridge_items": [], "shopping_list": [], "recipes": [], "settings": {}}
-        save_cache(cache)
-    if needs_code:
-        # Envoi du mail en arrière-plan ; l'utilisateur n'est PAS connecté tant que le code n'est pas validé.
-        threading.Thread(target=send_code_email, args=(name or username, email, code), daemon=True).start()
-        return jsonify({"success": True, "pending": True, "username": username})
-    return jsonify({"success": True, "token": token, "user": {"email": username, "name": name or username}})
+    code = _new_code()
+    # Rien n'est envoyé à la base de données ici : on garde l'inscription en mémoire jusqu'à la confirmation.
+    with _pending_lock:
+        _purge_pending()
+        if len(_pending_regs) >= PENDING_MAX and username not in _pending_regs:
+            return jsonify({"success": False, "error": "Trop d'inscriptions en cours, réessaie dans quelques minutes"}), 503
+        _pending_regs[username] = {
+            "name": name or username, "email": email, "pw_hash": pw_hash,
+            "code_hash": _code_hash(username, code),
+            "expires": datetime.now() + CODE_TTL, "attempts": 0,
+        }
+    threading.Thread(target=send_code_email, args=(name or username, email, code), daemon=True).start()
+    return jsonify({"success": True, "pending": True, "username": username})
 
 
 @app.route("/api/auth/verify-code", methods=["POST"])
@@ -684,48 +649,45 @@ def verify_code():
     code = code.strip()
     if not username or len(username) > 50 or not re.fullmatch(r"\d{6}", code):
         return jsonify({"success": False, "error": "Code incorrect"}), 400
-    try:
-        conn = get_db(); cur = conn.cursor()
-        cur.execute("SELECT code_hash, expires_at, attempts FROM email_codes WHERE username = %s", (username,))
-        row = cur.fetchone()
-        cur.close(); conn.close()
-    except Exception:
-        return jsonify({"success": False, "error": "Base de données indisponible, réessaie"}), 503
-    if not row:
-        return jsonify({"success": False, "error": "Code incorrect ou expiré"}), 400
-    code_hash, expires_at, attempts = row
-    try:
-        expired = datetime.fromisoformat(expires_at) < datetime.now()
-    except Exception:
-        expired = True
-    if expired or (attempts or 0) >= CODE_MAX_ATTEMPTS:
-        try: db_write([("DELETE FROM email_codes WHERE username = %s", (username,))])
-        except Exception: pass
-        return jsonify({"success": False, "error": "Code incorrect ou expiré"}), 400
-    if not hmac.compare_digest(code_hash, _code_hash(username, code)):
-        try: db_write([("UPDATE email_codes SET attempts = attempts + 1 WHERE username = %s", (username,))])
-        except Exception: pass
-        return jsonify({"success": False, "error": "Code incorrect"}), 400
+    with _pending_lock:
+        _purge_pending()
+        pend = _pending_regs.get(username)
+        if not pend:
+            return jsonify({"success": False, "error": "Code incorrect ou expiré"}), 400
+        if not hmac.compare_digest(pend["code_hash"], _code_hash(username, code)):
+            pend["attempts"] += 1
+            if pend["attempts"] >= CODE_MAX_ATTEMPTS:
+                _pending_regs.pop(username, None)
+            return jsonify({"success": False, "error": "Code incorrect"}), 400
+        pend = _pending_regs.pop(username)   # code bon : on consomme l'inscription (usage unique)
     with cache_lock:
-        user = cache["users"].get(username)
-    if not user:
-        return jsonify({"success": False, "error": "Compte introuvable"}), 404
+        if username in cache["users"]:
+            return jsonify({"success": False, "error": "Cet identifiant est déjà utilisé"}), 409
+    # C'est SEULEMENT maintenant que le compte est écrit dans Supabase.
+    user_id = str(uuid.uuid4())
     token = _new_token()
     now = datetime.now().isoformat()
     try:
         db_write([
-            ("DELETE FROM email_codes WHERE username = %s", (username,)),
-            ("UPDATE users SET email_verified = TRUE WHERE username = %s", (username,)),
+            ("INSERT INTO users (id,username,name,email,password_hash,created_at,email_verified) VALUES (%s,%s,%s,%s,%s,%s,TRUE) ON CONFLICT DO NOTHING",
+                (user_id, username, pend["name"], pend["email"], pend["pw_hash"], now)),
+            ("INSERT INTO user_data (username) VALUES (%s) ON CONFLICT DO NOTHING", (username,)),
             ("INSERT INTO sessions (token,username,created_at) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
-             (_hash_token(token), username, now)),
+                (_hash_token(token), username, now)),
         ])
     except Exception:
+        with _pending_lock:   # la base est indisponible : on remet l'inscription pour permettre un nouvel essai
+            pend["attempts"] = 0
+            _pending_regs[username] = pend
         return jsonify({"success": False, "error": "Base de données indisponible, réessaie"}), 503
     with cache_lock:
-        if username in cache["users"]:
-            cache["users"][username]["email_verified"] = True
+        cache["users"][username] = {"id": user_id, "username": username, "name": pend["name"],
+                                    "email": pend["email"], "password_hash": pend["pw_hash"],
+                                    "created_at": now, "email_verified": True}
         cache["sessions"][_hash_token(token)] = {"username": username, "created_at": now}
-    return jsonify({"success": True, "token": token, "user": {"email": username, "name": user["name"]}})
+        cache["user_data"][username] = {"fridge_items": [], "shopping_list": [], "recipes": [], "settings": {}}
+        save_cache(cache)
+    return jsonify({"success": True, "token": token, "user": {"email": username, "name": pend["name"]}})
 
 
 @app.route("/api/auth/login", methods=["POST"])
@@ -1515,6 +1477,8 @@ _RECEIPT_PROMPT = (
 def scan_receipt():
     return _run_with_credits(COST_RECEIPT, _scan_receipt_core)
 
+RECEIPT_MAX_IMAGES = 5   # limite des images par requête du modèle de vision
+
 def _scan_receipt_core():
     """Analyse une photo de ticket de caisse via Groq Vision et renvoie
     la liste des produits détectés (pour ajout en masse au frigo)."""
@@ -1522,37 +1486,48 @@ def _scan_receipt_core():
         return jsonify({"success": False, "error": "Scan de ticket indisponible (IA non configurée)"}), 503
 
     body = request.get_json(silent=True)
-    if not isinstance(body, dict) or not isinstance(body.get("image"), str) or not body.get("image"):
+    if not isinstance(body, dict):
         return jsonify({"success": False, "error": "Image manquante"}), 400
 
-    image_b64 = body["image"]
-    if len(image_b64) > 8_000_000:  # ~6 Mo binaire après base64
-        return jsonify({"success": False, "error": "Image trop volumineuse"}), 413
-    # Accepte un data URL ("data:image/jpeg;base64,...") ou du base64 brut
-    mime_type = "image/jpeg"
-    if image_b64.startswith("data:"):
-        try:
-            header, image_b64 = image_b64.split(",", 1)
-            mime_type = header.split(":")[1].split(";")[0] or mime_type
-        except Exception:
-            pass
+    # Une seule image ("image") ou plusieurs images successives du même ticket ("images", scan en direct).
+    images = body.get("images")
+    if images is None and isinstance(body.get("image"), str):
+        images = [body["image"]]
+    if not isinstance(images, list) or not (1 <= len(images) <= RECEIPT_MAX_IMAGES) \
+            or not all(isinstance(i, str) and i for i in images):
+        return jsonify({"success": False, "error": "Image manquante"}), 400
 
-    if mime_type not in ("image/jpeg", "image/png", "image/webp"):
+    image_parts = []
+    for image_b64 in images:
+        if len(image_b64) > 3_500_000:  # ~2,6 Mo binaire après base64, par image
+            return jsonify({"success": False, "error": "Image trop volumineuse"}), 413
+        # Accepte un data URL ("data:image/jpeg;base64,...") ou du base64 brut
         mime_type = "image/jpeg"
-    if not re.fullmatch(r"[A-Za-z0-9+/=\s_-]+", image_b64):
-        return jsonify({"success": False, "error": "Image invalide"}), 400
+        if image_b64.startswith("data:"):
+            try:
+                header, image_b64 = image_b64.split(",", 1)
+                mime_type = header.split(":")[1].split(";")[0] or mime_type
+            except Exception:
+                pass
+        if mime_type not in ("image/jpeg", "image/png", "image/webp"):
+            mime_type = "image/jpeg"
+        if not re.fullmatch(r"[A-Za-z0-9+/=\s_-]+", image_b64):
+            return jsonify({"success": False, "error": "Image invalide"}), 400
+        image_parts.append({"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{image_b64}"}})
 
     today_str = datetime.utcnow().strftime("%Y-%m-%d")
     receipt_prompt = _RECEIPT_PROMPT + f"\nDate du jour (si aucune date n'est lisible sur le ticket) : {today_str}."
+    if len(image_parts) > 1:
+        receipt_prompt += (f"\nIMPORTANT : tu reçois {len(image_parts)} images successives d'UN SEUL ET MÊME ticket, prises pendant que "
+                           "la caméra descend le long du ticket. Les images se chevauchent : une même ligne peut apparaître sur "
+                           "plusieurs images, ne la compte qu'UNE SEULE fois. Ne répète un produit que si le ticket indique "
+                           "clairement une quantité de 2 ou plus. Ignore les images floues ou sans produits.")
 
     groq_payload = {
         "model": "meta-llama/llama-4-scout-17b-16e-instruct",
         "messages": [{
             "role": "user",
-            "content": [
-                {"type": "text", "text": receipt_prompt},
-                {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{image_b64}"}}
-            ]
+            "content": [{"type": "text", "text": receipt_prompt}] + image_parts
         }],
         "temperature": 0.2,
         "max_tokens": 4096,
