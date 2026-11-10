@@ -25,6 +25,21 @@ app = Flask(__name__)
 # pour TOUT LE MONDE et la limitation de débit bloque (ou protège) tous les utilisateurs d'un coup.
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=0)
 
+import ipaddress as _ipaddr
+
+def _client_ip():
+    """Vraie IP du visiteur sur Render. Tout le trafic passe par Cloudflare, qui ajoute True-Client-IP /
+    CF-Connecting-IP (non falsifiables par le client). X-Forwarded-For, lui, se termine par l'IP d'un serveur
+    Cloudflare qui change d'une requête à l'autre : ne pas s'en servir pour identifier quelqu'un."""
+    for h in ("True-Client-IP", "CF-Connecting-IP"):
+        v = (request.headers.get(h) or "").strip()
+        if v:
+            try:
+                return str(_ipaddr.ip_address(v))
+            except ValueError:
+                pass
+    return get_remote_address() or "unknown"
+
 # Taille maximale d'une requête (anti-DoS) : 10 Mo (photos de tickets en base64)
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
 
@@ -50,7 +65,7 @@ CORS(app, origins=_ALLOWED_ORIGINS, supports_credentials=False)
 #  RATE LIMITING — protège les endpoints sensibles du brute force
 # ─────────────────────────────────────────────
 limiter = Limiter(
-    key_func=get_remote_address,
+    key_func=_client_ip,
     app=app,
     default_limits=[],
     storage_uri="memory://",
@@ -485,7 +500,7 @@ import ipaddress as _ipaddress
 def _guest_ip_key():
     """Clé anonyme d'un invité = hash (HMAC) de son adresse IP. En IPv6, on prend le préfixe /64
     (les 64 derniers bits changent à chaque « adresse temporaire » du téléphone/PC)."""
-    ip = get_remote_address() or "unknown"
+    ip = _client_ip()
     try:
         addr = _ipaddress.ip_address(ip)
         if addr.version == 6:
