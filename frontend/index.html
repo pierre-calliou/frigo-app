@@ -1528,6 +1528,7 @@ let _receiptItems = [];
 async function scanReceipt(input) {
   const file = input.files[0];
   if (!file) return;
+  if (!(await ensureCredits(_creditsInfo.costs.receipt))) { input.value = ''; return; }
   const status = document.getElementById('scanStatus');
   status.textContent = '🧾 Analyse du ticket en cours...';
   status.className = 'scan-status scanning';
@@ -1647,6 +1648,7 @@ function captureReceiptFrameNow() {            // secours : capture manuelle de 
   _rlAccept(_rlFullFrame(v), _rlThumb(v, w, h));
 }
 async function openReceiptLive() {
+  if (!(await ensureCredits(_creditsInfo.costs.receipt))) return;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     showToast("Caméra indisponible ici — utilise « prendre une simple photo »", 'error'); return;
   }
@@ -2354,6 +2356,7 @@ async function sendChat() {
   if (!input) return;
   const text = input.value.trim();
   if (!text || chatTyping) return;
+  if (!(await ensureCredits(_creditsInfo.costs.chat))) return;   // message conservé dans le champ
 
   input.value = '';
   input.style.height = 'auto';
@@ -2484,6 +2487,7 @@ function updateRecipeFridgeTags() {
 }
 
 async function generateRecipes() {
+  if (!(await ensureCredits(_creditsInfo.costs.recipe))) return;
   // Frigo vide : générer quand même avec un message
   const fridgeEmpty = fridgeItems.length === 0;
 
@@ -4726,8 +4730,10 @@ window.addEventListener('load', loadTheme);
 // ============================
 // CRÉDITS IA
 // ============================
+let _creditsBalance = null;   // dernier solde connu (null = pas encore chargé)
 let _creditsInfo = { max: 100, daily: 10, is_guest: false, costs: { chat: 1, recipe: 5, receipt: 1 } };
 function updateCreditsUI(n, info) {
+  _creditsBalance = n;
   if (info) _creditsInfo = Object.assign(_creditsInfo, info);
   const pill = document.getElementById('creditsPill');
   const v = document.getElementById('creditsValue');
@@ -4760,6 +4766,15 @@ async function loadCredits() {
   } catch (e) { /* hors-ligne : on garde l'affichage actuel */ }
 }
 window.addEventListener('load', loadCredits);
+
+// Vérifie les crédits AVANT toute demande à l'IA (le serveur re-vérifie et débite de toute façon avant d'appeler l'IA).
+async function ensureCredits(cost) {
+  if (_creditsBalance !== null && _creditsBalance >= cost) return true;
+  await loadCredits();   // le solde a pu changer (recharge du jour) : on demande au serveur
+  if (_creditsBalance === null || _creditsBalance >= cost) return true;   // serveur injoignable : c'est lui qui tranchera
+  showToast('Crédits insuffisants : ' + _creditsBalance + ' restant(s), ' + cost + ' nécessaire(s). Tu gagnes ' + _creditsInfo.daily + ' crédits par jour.', 'error');
+  return false;
+}
 
 </script>
   <div style="margin-top:40px;padding:20px;text-align:center;border-top:1px solid var(--border);color:var(--muted);">
@@ -4917,4 +4932,4 @@ window.addEventListener('load', loadCredits);
 </div>
 
 </body>
-</html>
+  </html>
