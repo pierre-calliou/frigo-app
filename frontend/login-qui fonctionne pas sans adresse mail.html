@@ -154,6 +154,10 @@
 
     .legal-note { color: var(--muted); font-size: 0.75rem; line-height: 1.5; text-align: center; margin-top: 1.5rem; }
     .legal-note a { color: var(--accent); }
+    .link-btn { background: none; border: none; color: var(--accent); cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 0.875rem; padding: 0.5rem; }
+    .link-btn:disabled { color: var(--muted); cursor: not-allowed; }
+    .link-btn.muted { color: var(--muted); }
+    .code-actions { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; margin-top: 1rem; }
 </style>
 </head>
 <body>
@@ -231,6 +235,11 @@
         onkeyup="if(event.key==='Enter') submitCode()" />
     </div>
     <button class="btn-submit" id="btn-code" onclick="submitCode()">Valider le code</button>
+    <div class="code-actions">
+      <button type="button" class="link-btn" id="btn-resend" onclick="resendCode()">Renvoyer le code</button>
+      <button type="button" class="link-btn muted" onclick="cancelCode()">← Retour</button>
+    </div>
+    <p class="legal-note" style="margin-top:0.5rem">Pense à vérifier tes courriers indésirables (spams).</p>
     <div class="divider">ou</div>
     <button class="guest-btn" onclick="continueAsGuest()">👤 Continuer sans compte</button>
   </div>
@@ -326,13 +335,63 @@ async function submitLogin() {
 
 let pendingUsername = null;
 
-function showCodeForm() {
+let resendTimer = null;
+
+function startResendCooldown(seconds) {
+  const btn = document.getElementById('btn-resend');
+  clearInterval(resendTimer);
+  let left = seconds;
+  btn.disabled = true;
+  btn.textContent = `Renvoyer le code (${left}s)`;
+  resendTimer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) { clearInterval(resendTimer); btn.disabled = false; btn.textContent = 'Renvoyer le code'; }
+    else { btn.textContent = `Renvoyer le code (${left}s)`; }
+  }, 1000);
+}
+
+function cancelCode() {
+  clearInterval(resendTimer);
+  pendingUsername = null;
+  switchTab('register');
+}
+
+async function resendCode() {
+  if (!pendingUsername) { cancelCode(); return; }
+  hideErrors();
+  const btn = document.getElementById('btn-resend');
+  btn.disabled = true;
+  try {
+    const res = await fetch(`${API_URL}/api/auth/resend-code`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: pendingUsername })
+    });
+    const data = await res.json();
+    if (data.success) {
+      const info = document.getElementById('code-info');
+      info.textContent = 'Nouveau code envoyé à ' + (data.email || 'ton adresse e-mail') + '.';
+      info.classList.add('show');
+      startResendCooldown(60);
+      return;
+    }
+    showError('code-error', data.error || 'Envoi impossible');
+  } catch (e) {
+    showError('code-error', NETWORK_ERROR_MSG);
+  }
+  startResendCooldown(30);
+}
+
+function showCodeForm(maskedEmail) {
   document.getElementById('form-login').classList.remove('active');
   document.getElementById('form-register').classList.remove('active');
   document.getElementById('form-code').classList.add('active');
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   hideErrors();
-  document.getElementById('code-info').classList.add('show');
+  const info = document.getElementById('code-info');
+  info.textContent = 'Un code à 6 chiffres vient d\'être envoyé à ' + (maskedEmail || 'ton adresse e-mail') + '.';
+  info.classList.add('show');
+  startResendCooldown(60);
   document.getElementById('code-input').focus();
 }
 
@@ -380,7 +439,7 @@ async function submitRegister() {
     const data = await res.json();
     if (data.success && data.pending) {
       pendingUsername = data.username;
-      showCodeForm();
+      showCodeForm(data.email);
       setLoading('btn-register', false);
       return;
     }
