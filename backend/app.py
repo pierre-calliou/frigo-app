@@ -474,6 +474,31 @@ def _mask_email(email):
     local, _, domain = (email or "").partition("@")
     return (local[:1] + "***@" + domain) if domain else ""
 
+def _canon_email(email):
+    """Forme canonique d'une adresse : empêche de contourner la règle avec des alias
+    (prenom+1@gmail.com, pre.nom@gmail.com, majuscules…)."""
+    email = (email or "").strip().lower()
+    local, _, domain = email.partition("@")
+    if not domain:
+        return email
+    local = local.split("+", 1)[0]
+    if domain in ("gmail.com", "googlemail.com"):
+        local, domain = local.replace(".", ""), "gmail.com"
+    return local + "@" + domain
+
+def _email_in_use(email):
+    """True si un compte (inscription classique OU Google) utilise déjà cette adresse.
+    À appeler SANS tenir cache_lock."""
+    target = _canon_email(email)
+    with cache_lock:
+        for uname, row in cache["users"].items():
+            e = row.get("email") or (uname[len("google_"):] if uname.startswith("google_") else "")
+            if e and _canon_email(e) == target:
+                return True
+    return False
+
+EMAIL_TAKEN_MSG = "Cette adresse e-mail est déjà utilisée par un compte. Connecte-toi ou utilise une autre adresse."
+
 RESEND_COOLDOWN = timedelta(seconds=60)   # délai minimal entre deux envois de code
 
 
@@ -641,6 +666,8 @@ def register():
             return jsonify({"success": False, "error": "Cet identifiant est déjà utilisé"}), 409
     if not email:
         return jsonify({"success": False, "error": "Adresse e-mail requise pour recevoir le code de confirmation"}), 400
+    if _email_in_use(email):
+        return jsonify({"success": False, "error": EMAIL_TAKEN_MSG}), 409
     pw_hash = hash_password(password)
     code = _new_code()
     # Rien n'est envoyé à la base de données ici : on garde l'inscription en mémoire jusqu'à la confirmation.
@@ -714,6 +741,8 @@ def verify_code():
                 _pending_regs.pop(username, None)
             return jsonify({"success": False, "error": "Code incorrect"}), 400
         pend = _pending_regs.pop(username)   # code bon : on consomme l'inscription (usage unique)
+    if _email_in_use(pend["email"]):
+        return jsonify({"success": False, "error": EMAIL_TAKEN_MSG}), 409
     with cache_lock:
         if username in cache["users"]:
             return jsonify({"success": False, "error": "Cet identifiant est déjà utilisé"}), 409
@@ -855,6 +884,9 @@ def google_auth():
 
     with cache_lock:
         existing = cache["users"].get(username)
+
+    if not existing and _email_in_use(email):
+        return jsonify({"success": False, "error": "Cette adresse e-mail a déjà un compte ReviveFood : connecte-toi avec ton identifiant et ton mot de passe."}), 409
 
     if not existing:
         # Création automatique du compte Google
