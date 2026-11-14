@@ -1013,6 +1013,14 @@
         </div>
       </div>
 
+      <!-- Uniquement les produits du frigo -->
+      <div>
+        <div class="constraint-item" onclick="toggleConstraint(this)" id="constraintOnlyFridge" title="Recettes réalisables sans rien acheter (sel, poivre, épices, herbes, huile, vinaigre et eau exclus du calcul)">
+          <div class="constraint-check">✓</div>
+          <div class="constraint-text">🥕 Uniquement mes produits <span style="color:var(--muted);font-size:0.75rem">(hors assaisonnement)</span></div>
+        </div>
+      </div>
+
       <button class="btn-generate" id="btnGenerate" onclick="generateRecipes()">✨ Générer des recettes</button>
     </div>
 
@@ -2478,13 +2486,22 @@ function getSelectedMeal() {
 function getConstraints() {
   const checked = [];
   document.querySelectorAll('.constraint-item').forEach(item => {
-    if (item.id === 'constraintExpired') return; // géré séparément, pas une contrainte de recette
+    if (item.id === 'constraintExpired' || item.id === 'constraintOnlyFridge') return; // gérés séparément, pas des contraintes de recette
     if (item.querySelector('.constraint-check').classList.contains('checked')) {
       checked.push(item.querySelector('.constraint-text').textContent.trim());
     }
   });
   return checked;
 }
+
+function getOnlyFridge() {
+  const el = document.getElementById('constraintOnlyFridge');
+  return !!(el && el.querySelector('.constraint-check').classList.contains('checked'));
+}
+
+// Assaisonnements / basiques de placard : ignorés quand on demande « uniquement mes produits »
+const SEASONING_RE = /(?<![\p{L}])(sel|poivre|épices?|epices?|herbes?|persil|thym|laurier|origan|basilic|paprika|curry|cumin|cannelle|muscade|huile|vinaigre|eau)(?![\p{L}])/iu;
+const NO_FRIDGE_RECIPE_MSG = 'Nous n\'avons pas pu trouver de recette avec seulement vos produits.';
 
 function getUseExpired() {
   const el = document.getElementById('constraintExpired');
@@ -2525,6 +2542,15 @@ async function generateRecipes() {
       });
   const excludedCount = fridgeItems.length - usableItems.length;
 
+  const onlyFridge = getOnlyFridge();
+  if (onlyFridge && usableItems.length === 0) {
+    right.innerHTML = '<div class="recipes-placeholder"><div class="icon">🥕</div><p>' + NO_FRIDGE_RECIPE_MSG + '</p></div>';
+    showToast(NO_FRIDGE_RECIPE_MSG, 'error');
+    btn.disabled = false;
+    btn.textContent = '✨ Générer des recettes';
+    return;
+  }
+
   const ingredients = usableItems.length === 0
     ? 'frigo vide ou tous les produits sont périmés (génère des recettes de saison avec des ingrédients courants du quotidien)'
     : usableItems.map(i => i.name).join(', ');
@@ -2541,15 +2567,20 @@ async function generateRecipes() {
   const activeTools = getActiveTools();
   const toolsText = activeTools.length > 0 ? 'Ustensiles/appareils disponibles : ' + activeTools.join(', ') + '.' : '';
 
+  const onlyFridgeText = onlyFridge
+    ? `RÈGLE STRICTE : n'utilise QUE les ingrédients de la liste ci-dessus. Les seuls ajouts autorisés sont les assaisonnements de base : sel, poivre, épices, herbes, huile, vinaigre et eau. Interdit d'ajouter tout autre ingrédient (pas de farine, œuf, lait, beurre, sucre, etc. s'ils ne sont pas dans la liste). Tous les ingrédients (hors assaisonnement) doivent avoir "have": true. Propose jusqu'à 5 recettes, moins si c'est impossible ; si aucune recette réaliste n'existe avec ces seuls produits, réponds exactement {"recipes": []}.`
+    : '';
+
   const prompt = `Tu es un chef cuisinier expert. Voici les ingrédients disponibles : ${ingredients}.
 Type de plat souhaité : ${mealType}.
 ${constraintsText}
 ${expiredText}
 ${toolsText}
+${onlyFridgeText}
 Pour chaque recette, ajoute un champ "category" parmi : "Entrée", "Plat principal", "Dessert", "Snack / Apéro", "Soupe", "Petit-déjeuner", "Boisson".
 IMPORTANT : Propose UNIQUEMENT des recettes classiques et bien connues (ex: carbonara, ratatouille, quiche lorraine, tarte tatin, boeuf bourguignon, crêpes, gratin dauphinois, etc.). Évite les recettes inventées ou trop originales. Les recettes doivent être fiables et éprouvées.
 
-Génère exactement 5 suggestions de recettes variées. Chaque recette doit avoir au minimum 6 étapes détaillées avec des conseils de chef. Pour chaque ingrédient, indique s'il est disponible dans le frigo ou non.
+${onlyFridge ? '' : 'Génère exactement 5 suggestions de recettes variées.'} Chaque recette doit avoir au minimum 6 étapes détaillées avec des conseils de chef. Pour chaque ingrédient, indique s'il est disponible dans le frigo ou non.
 IMPORTANT: Réponds UNIQUEMENT avec du JSON valide, sans commentaires, sans texte avant ou après, sans trailing commas.
 
 Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
@@ -2610,7 +2641,20 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
 
     // Ajouter aux recettes existantes sans écraser
     const existing = window._currentRecipes || [];
-    const newRecipes = parsed.recipes;
+    let newRecipes = Array.isArray(parsed.recipes) ? parsed.recipes : [];
+    if (onlyFridge) {
+      // On écarte toute recette qui demande un ingrédient absent du frigo (hors assaisonnement)
+      newRecipes = newRecipes.filter(r => Array.isArray(r.ingredients) && r.ingredients.length > 0 &&
+        r.ingredients.every(ing => ing && (ing.have === true || SEASONING_RE.test(String(ing.name || '')))));
+      if (newRecipes.length === 0) {
+        if (existing.length > 0) displayRecipes(existing);
+        else right.innerHTML = '<div class="recipes-placeholder"><div class="icon">🥕</div><p>' + NO_FRIDGE_RECIPE_MSG + '</p></div>';
+        showToast(NO_FRIDGE_RECIPE_MSG, 'error');
+        btn.disabled = false;
+        btn.textContent = '✨ Générer des recettes';
+        return;
+      }
+    }
     // Éviter les doublons par nom
     const merged = [...existing];
     newRecipes.forEach(r => {
