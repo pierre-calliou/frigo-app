@@ -466,7 +466,15 @@ def send_code_email(name, email, code):
   <p>Saisis-le sur la page d'inscription (valable 10 minutes).</p>
   <p style="color:#777;font-size:12px">Si tu n'es pas à l'origine de cette inscription, ignore simplement ce message.</p>
 </div>"""
-    send_email(email, subject, text, html)
+    return send_email(email, subject, text, html)
+
+
+def _mask_email(email):
+    """p***@gmail.com : confirme à l'écran où le code est parti, sans afficher l'adresse entière."""
+    local, _, domain = (email or "").partition("@")
+    return (local[:1] + "***@" + domain) if domain else ""
+
+RESEND_COOLDOWN = timedelta(seconds=60)   # délai minimal entre deux envois de code
 
 
 # ─────────────────────────────────────────────
@@ -643,10 +651,41 @@ def register():
         _pending_regs[username] = {
             "name": name or username, "email": email, "pw_hash": pw_hash,
             "code_hash": _code_hash(username, code),
-            "expires": datetime.now() + CODE_TTL, "attempts": 0,
+            "expires": datetime.now() + CODE_TTL, "attempts": 0, "last_sent": datetime.now(),
         }
-    threading.Thread(target=send_code_email, args=(name or username, email, code), daemon=True).start()
-    return jsonify({"success": True, "pending": True, "username": username})
+    # Envoi synchrone : si le mail n'a pas pu partir (clé Brevo absente, adresse refusée…), on le dit
+    # à l'utilisateur au lieu de lui faire attendre un code qui ne viendra jamais.
+    if not send_code_email(name or username, email, code):
+        with _pending_lock:
+            _pending_regs.pop(username, None)
+        return jsonify({"success": False, "error": "Impossible d'envoyer l'e-mail de confirmation. Vérifie l'adresse et réessaie."}), 503
+    return jsonify({"success": True, "pending": True, "username": username, "email": _mask_email(email)})
+
+
+@app.route("/api/auth/resend-code", methods=["POST"])
+@limiter.limit("3 per minute")
+@limiter.limit("10 per hour")
+def resend_code():
+    """Renvoie un nouveau code pour une inscription en attente (60 s minimum entre deux envois)."""
+    data = request.get_json(silent=True)
+    username = data.get("username") if isinstance(data, dict) else None
+    if not isinstance(username, str) or not username.strip() or len(username) > 50:
+        return jsonify({"success": False, "error": "Requête invalide"}), 400
+    username = username.strip().lower()
+    with _pending_lock:
+        _purge_pending()
+        pend = _pending_regs.get(username)
+        if not pend:
+            return jsonify({"success": False, "error": "Inscription expirée, recommence l'inscription."}), 400
+        if datetime.now() - pend.get("last_sent", datetime.min) < RESEND_COOLDOWN:
+            return jsonify({"success": False, "error": "Patiente une minute avant de redemander un code."}), 429
+        code = _new_code()
+        pend.update({"code_hash": _code_hash(username, code), "expires": datetime.now() + CODE_TTL,
+                     "attempts": 0, "last_sent": datetime.now()})
+        name, email = pend["name"], pend["email"]
+    if not send_code_email(name, email, code):
+        return jsonify({"success": False, "error": "Impossible d'envoyer l'e-mail, réessaie dans un instant."}), 503
+    return jsonify({"success": True, "email": _mask_email(email)})
 
 
 @app.route("/api/auth/verify-code", methods=["POST"])
