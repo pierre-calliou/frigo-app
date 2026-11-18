@@ -89,6 +89,44 @@
     .nav-link.active { color: var(--accent); }
     .nav-user { display: flex; align-items: center; gap: 0.75rem; }
     .nav-username { font-size: 0.85rem; color: var(--muted); }
+    /* Bouton Déconnexion / Se connecter */
+    .nav-logout { background: transparent; border: 1px solid var(--border); color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: 0.85rem; font-weight: 500; padding: 0.45rem 1.1rem; border-radius: 100px; cursor: pointer; white-space: nowrap; transition: all 0.2s; }
+    .nav-logout:hover { color: var(--danger); border-color: var(--danger); background: rgba(248,113,113,0.08); }
+    .nav-logout.is-login { background: var(--accent); border-color: var(--accent); color: var(--bg); font-family: 'Syne', sans-serif; font-weight: 700; }
+    .nav-logout.is-login:hover { background: var(--accent); color: var(--bg); transform: translateY(-1px); box-shadow: 0 4px 15px rgba(74,222,128,0.3); }
+    /* ===== STATS : bilan anti-gaspi ===== */
+    .sx-hero { display: flex; gap: 1.75rem; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 1.5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .sx-ring { --p: 0; --c: var(--accent); width: 130px; height: 130px; border-radius: 50%; flex-shrink: 0; position: relative; display: flex; align-items: center; justify-content: center; background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--surface2) 0); }
+    .sx-ring::before { content: ''; position: absolute; inset: 11px; border-radius: 50%; background: var(--surface); }
+    .sx-ring-num { position: relative; font-family: 'Syne', sans-serif; font-weight: 800; font-size: 2.4rem; line-height: 1; text-align: center; }
+    .sx-ring-num small { display: block; font-family: 'DM Sans', sans-serif; font-weight: 400; font-size: 0.7rem; color: var(--muted); margin-top: 0.2rem; }
+    .sx-hero-info { flex: 1; min-width: 220px; }
+    .sx-hero-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.25rem; margin-bottom: 0.3rem; }
+    .sx-hero-sub { color: var(--muted); font-size: 0.88rem; line-height: 1.5; margin-bottom: 0.9rem; }
+    .sx-chips { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .sx-chip { background: var(--surface2); border: 1px solid var(--border); border-radius: 100px; padding: 0.3rem 0.8rem; font-size: 0.8rem; color: var(--text); }
+    .sx-chip strong { color: var(--accent); }
+    .sx-prio-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .sx-prio-head .stats-section-title { margin-bottom: 0; }
+    .sx-cta { background: var(--accent); color: var(--bg); border: none; border-radius: 10px; padding: 0.55rem 1rem; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.82rem; cursor: pointer; transition: all 0.2s; }
+    .sx-cta:hover { transform: translateY(-1px); box-shadow: 0 4px 15px rgba(74,222,128,0.3); }
+    .sx-prio-item { display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .sx-prio-item:last-child { border-bottom: none; }
+    .sx-prio-name { flex: 1; min-width: 140px; font-size: 0.92rem; font-weight: 500; }
+    .sx-prio-actions { display: flex; gap: 0.4rem; }
+    .sx-btn { background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 0.35rem 0.7rem; font-size: 0.78rem; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.2s; }
+    .sx-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .sx-btn.bad:hover { border-color: var(--danger); color: var(--danger); }
+    .sx-empty { color: var(--muted); font-size: 0.9rem; line-height: 1.6; }
+    .sx-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem; }
+    .sx-badge { background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; padding: 0.9rem; text-align: center; }
+    .sx-badge.locked { opacity: 0.5; filter: grayscale(0.8); }
+    .sx-badge.done { border-color: var(--accent); background: rgba(74,222,128,0.08); }
+    .sx-badge-ico { font-size: 1.6rem; }
+    .sx-badge-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.82rem; margin-top: 0.3rem; }
+    .sx-badge-desc { color: var(--muted); font-size: 0.72rem; margin-top: 0.15rem; line-height: 1.35; }
+    .sx-badge-bar { height: 4px; background: var(--border); border-radius: 100px; margin-top: 0.5rem; overflow: hidden; }
+    .sx-badge-bar > div { height: 100%; background: var(--accent); }
     /* ===== SCAN TICKET EN DIRECT ===== */
     .rl-overlay { position: fixed; inset: 0; z-index: 3000; background: #000; color: #fff; flex-direction: column; }
     .rl-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -518,6 +556,29 @@
     .journal-history-date { color: var(--muted); min-width: 80px; font-size: 0.8rem; }
     .journal-waste-score { font-family: 'Syne', sans-serif; font-weight: 700; color: var(--accent3); }
     .waste-chart-bar { height: 10px; border-radius: 100px; background: var(--accent3); transition: width 0.5s; }
+
+    /* QUESTIONNAIRE JOURNAL */
+    .jq-progress { height: 5px; background: var(--surface2); border-radius: 100px; overflow: hidden; margin-bottom: 1.1rem; }
+    .jq-progress > div { height: 100%; background: var(--accent); border-radius: 100px; transition: width 0.3s ease; }
+    .jq-auto { background: rgba(74,222,128,0.08); border: 1px solid rgba(74,222,128,0.2); border-radius: 10px; padding: 0.6rem 0.9rem; font-size: 0.82rem; margin-bottom: 1.1rem; }
+    .jq-q { margin-bottom: 1.25rem; }
+    .jq-label { font-size: 0.92rem; margin-bottom: 0.6rem; line-height: 1.4; }
+    .jq-opt { color: var(--muted); font-size: 0.78rem; }
+    .jq-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .jq-chip { background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 12px; padding: 0.6rem 1rem; font-size: 0.9rem; font-family: 'DM Sans', sans-serif; cursor: pointer; transition: all 0.15s; min-height: 42px; }
+    .jq-chip:hover { border-color: var(--accent); }
+    .jq-chip.on { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; }
+    .jq-bonus .jq-chip { font-size: 1.2rem; padding: 0.45rem 0.9rem; }
+    .jq-spent { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.7rem; font-size: 0.85rem; color: var(--muted); }
+    .jq-input { width: 90px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 0.5rem 0.7rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.95rem; outline: none; text-align: center; }
+    .jq-input:focus { border-color: var(--accent); }
+    .jq-actions { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+    .jq-actions .journal-submit { margin-top: 0; }
+    .journal-submit:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
+    .jq-cancel, .jq-edit { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 10px; padding: 0.6rem 1rem; font-size: 0.85rem; font-family: 'DM Sans', sans-serif; cursor: pointer; transition: all 0.2s; }
+    .jq-cancel:hover, .jq-edit:hover { border-color: var(--accent); color: var(--accent); }
+    .jq-edit { margin-top: 0.8rem; }
+    .jq-sum { display: flex; flex-wrap: wrap; gap: 0.5rem 1.1rem; }
 
     /* FAVORIS */
     #page-favorites { padding: 64px 0 0; }
@@ -1162,10 +1223,17 @@
 <div class="page" id="page-stats">
   <div class="stats-layout">
     <div style="margin-bottom:2rem">
-      <div class="section-title" style="font-size:1.4rem">📊 Statistiques</div>
-      <div style="color:var(--muted);font-size:0.9rem;margin-top:0.25rem">Vue d'ensemble de ton frigo et tes habitudes</div>
+      <div class="section-title" style="font-size:1.4rem">📊 Ton bilan anti-gaspi</div>
+      <div style="color:var(--muted);font-size:0.9rem;margin-top:0.25rem">Ce qui compte vraiment : ce qu'il faut manger vite, et tes progrès</div>
     </div>
+    <div class="sx-hero" id="statsHero"></div>
+    <div class="stats-section" id="statsPriority"></div>
+    <div class="stats-section-title">📆 Ta semaine</div>
     <div class="stats-grid" id="statsCardsGrid"></div>
+    <div class="stats-section" id="statsBadges">
+      <div class="stats-section-title">🏅 Objectifs &amp; badges</div>
+      <div class="sx-badges" id="statsBadgesContent"></div>
+    </div>
     <div class="stats-section" id="statsTopProducts">
       <div class="stats-section-title">🏆 Produits les plus présents</div>
       <div id="statsTopProductsContent"></div>
@@ -1180,7 +1248,7 @@
     </div>
     <div class="journal-card" id="journalSection">
       <div class="journal-title">📝 Journal quotidien</div>
-      <div class="journal-sub" id="journalSubtitle">Réponds en 30 secondes pour suivre tes habitudes</div>
+      <div class="journal-sub" id="journalSubtitle">3 questions, 15 secondes chrono ⏱️</div>
       <div id="journalFormArea"></div>
     </div>
     <div class="stats-section" id="journalHistory" style="display:none">
@@ -1264,7 +1332,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // En mode invité, les boutons "Déconnexion" deviennent "Se connecter"
   if (isGuest) {
     const navBtn = document.querySelector('.nav-logout');
-    if (navBtn) navBtn.textContent = 'Se connecter';
+    if (navBtn) { navBtn.textContent = '🔑 Se connecter'; navBtn.classList.add('is-login'); }
     const setBtn = document.getElementById('settingsLogoutBtn');
     if (setBtn) setBtn.textContent = '🔑 Se connecter';
   }
@@ -1324,7 +1392,7 @@ function buildMobileMenu() {
   if (!menu) return;
   menu.innerHTML = pages.map(name =>
     `<button class="nav-link" onclick="showPage('${name}',this);closeMenu()">${NAV_LABELS[name]}</button>`
-  ).join('') + `<button class="nav-link" onclick="logout()" style="color:var(--danger);margin-top:0.5rem;border-top:1px solid var(--border);padding-top:1rem;">${isGuest ? '🔑 Se connecter' : '🚪 Se déconnecter'}</button>`;
+  ).join('') + `<button class="nav-link" onclick="logout()" style="color:${isGuest ? 'var(--accent)' : 'var(--danger)'};margin-top:0.5rem;border-top:1px solid var(--border);padding-top:1rem;">${isGuest ? '🔑 Se connecter' : '🚪 Se déconnecter'}</button>`;
 }
 
 function showPage(name, btn) {
@@ -2528,6 +2596,7 @@ async function generateRecipes() {
 Type de plat souhaité : ${mealType}.
 ${constraintsText}
 ${expiredText}
+${takeUrgentHint()}
 ${toolsText}
 Pour chaque recette, ajoute un champ "category" parmi : "Entrée", "Plat principal", "Dessert", "Snack / Apéro", "Soupe", "Petit-déjeuner", "Boisson".
 IMPORTANT : Propose UNIQUEMENT des recettes classiques et bien connues (ex: carbonara, ratatouille, quiche lorraine, tarte tatin, boeuf bourguignon, crêpes, gratin dauphinois, etc.). Évite les recettes inventées ou trop originales. Les recettes doivent être fiables et éprouvées.
@@ -3978,138 +4047,156 @@ function saveJournalEntry(entry) {
   localStorage.setItem(userKey('journalHistory'), JSON.stringify(history.slice(0, 30)));
 }
 
+// ============================
+// JOURNAL QUOTIDIEN — questionnaire rapide (3 questions + 2 bonus)
+// ============================
+const JQ = { init: false, editing: false, meals: null, waste: null, bought: null, spent: '', mood: -1, note: '' };
+const JQ_MEALS  = [{v:0,l:'0'},{v:1,l:'1'},{v:2,l:'2'},{v:3,l:'3'},{v:4,l:'4 ou +'}];
+const JQ_WASTE  = [{v:0,l:'✅ Rien'},{v:1,l:'🤏 Un peu'},{v:3,l:'😬 Pas mal'},{v:5,l:'😱 Beaucoup'}];
+const JQ_BOUGHT = [{v:0,l:'❌ Aucune'},{v:5,l:'🛍️ Quelques produits'},{v:15,l:'🛒 Gros panier'}];
+const JQ_MOOD   = [{v:0,l:'😞'},{v:1,l:'😐'},{v:2,l:'🙂'},{v:3,l:'😊'},{v:4,l:'🌟'}];
+
+function jqNearest(val, opts) {
+  return opts.reduce((best, o) => Math.abs(o.v - val) < Math.abs(best.v - val) ? o : best, opts[0]).v;
+}
+
+function jqStart(entry) {
+  JQ.init = true;
+  JQ.editing = !!entry;
+  if (entry) {
+    JQ.meals  = jqNearest(entry.homeMeals || 0, JQ_MEALS);
+    JQ.waste  = jqNearest((entry.thrown || 0) + (entry.wasted || 0), JQ_WASTE);
+    JQ.bought = jqNearest(entry.bought || 0, JQ_BOUGHT);
+    JQ.spent  = entry.spent ? String(entry.spent) : '';
+    JQ.mood   = typeof entry.balance === 'number' ? entry.balance : -1;
+    JQ.note   = entry.note || '';
+  } else {
+    Object.assign(JQ, { meals: null, waste: null, bought: null, spent: '', mood: -1, note: '' });
+  }
+}
+
+function jqPick(key, val) {
+  JQ[key] = (key === 'mood' && JQ.mood === val) ? -1 : val; // re-cliquer sur l'humeur la désélectionne
+  if (key === 'bought' && val === 0) JQ.spent = '';
+  renderJournal();
+}
+
+function jqChips(key, opts) {
+  return '<div class="jq-chips">' + opts.map(o =>
+    '<button type="button" class="jq-chip' + (JQ[key] === o.v ? ' on' : '') + '" onclick="jqPick(\'' + key + '\',' + o.v + ')">' + o.l + '</button>'
+  ).join('') + '</div>';
+}
+
+function jqStartEdit() {
+  const entry = getJournalHistory().find(e => e.date === getTodayKey());
+  jqStart(entry);
+  renderJournal();
+}
+
+function jqCancelEdit() {
+  JQ.init = false; JQ.editing = false;
+  renderJournal();
+}
+
 function renderJournal() {
   const formArea = document.getElementById('journalFormArea');
   const subtitle = document.getElementById('journalSubtitle');
   if (!formArea) return;
 
   const todayKey = getTodayKey();
-  const history = getJournalHistory();
-  const todayEntry = history.find(e => e.date === todayKey);
+  const todayEntry = getJournalHistory().find(e => e.date === todayKey);
 
-  if (todayEntry) {
-    subtitle.textContent = "✅ Déjà rempli aujourd'hui";
-    const balanceLabels = ['😞 Mauvais','😐 Passable','🙂 Correct','😊 Bon','🌟 Excellent'];
-    const motivLabels   = ['😴 Nulle','😒 Faible','😐 Moyenne','💪 Bonne','🔥 Excellente'];
+  // ── Déjà rempli aujourd'hui : résumé + bouton Modifier
+  if (todayEntry && !JQ.init) {
+    subtitle.textContent = "✅ Journal du jour enregistré";
+    const moods = ['😞 Journée difficile','😐 Passable','🙂 Correcte','😊 Bonne','🌟 Excellente'];
+    const waste = (todayEntry.thrown || 0) + (todayEntry.wasted || 0);
+    const wasteTxt = waste === 0 ? '✅ Aucun gaspillage' : '🗑️ Gaspillage : ' + waste;
+    const shopTxt = todayEntry.bought > 0
+      ? '🛒 Courses faites' + (todayEntry.spent ? ' (' + todayEntry.spent + ' €)' : '')
+      : '🛒 Pas de courses';
     formArea.innerHTML = `
       <div class="journal-already">
-        🗑️ Jeté : <strong>${todayEntry.thrown} produit(s)</strong> —
-        ⚠️ Gaspillé : <strong>${todayEntry.wasted} portion(s)</strong> —
-        🛒 Acheté : <strong>${todayEntry.bought} produit(s)</strong>
-        ${todayEntry.spent ? ` — 💰 <strong>${todayEntry.spent} €</strong>` : ''}
-        ${todayEntry.homeMeals !== undefined ? ` — 🍽️ <strong>${todayEntry.homeMeals} repas maison</strong>` : ''}
-        ${todayEntry.balance >= 0 ? `<br>🥗 Équilibre : <strong>${balanceLabels[todayEntry.balance]}</strong>` : ''}
-        ${todayEntry.motivation >= 0 ? ` — 🌡️ Motivation : <strong>${motivLabels[todayEntry.motivation]}</strong>` : ''}
-        ${todayEntry.note ? `<div style="margin-top:0.5rem;color:var(--muted)">"${escHtml(todayEntry.note)}"</div>` : ''}
+        <div class="jq-sum">
+          <span>🍽️ ${todayEntry.homeMeals || 0} repas maison</span>
+          <span>${wasteTxt}</span>
+          <span>${shopTxt}</span>
+          ${todayEntry.balance >= 0 ? '<span>🥗 ' + moods[todayEntry.balance] + '</span>' : ''}
+        </div>
+        ${todayEntry.note ? '<div style="margin-top:0.6rem;color:var(--muted)">« ' + escHtml(todayEntry.note) + ' »</div>' : ''}
+        <button type="button" class="jq-edit" onclick="jqStartEdit()">✏️ Modifier mes réponses</button>
       </div>`;
-  } else {
-    subtitle.textContent = "Réponds en 1 minute pour suivre tes habitudes alimentaires";
-    formArea.innerHTML = `
-      <div class="journal-q">
-        <div class="journal-q-label">🗑️ Combien de produits as-tu <strong>jetés</strong> aujourd'hui ?
-          <span class="journal-slider-val" id="valThrown">0</span>
-        </div>
-        <input type="range" class="journal-slider" id="slThrown" min="0" max="10" value="0"
-          oninput="document.getElementById('valThrown').textContent=this.value" />
-      </div>
-
-      <div class="journal-q">
-        <div class="journal-q-label">⚠️ Portions <strong>gaspillées</strong> (non mangées, jetées dans l'assiette) ?
-          <span class="journal-slider-val" id="valWasted">0</span>
-        </div>
-        <input type="range" class="journal-slider" id="slWasted" min="0" max="10" value="0"
-          oninput="document.getElementById('valWasted').textContent=this.value" />
-      </div>
-
-      <div class="journal-q">
-        <div class="journal-q-label">🛒 Produits <strong>achetés</strong> aujourd'hui ?
-          <span class="journal-slider-val" id="valBought">0</span>
-        </div>
-        <input type="range" class="journal-slider" id="slBought" min="0" max="20" value="0"
-          oninput="document.getElementById('valBought').textContent=this.value" />
-      </div>
-
-      <div class="journal-q">
-        <div class="journal-q-label">💰 Montant dépensé en courses aujourd'hui (€) ?
-          <span class="journal-slider-val" id="valSpent">0 €</span>
-        </div>
-        <input type="range" class="journal-slider" id="slSpent" min="0" max="200" step="5" value="0"
-          oninput="document.getElementById('valSpent').textContent=this.value+' €'" />
-      </div>
-
-      <div class="journal-q">
-        <div class="journal-q-label">🍽️ Combien de <strong>repas faits maison</strong> aujourd'hui ?
-          <span class="journal-slider-val" id="valHomeMeals">0</span>
-        </div>
-        <input type="range" class="journal-slider" id="slHomeMeals" min="0" max="5" value="0"
-          oninput="document.getElementById('valHomeMeals').textContent=this.value" />
-      </div>
-
-      <div class="journal-q">
-        <div class="journal-q-label">🥗 Comment évalues-tu l'<strong>équilibre alimentaire</strong> de ta journée ?</div>
-        <div style="display:flex;gap:0.5rem;margin-top:0.5rem;flex-wrap:wrap;" id="balanceChips">
-          ${['😞 Mauvais','😐 Passable','🙂 Correct','😊 Bon','🌟 Excellent'].map((l,i) =>
-            `<button onclick="selectJournalChip('balanceChips',${i},this)" style="background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:100px;padding:0.35rem 0.85rem;font-size:0.8rem;cursor:pointer;transition:all 0.2s" data-val="${i}">${l}</button>`
-          ).join('')}
-        </div>
-      </div>
-
-      <div class="journal-q">
-        <div class="journal-q-label">🌡️ Comment était ta <strong>motivation à cuisiner</strong> aujourd'hui ?</div>
-        <div style="display:flex;gap:0.5rem;margin-top:0.5rem;flex-wrap:wrap;" id="motivChips">
-          ${['😴 Nulle','😒 Faible','😐 Moyenne','💪 Bonne','🔥 Excellente'].map((l,i) =>
-            `<button onclick="selectJournalChip('motivChips',${i},this)" style="background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:100px;padding:0.35rem 0.85rem;font-size:0.8rem;cursor:pointer;transition:all 0.2s" data-val="${i}">${l}</button>`
-          ).join('')}
-        </div>
-      </div>
-
-      <div class="journal-q">
-        <div class="journal-q-label">🏠 As-tu cuisiné pour d'autres personnes ?</div>
-        <div style="display:flex;gap:0.5rem;margin-top:0.5rem;" id="forOthersChips">
-          ${['Non, seul(e)','Oui, en famille','Oui, pour des invités'].map((l,i) =>
-            `<button onclick="selectJournalChip('forOthersChips',${i},this)" style="background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:100px;padding:0.35rem 0.85rem;font-size:0.8rem;cursor:pointer;transition:all 0.2s" data-val="${i}">${l}</button>`
-          ).join('')}
-        </div>
-      </div>
-
-      <div class="journal-q">
-        <div class="journal-q-label">📝 Note libre (optionnel)</div>
-        <textarea class="journal-note" id="journalNote" rows="2" placeholder="Ex: Ai jeté des tomates oubliées, essayé une nouvelle recette…"></textarea>
-      </div>
-
-      <button class="journal-submit" onclick="submitJournal()">💾 Enregistrer le journal</button>`;
+    renderJournalHistory();
+    return;
   }
+
+  if (!JQ.init) jqStart(null);
+
+  const saved = sxLogLast7 ? sxGetLog().filter(e => e.t === 'eaten' && e.d.slice(0, 10) === new Date().toISOString().slice(0, 10)).length : 0;
+  const answered = [JQ.meals, JQ.waste, JQ.bought].filter(v => v !== null).length;
+  const ready = answered === 3;
+  subtitle.textContent = JQ.editing ? "Modifie tes réponses du jour" : "3 questions, 15 secondes chrono ⏱️";
+
+  formArea.innerHTML = `
+    <div class="jq-progress"><div style="width:${Math.round(answered / 3 * 100)}%"></div></div>
+    ${saved > 0 ? '<div class="jq-auto">♻️ Bravo : tu as déjà sauvé <strong>' + saved + '</strong> produit(s) aujourd\'hui (comptés automatiquement)</div>' : ''}
+
+    <div class="jq-q">
+      <div class="jq-label">🍽️ Combien de repas as-tu cuisinés <strong>maison</strong> aujourd'hui ?</div>
+      ${jqChips('meals', JQ_MEALS)}
+    </div>
+
+    <div class="jq-q">
+      <div class="jq-label">🗑️ As-tu <strong>jeté</strong> de la nourriture aujourd'hui ?</div>
+      ${jqChips('waste', JQ_WASTE)}
+    </div>
+
+    <div class="jq-q">
+      <div class="jq-label">🛒 As-tu fait des <strong>courses</strong> aujourd'hui ?</div>
+      ${jqChips('bought', JQ_BOUGHT)}
+      ${JQ.bought > 0 ? `<div class="jq-spent"><span>💰 Montant (optionnel)</span><input type="number" class="jq-input" min="0" max="1000" step="1" inputmode="numeric" placeholder="0" value="${escHtml(JQ.spent)}" oninput="JQ.spent=this.value" /> <span>€</span></div>` : ''}
+    </div>
+
+    <div class="jq-q jq-bonus">
+      <div class="jq-label">🥗 Ta journée alimentaire ? <span class="jq-opt">(optionnel)</span></div>
+      ${jqChips('mood', JQ_MOOD)}
+    </div>
+
+    <div class="jq-q jq-bonus">
+      <div class="jq-label">📝 Une remarque ? <span class="jq-opt">(optionnel)</span></div>
+      <textarea class="journal-note" rows="2" maxlength="200" placeholder="Ex : tomates oubliées au fond du frigo…" oninput="JQ.note=this.value">${escHtml(JQ.note)}</textarea>
+    </div>
+
+    <div class="jq-actions">
+      <button type="button" class="journal-submit" onclick="submitJournal()" ${ready ? '' : 'disabled'}>${ready ? '💾 Enregistrer' : 'Réponds aux 3 premières questions (' + answered + '/3)'}</button>
+      ${JQ.editing ? '<button type="button" class="jq-cancel" onclick="jqCancelEdit()">Annuler</button>' : ''}
+    </div>`;
 
   renderJournalHistory();
 }
 
-function selectJournalChip(groupId, val, btn) {
-  document.querySelectorAll(`#${groupId} button`).forEach(b => {
-    b.style.background = 'var(--surface2)';
-    b.style.borderColor = 'var(--border)';
-    b.style.color = 'var(--muted)';
-  });
-  btn.style.background = 'var(--accent)';
-  btn.style.borderColor = 'var(--accent)';
-  btn.style.color = '#000';
-  btn.closest(`#${groupId}`).dataset.selected = val;
-}
-
 function submitJournal() {
+  if (JQ.meals === null || JQ.waste === null || JQ.bought === null) {
+    showToast('Réponds aux 3 premières questions', 'error');
+    return;
+  }
+  const spent = JQ.bought > 0 ? Math.max(0, Math.min(1000, parseInt(JQ.spent, 10) || 0)) : 0;
   const entry = {
     date: getTodayKey(),
-    thrown:     parseInt(document.getElementById('slThrown')?.value || 0),
-    wasted:     parseInt(document.getElementById('slWasted')?.value || 0),
-    bought:     parseInt(document.getElementById('slBought')?.value || 0),
-    spent:      parseInt(document.getElementById('slSpent')?.value || 0),
-    homeMeals:  parseInt(document.getElementById('slHomeMeals')?.value || 0),
-    balance:    parseInt(document.getElementById('balanceChips')?.dataset.selected ?? -1),
-    motivation: parseInt(document.getElementById('motivChips')?.dataset.selected ?? -1),
-    forOthers:  parseInt(document.getElementById('forOthersChips')?.dataset.selected ?? -1),
-    note: (document.getElementById('journalNote')?.value || '').trim()
+    thrown: JQ.waste,
+    wasted: 0,
+    bought: JQ.bought,
+    spent: spent,
+    homeMeals: JQ.meals,
+    balance: JQ.mood,
+    motivation: -1,
+    forOthers: -1,
+    note: (JQ.note || '').trim().slice(0, 200)
   };
   saveJournalEntry(entry);
-  showToast('📝 Journal enregistré !', 'success');
+  JQ.init = false; JQ.editing = false;
+  const streak = sxStreak();
+  showToast('📝 Journal enregistré !' + (streak > 1 ? ' 🔥 ' + streak + ' jours d\'affilée' : ''), 'success');
   renderJournal();
   renderStatsCards();
 }
@@ -4158,18 +4245,172 @@ function renderStats() {
   renderJournal();
 }
 
+// ---- Helpers bilan anti-gaspi ----
+function sxDayKey(offset) { return 'journal_' + new Date(Date.now() - offset * 864e5).toISOString().slice(0, 10); }
+function sxGetLog() { return JSON.parse(localStorage.getItem(userKey('saveLog')) || '[]'); }
+function sxPushLog(type, name) {
+  const a = sxGetLog();
+  a.unshift({ d: new Date().toISOString(), t: type, n: name });
+  localStorage.setItem(userKey('saveLog'), JSON.stringify(a.slice(0, 300)));
+}
+function sxLogLast7(type) {
+  const limit = Date.now() - 7 * 864e5;
+  return sxGetLog().filter(e => e.t === type && new Date(e.d).getTime() >= limit).length;
+}
+function sxStreak() {
+  const days = new Set(getJournalHistory().map(e => e.date));
+  let n = 0, off = days.has(sxDayKey(0)) ? 0 : 1; // la série ne casse pas tant que la journée n'est pas finie
+  while (days.has(sxDayKey(off))) { n++; off++; }
+  return n;
+}
+function sxFridgeState() {
+  let expired = 0, soon = 0, dated = 0;
+  fridgeItems.forEach(i => {
+    const inf = getExpiryInfo(i);
+    if (!inf) return;
+    dated++;
+    if (inf.diff < 0) expired++; else if (inf.diff <= 3) soon++;
+  });
+  return { expired, soon, dated };
+}
+function sxScore() {
+  const st = sxFridgeState();
+  const h = getJournalHistory().slice(0, 7);
+  const avgWaste = h.length ? h.reduce((s, e) => s + e.thrown + e.wasted, 0) / h.length : 0;
+  const bonus = Math.min(10, sxLogLast7('eaten') * 2);
+  return Math.max(0, Math.min(100, Math.round(100 - st.expired * 15 - st.soon * 4 - avgWaste * 8 + bonus)));
+}
+
+function renderStatsHero() {
+  const el = document.getElementById('statsHero');
+  if (!el) return;
+  const score = sxScore(), st = sxFridgeState(), streak = sxStreak();
+  const color = score >= 80 ? 'var(--accent)' : score >= 50 ? 'var(--accent3)' : 'var(--danger)';
+  const title = score >= 85 ? '♻️ Anti-gaspi pro' : score >= 65 ? '👍 Bien joué' : score >= 40 ? '⚠️ Peut mieux faire' : '🚨 Alerte frigo';
+  let sub;
+  if (fridgeItems.length === 0) sub = "Ton frigo est vide : ajoute des produits (scan ou ticket) pour suivre leurs dates de péremption.";
+  else if (st.expired > 0) sub = `${st.expired} produit${st.expired > 1 ? 's' : ''} périmé${st.expired > 1 ? 's' : ''} : retire-le${st.expired > 1 ? 's' : ''} ou utilise-le${st.expired > 1 ? 's' : ''} en priorité pour remonter ton score.`;
+  else if (st.soon > 0) sub = `${st.soon} produit${st.soon > 1 ? 's' : ''} à consommer sous 3 jours. Cuisine-les avant qu'il ne soit trop tard !`;
+  else sub = "Rien ne menace ton frigo. Continue comme ça, et remplis ton journal pour garder ta série.";
+  const eaten7 = sxLogLast7('eaten');
+  el.innerHTML = `
+    <div class="sx-ring" style="--p:${score};--c:${color}"><div class="sx-ring-num" style="color:${color}">${score}<small>/ 100</small></div></div>
+    <div class="sx-hero-info">
+      <div class="sx-hero-title">${title}</div>
+      <div class="sx-hero-sub">${sub}</div>
+      <div class="sx-chips">
+        <span class="sx-chip">🔥 Série : <strong>${streak} jour${streak > 1 ? 's' : ''}</strong></span>
+        <span class="sx-chip">✅ Sauvés (7j) : <strong>${eaten7}</strong></span>
+        <span class="sx-chip">🧊 En frigo : <strong>${fridgeItems.length}</strong></span>
+      </div>
+    </div>`;
+}
+
+function renderStatsPriority() {
+  const el = document.getElementById('statsPriority');
+  if (!el) return;
+  const urgent = fridgeItems
+    .map(it => ({ it, inf: getExpiryInfo(it) }))
+    .filter(x => x.inf && x.inf.diff <= 3)
+    .sort((a, b) => a.inf.diff - b.inf.diff)
+    .slice(0, 8);
+  window._sxList = urgent.map(x => x.it);
+  let body;
+  if (urgent.length === 0) {
+    const st = sxFridgeState();
+    body = fridgeItems.length > 0 && st.dated === 0
+      ? `<div class="sx-empty">Aucun de tes produits n'a de date de péremption. Ajoute-les dans l'onglet Frigo pour que je te prévienne avant qu'ils ne se périment.</div>`
+      : `<div class="sx-empty">🎉 Rien d'urgent : aucun produit ne périme dans les 3 prochains jours.</div>`;
+  } else {
+    body = urgent.map((x, i) => {
+      const d = x.inf.diff;
+      const badge = d < 0 ? `<span class="expiry-badge expiry-expired">🔴 Périmé depuis ${-d} j</span>`
+        : d === 0 ? `<span class="expiry-badge expiry-today">🟠 Aujourd'hui</span>`
+        : `<span class="expiry-badge expiry-soon">🟡 J-${d}</span>`;
+      return `<div class="sx-prio-item">
+        <div class="sx-prio-name">${escHtml(x.it.emoji || '🍽️')} ${escHtml(x.it.name)} ${badge}</div>
+        <div class="sx-prio-actions">
+          <button class="sx-btn" onclick="sxConsume(${i},'eaten')">✅ Mangé</button>
+          <button class="sx-btn bad" onclick="sxConsume(${i},'thrown')">🗑️ Jeté</button>
+        </div></div>`;
+    }).join('');
+  }
+  el.innerHTML = `
+    <div class="sx-prio-head">
+      <div class="stats-section-title">⏰ À consommer en priorité</div>
+      ${urgent.length ? '<button class="sx-cta" onclick="sxCookUrgent()">🍳 Recettes avec ces produits</button>' : ''}
+    </div>${body}`;
+}
+
+function sxConsume(i, type) {
+  const item = (window._sxList || [])[i];
+  if (!item) return;
+  const idx = fridgeItems.indexOf(item);
+  if (idx < 0) return;
+  if ((item.qty || 1) > 1) { item.qty--; consumeExpiryDates(item, 1); }
+  else fridgeItems.splice(idx, 1);
+  saveFridge();
+  sxPushLog(type, item.name);
+  showToast(type === 'eaten' ? '✅ Bien joué, un produit de moins gaspillé !' : '🗑️ Noté, on fera mieux la prochaine fois', 'success');
+  renderStats();
+}
+
+function takeUrgentHint() {
+  const n = window._urgentNames || [];
+  window._urgentNames = null; // usage unique
+  return n.length ? 'PRIORITÉ ANTI-GASPI : utilise en priorité ces produits qui périment bientôt : ' + n.join(', ') + '.' : '';
+}
+
+function sxCookUrgent() {
+  window._urgentNames = (window._sxList || []).map(it => it.name);
+  window.showPage('recipes');
+  generateRecipes();
+}
+
+function sxBadges() {
+  const h = getJournalHistory(), streak = sxStreak(), st = sxFridgeState();
+  const eatenAll = sxGetLog().filter(e => e.t === 'eaten').length;
+  const meals = h.reduce((s, e) => s + (e.homeMeals || 0), 0);
+  const zero = h.slice(0, 7).filter(e => e.thrown + e.wasted === 0).length;
+  return [
+    { ico: '📝', name: 'Premier pas', desc: 'Remplis ton 1er journal', cur: h.length, goal: 1 },
+    { ico: '🔥', name: 'Série de 3', desc: '3 jours de journal d\'affilée', cur: streak, goal: 3 },
+    { ico: '🏆', name: 'Série de 7', desc: 'Une semaine complète', cur: streak, goal: 7 },
+    { ico: '♻️', name: 'Sauveur', desc: 'Mange 5 produits avant péremption', cur: eatenAll, goal: 5 },
+    { ico: '🧊', name: 'Frigo au vert', desc: 'Aucun produit périmé (3 produits datés min.)', cur: st.expired === 0 ? Math.min(st.dated, 3) : 0, goal: 3 },
+    { ico: '✨', name: 'Zéro déchet', desc: '3 jours sans gaspillage sur 7', cur: zero, goal: 3 },
+    { ico: '🍽️', name: 'Chef maison', desc: 'Cuisine 10 repas maison', cur: meals, goal: 10 },
+  ];
+}
+function renderStatsBadges() {
+  const el = document.getElementById('statsBadgesContent');
+  if (!el) return;
+  el.innerHTML = sxBadges().map(b => {
+    const done = b.cur >= b.goal, pct = Math.min(100, Math.round(b.cur / b.goal * 100));
+    return `<div class="sx-badge ${done ? 'done' : 'locked'}">
+      <div class="sx-badge-ico">${b.ico}</div>
+      <div class="sx-badge-name">${b.name}</div>
+      <div class="sx-badge-desc">${b.desc}</div>
+      <div class="sx-badge-bar"><div style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
 function renderStatsCards() {
+  renderStatsHero();
+  renderStatsPriority();
+  renderStatsBadges();
   const grid = document.getElementById('statsCardsGrid');
   if (!grid) return;
-  const unchecked = shoppingList.filter(i => !i.checked).length;
-  const favCount = (JSON.parse(localStorage.getItem(userKey('favorites')) || '[]')).length;
-  const recipeCount = (window._currentRecipes || []).length;
+  const h = getJournalHistory().slice(0, 7);
+  const sum = k => h.reduce((s, e) => s + (e[k] || 0), 0);
+  const waste = sum('thrown') + sum('wasted') + sxLogLast7('thrown');
+  const spent = sum('spent');
   const cards = [
-    { icon: '🧊', num: fridgeItems.length, label: 'Produits dans le frigo', color: 'var(--accent2)' },
-    { icon: '🛒', num: unchecked, label: 'Articles en courses', color: 'var(--accent3)' },
-    { icon: '⭐', num: favCount, label: 'Recettes favorites', color: '#f59e0b' },
-    { icon: '🍳', num: recipeCount, label: 'Recettes générées', color: 'var(--accent)' },
-    { icon: '🗑️', num: (() => { const h = getJournalHistory(); const w = h.slice(0,7).reduce((s,e)=>s+e.thrown+e.wasted,0); return w; })(), label: 'Gaspillé (7j)', color: '#f87171' },
+    { icon: '✅', num: sxLogLast7('eaten'), label: 'Produits sauvés', color: 'var(--accent)' },
+    { icon: '🗑️', num: waste, label: 'Gaspillés', color: waste > 0 ? 'var(--danger)' : 'var(--accent)' },
+    { icon: '🍽️', num: sum('homeMeals'), label: 'Repas maison', color: 'var(--accent2)' },
+    { icon: '💰', num: spent + ' €', label: 'Dépensé en courses', color: 'var(--accent3)' },
   ];
   grid.innerHTML = cards.map(c => `
     <div class="stat-card">
