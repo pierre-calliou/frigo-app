@@ -702,6 +702,17 @@
     .coming-soon p { color: var(--muted); max-width: 400px; line-height: 1.7; }
 
     /* TOAST */
+    /* PUB avant la 1ère génération de recettes du jour */
+    #adOverlay { display: none; position: fixed; inset: 0; z-index: 20000; background: rgba(0,0,0,0.92); align-items: center; justify-content: center; padding: 1rem; }
+    #adOverlay.show { display: flex; }
+    .ad-box { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 1.5rem; width: min(480px, 100%); text-align: center; }
+    .ad-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.1rem; margin-bottom: 0.4rem; }
+    .ad-status { color: var(--muted); font-size: 0.85rem; margin-bottom: 1rem; min-height: 1.2rem; }
+    .ad-status.ready { color: var(--accent); font-weight: 600; }
+    #adSlot { background: var(--surface2); border: 2px dashed var(--border); border-radius: 14px; min-height: 250px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 0.85rem; overflow: hidden; }
+    .ad-bar { height: 6px; background: var(--border); border-radius: 100px; margin-top: 1rem; overflow: hidden; }
+    .ad-bar > div { height: 100%; width: 0; background: var(--accent); transition: width 0.25s linear; }
+    .ad-count { margin-top: 0.6rem; font-size: 0.8rem; color: var(--muted); }
     .toast { position: fixed; bottom: 2rem; right: 2rem; z-index: 1000; background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 1rem 1.5rem; border-radius: 14px; font-size: 0.9rem; box-shadow: 0 20px 60px rgba(0,0,0,0.5); transform: translateY(100px); opacity: 0; transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1); max-width: 360px; }
     .toast.show { transform: translateY(0); opacity: 1; }
     .toast.success { border-color: rgba(74,222,128,0.4); }
@@ -763,6 +774,16 @@
       <button class="rl-btn rl-secondary" onclick="captureReceiptFrameNow()">📸 Capturer</button>
       <button class="rl-btn rl-primary" id="rlDone" onclick="finishReceiptLive()" disabled>✅ Terminer</button>
     </div>
+  </div>
+</div>
+
+<div id="adOverlay" role="dialog" aria-modal="true" aria-label="Publicité">
+  <div class="ad-box">
+    <div class="ad-title">📺 Une petite pub, le temps que le chef cuisine…</div>
+    <div class="ad-status" id="adStatus">Tes recettes sont en cours de génération.</div>
+    <div id="adSlot"><span>Espace publicitaire</span></div>
+    <div class="ad-bar"><div id="adBarFill"></div></div>
+    <div class="ad-count" id="adCount"></div>
   </div>
 </div>
 
@@ -2554,6 +2575,55 @@ function updateRecipeFridgeTags() {
     '</div>';
 }
 
+// ============================
+// PUB : 1ère génération de recettes de la journée
+// ============================
+const AD_DURATION_MS = 15000;   // durée de la pub (à adapter)
+function _adToday() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }); }
+function adWatchedToday() {
+  try { return localStorage.getItem(userKey('adWatchedDay')) === _adToday(); } catch (e) { return false; }
+}
+let _adTimer = null;
+// Lance la pub. Résout true quand elle est TERMINÉE (et seulement là, on la marque comme vue pour aujourd'hui).
+// Si la page est rechargée avant la fin, rien n'est marqué : la pub sera rejouée à la prochaine génération.
+function playAd() {
+  return new Promise(resolve => {
+    const ov = document.getElementById('adOverlay');
+    const st = document.getElementById('adStatus');
+    const bar = document.getElementById('adBarFill');
+    const cnt = document.getElementById('adCount');
+    st.className = 'ad-status';
+    st.textContent = 'Tes recettes sont en cours de génération.';
+    bar.style.width = '0%';
+    ov.classList.add('show');
+    // >>> Pour une vraie pub (AdSense, AdMob web, vidéo…), l'insérer dans #adSlot ici <<<
+    let elapsed = 0, last = Date.now();
+    clearInterval(_adTimer);
+    _adTimer = setInterval(() => {
+      const now = Date.now();
+      if (!document.hidden) elapsed += now - last;   // le temps ne compte que si l'onglet est visible
+      last = now;
+      const left = Math.max(0, Math.ceil((AD_DURATION_MS - elapsed) / 1000));
+      bar.style.width = Math.min(100, elapsed / AD_DURATION_MS * 100) + '%';
+      cnt.textContent = left > 0 ? 'Encore ' + left + ' s…' : '';
+      if (elapsed >= AD_DURATION_MS) {
+        clearInterval(_adTimer);
+        try { localStorage.setItem(userKey('adWatchedDay'), _adToday()); } catch (e) {}
+        resolve(true);
+      }
+    }, 250);
+  });
+}
+function adSetRecipesReady() {
+  const st = document.getElementById('adStatus');
+  st.className = 'ad-status ready';
+  st.textContent = '✅ Tes recettes sont prêtes, elles s\'afficheront à la fin de la pub.';
+}
+function closeAd() {
+  clearInterval(_adTimer);
+  document.getElementById('adOverlay').classList.remove('show');
+}
+
 async function generateRecipes() {
   if (!(await ensureCredits(_creditsInfo.costs.recipe))) return;
   // Frigo vide : générer quand même avec un message
@@ -2630,14 +2700,29 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
   ]
 }`;
 
+  // 1ère génération du jour : la pub démarre en même temps que la génération.
+  const adNeeded = !adWatchedToday();
+  const adPromise = adNeeded ? playAd() : Promise.resolve(true);
+
   try {
-    const data = await groqFetch({
-      provider: 'groq',
-      model: 'openai/gpt-oss-20b',
-      messages: [{ role: 'user', content: prompt }],
-      temperature: 0.7,
-      max_tokens: 8000
-    });
+    let data;
+    try {
+      data = await groqFetch({
+        provider: 'groq',
+        model: 'openai/gpt-oss-20b',
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.7,
+        max_tokens: 8000
+      });
+    } catch (genErr) {
+      if (adNeeded) closeAd();   // échec de génération : on arrête la pub (non comptée comme vue)
+      throw genErr;
+    }
+
+    // Les recettes sont prêtes : on attend la fin de la pub avant de les afficher / enregistrer.
+    if (adNeeded) adSetRecipesReady();
+    await adPromise;
+    closeAd();
 
     const text = data.choices[0].message.content.trim();
 
@@ -2675,6 +2760,7 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
     showToast(newRecipes.length + ' nouvelles recettes ajoutées !', 'success');
 
   } catch(e) {
+    closeAd();
     right.innerHTML = '<div class="recipes-placeholder"><div class="icon">❌</div><p>' + ((e && /crédit/i.test(e.message)) ? e.message : 'Erreur lors de la génération.<br/>Vérifie ta clé API Groq.') + '</p></div>';
     console.error(e);
   }
@@ -2791,6 +2877,66 @@ function addRecipeToShopping(index) {
   }
 }
 
+// Génère une version beaucoup plus détaillée des étapes d'une recette (remplace les étapes, sauvegardé)
+async function detailRecipe(index) {
+  const r = window._currentRecipes && window._currentRecipes[index];
+  if (!r || r.detailed) return;
+  if (!(await ensureCredits(_creditsInfo.costs.recipe))) return;
+
+  const btn = document.getElementById('btnDetailRecipe-' + index);
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Détail en cours...'; }
+
+  const ingList = (r.ingredients || []).map(i => (i.quantity ? i.quantity + ' ' : '') + i.name).join(', ');
+  const currentSteps = (r.steps || []).map((st, i) => (i + 1) + '. ' + st).join('\n');
+  const prompt = `Tu es un chef cuisinier pédagogue. Réécris la recette « ${r.name} » en version TRÈS détaillée, pour un débutant.
+Ingrédients (ne rajoute aucun ingrédient qui n'est pas dans cette liste, sauf eau, sel, poivre, huile) : ${ingList}.
+Étapes actuelles (à développer, sans changer la recette) :
+${currentSteps}
+
+Consignes :
+- Produis entre 12 et 18 étapes, chacune courte mais précise (1 à 3 phrases).
+- Commence par la préparation (mise en place : lavage, découpe, pesée, préchauffage du four avec la température).
+- Indique pour chaque étape quand c'est utile : les quantités exactes, la taille des découpes, la température/le feu, les durées, les signes visuels ou de texture pour savoir que c'est prêt, et les erreurs à éviter.
+- Termine par le dressage et la conservation éventuelle.
+IMPORTANT: Réponds UNIQUEMENT avec du JSON valide, sans texte avant ou après, sans trailing commas :
+{"steps": ["Étape 1...", "Étape 2..."]}`;
+
+  try {
+    const data = await groqFetch({
+      provider: 'groq',
+      model: 'openai/gpt-oss-20b',
+      messages: [{ role: 'user', content: prompt }],
+      temperature: 0.5,
+      max_tokens: 6000
+    });
+    let jsonStr = data.choices[0].message.content.trim()
+      .replace(/```json\s*/gi, '').replace(/```\s*/g, '');
+    const m = jsonStr.match(/\{[\s\S]*\}/);
+    if (!m) throw new Error('Format invalide');
+    let parsed;
+    try { parsed = JSON.parse(m[0].replace(/,\s*([}\]])/g, '$1')); }
+    catch (_) { throw new Error('JSON invalide — réessaie'); }
+    const steps = Array.isArray(parsed.steps)
+      ? parsed.steps.map(x => String(x).trim()).filter(Boolean) : [];
+    if (steps.length < Math.max(8, (r.steps || []).length)) throw new Error('Réponse trop courte — réessaie');
+
+    r.steps = steps;
+    r.detailed = true;
+    localStorage.setItem(userKey('savedRecipes'), JSON.stringify(window._currentRecipes));
+    syncToServer('recipes', window._currentRecipes);
+
+    // On ré-affiche le détail seulement si l'utilisateur est toujours dessus
+    const idx = window._currentRecipes.indexOf(r);
+    if (idx !== -1 && document.getElementById('btnDetailRecipe-' + idx)) showRecipeDetail(idx);
+    showToast('Recette détaillée : ' + steps.length + ' étapes !', 'success');
+  } catch (e) {
+    console.error(e);
+    showToast((e && /crédit/i.test(e.message)) ? e.message : 'Impossible de détailler la recette, réessaie.', 'error');
+    const b = document.getElementById('btnDetailRecipe-' + index);
+    if (b) { b.disabled = false; b.textContent = '🔍 Détailler la recette'; }
+  }
+}
+
 function showRecipeDetail(index) {
   const r = window._currentRecipes[index];
   const right = document.getElementById('recipesRight');
@@ -2801,6 +2947,9 @@ function showRecipeDetail(index) {
       <button class="btn-back" style="margin:0" onclick="displayRecipes(window._currentRecipes)">← Retour</button>
       ${missingCount > 0 ? `<button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;" onclick="addRecipeToShopping(${index})">🛒 Ajouter ${missingCount} manquant(s) à la liste</button>` : '<span style="color:var(--accent);font-size:0.9rem;align-self:center;">✅ Tout est dans ton frigo !</span>'}
       <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent2);" onclick="markRecipeMadeIA(${index})">🍽️ Recette réalisée</button>
+      ${r.detailed
+        ? '<span style="color:var(--accent3);font-size:0.9rem;align-self:center;">🔍 Recette détaillée</span>'
+        : `<button class="btn-scan" id="btnDetailRecipe-${index}" title="Génère des étapes beaucoup plus précises (${_creditsInfo.costs.recipe} crédits)" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent3);" onclick="detailRecipe(${index})">🔍 Détailler la recette</button>`}
     </div>
     <div class="recipe-detail show">
       <div class="recipe-detail-header">
