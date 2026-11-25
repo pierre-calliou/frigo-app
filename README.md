@@ -115,7 +115,5 @@ L'app détecte automatiquement `localhost` et utilise `http://localhost:5000`.
 | 4 | 📊 Statistiques | ✅ Terminé |
 | 5 | ⚙️ Réglages | ✅ Terminé |
 
-soutenez le groupe de terminal de NSI du lycée !!!!!
-
 
 Merci arthur !
