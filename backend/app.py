@@ -58,8 +58,18 @@ _ALLOWED_ORIGINS = [o.strip() for o in _ALLOWED_ORIGINS if o.strip()]
 if not _ALLOWED_ORIGINS:
     # Fallback développement local uniquement
     _ALLOWED_ORIGINS = ["http://localhost:3000", "http://localhost:5000"]
-# Pas de cookies : l'authentification passe par l'en-tête Authorization, donc pas de credentials.
-CORS(app, origins=_ALLOWED_ORIGINS, supports_credentials=False)
+# Pas de cookies : l'authentification passe par l'en-tête Authorization, donc pas de credentials. Début pour morpion
+CORS(app, resources={
+    r"/api/groq": {
+        "origins": _ALLOWED_ORIGINS + ["null"],
+        "allow_headers": ["Content-Type", "Authorization"],
+        "methods": ["POST", "OPTIONS"]
+    },
+    r"/api/*": {
+        "origins": _ALLOWED_ORIGINS
+    }
+}, supports_credentials=False)
+# Fin Ancien : CORS(app, origins=_ALLOWED_ORIGINS, supports_credentials=False)
 
 # ─────────────────────────────────────────────
 #  RATE LIMITING — protège les endpoints sensibles du brute force
