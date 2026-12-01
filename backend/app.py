@@ -207,6 +207,11 @@ def db_write(statements, retries=1):
 #  INIT DB
 # ─────────────────────────────────────────────
 
+# Partage de recette par code
+SHARE_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"   # sans I, L, O, 0, 1 (évite les confusions à la lecture)
+SHARE_CODE_LEN = 8
+SHARE_TTL_DAYS = 90   # durée de validité d'un code (minimisation des données)
+
 def init_db():
     conn = get_db()
     cur = conn.cursor()
@@ -246,6 +251,15 @@ def init_db():
             user_agent TEXT, created_at TEXT
         )
     """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS shared_recipes (
+            code TEXT PRIMARY KEY, author TEXT NOT NULL, recipe TEXT NOT NULL,
+            recipe_hash TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS shared_recipes_author_idx ON shared_recipes (author, recipe_hash)")
+    cur.execute("ALTER TABLE shared_recipes ENABLE ROW LEVEL SECURITY")   # API publique Supabase : aucun accès
+    cur.execute("DELETE FROM shared_recipes WHERE expires_at < %s", (datetime.now(timezone.utc).isoformat(),))
     # Migration : ajouter email si la table existait avant cette colonne
     cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT")
     cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN DEFAULT FALSE")
@@ -1043,6 +1057,7 @@ def delete_account():
                 cur.execute("UPDATE community_recipes SET comments = %s, likes = %s WHERE id = %s",
                     (json.dumps(new_comments), json.dumps(new_likes), r["id"]))
         cur.execute("DELETE FROM user_data WHERE username = %s", (username,))
+        cur.execute("DELETE FROM shared_recipes WHERE author = %s", (username,))
         # Dissocie les preuves de consentement cookies du compte (la preuve anonyme est conservée)
         cur.execute("UPDATE cookie_consents SET username = NULL WHERE username = %s", (username,))
         cur.execute("DELETE FROM sessions WHERE username = %s", (username,))
@@ -1257,6 +1272,124 @@ def moderate_content(text, content_type="recette"):
 # ─────────────────────────────────────────────
 #  COMMUNAUTÉ
 # ─────────────────────────────────────────────
+
+# ─────────────────────────────────────────────
+#  PARTAGE DE RECETTE PAR CODE
+#  POST /api/share  (connecté)  -> crée (ou réutilise) un code pour une recette
+#  GET  /api/share/<code>       -> lit la recette (public : le code, long et aléatoire, fait office de secret)
+# ─────────────────────────────────────────────
+_SHARE_CODE_RE = re.compile(r"^[A-Z0-9]{8}$")
+
+def _share_clean_recipe(raw):
+    """Reconstruit une recette propre depuis l'entrée du client : champs autorisés uniquement, tailles bornées."""
+    if not isinstance(raw, dict):
+        return None
+    def txt(v, n):
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            v = str(v)
+        return _clean_name(v if isinstance(v, str) else "")[:n]
+    name = txt(raw.get("name"), 200)
+    if not name:
+        return None
+    ings = []
+    raw_ings = raw.get("ingredients")
+    if isinstance(raw_ings, list):
+        for it in raw_ings[:60]:
+            if isinstance(it, str):
+                n, q = txt(it, 120), ""
+            elif isinstance(it, dict):
+                n, q = txt(it.get("name"), 120), txt(it.get("quantity"), 60)
+            else:
+                continue
+            if n:
+                ings.append({"name": n, "quantity": q})
+    steps = []
+    raw_steps = raw.get("steps")
+    if isinstance(raw_steps, list):
+        for st in raw_steps[:40]:
+            s = txt(st, 1000)
+            if s:
+                steps.append(s)
+    return {
+        "name": name,
+        "emoji": txt(raw.get("emoji"), 8) or "🍳",
+        "description": txt(raw.get("description"), 2000),
+        "time": txt(raw.get("time"), 40),
+        "difficulty": txt(raw.get("difficulty"), 40),
+        "category": txt(raw.get("category"), 40),
+        "ingredients": ings,
+        "steps": steps,
+    }
+
+@app.route("/api/share", methods=["POST"])
+@limiter.limit("20 per hour")
+def create_share():
+    user = get_user_by_token(_bearer_token())
+    if not user:
+        return jsonify({"success": False, "error": "Non connecté"}), 401
+    body = request.get_json(silent=True)
+    recipe = _share_clean_recipe(body.get("recipe") if isinstance(body, dict) else None)
+    if recipe is None:
+        return jsonify({"success": False, "error": "Recette invalide"}), 400
+    text = recipe["name"] + " " + recipe["description"] + " " + " ".join(recipe["steps"])
+    ok_mod, reason_mod = moderate_content(text, "recette")
+    if not ok_mod:
+        return jsonify({"success": False, "error": "Recette refusée par la modération : " + (reason_mod or "contenu inapproprié")}), 400
+    recipe_json = json.dumps(recipe, ensure_ascii=False)
+    rhash = hashlib.sha256(json.dumps(recipe, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    now = datetime.now(timezone.utc)
+    expires = (now + timedelta(days=SHARE_TTL_DAYS)).isoformat()
+    try:
+        conn = get_db(); cur = conn.cursor()
+        # Même recette déjà partagée par cet utilisateur et encore valide : on garde le même code (et on le prolonge)
+        cur.execute("SELECT code FROM shared_recipes WHERE author = %s AND recipe_hash = %s AND expires_at > %s LIMIT 1",
+                    (user["username"], rhash, now.isoformat()))
+        row = cur.fetchone()
+        if row:
+            code = row[0]
+            cur.execute("UPDATE shared_recipes SET expires_at = %s WHERE code = %s", (expires, code))
+        else:
+            code = None
+            for _ in range(5):
+                candidate = "".join(secrets.choice(SHARE_CODE_ALPHABET) for _ in range(SHARE_CODE_LEN))
+                cur.execute("SELECT 1 FROM shared_recipes WHERE code = %s", (candidate,))
+                if not cur.fetchone():
+                    code = candidate
+                    break
+            if not code:
+                raise RuntimeError("impossible de générer un code unique")
+            cur.execute(
+                "INSERT INTO shared_recipes (code, author, recipe, recipe_hash, created_at, expires_at) VALUES (%s,%s,%s,%s,%s,%s)",
+                (code, user["username"], recipe_json, rhash, now.isoformat(), expires))
+        cur.execute("DELETE FROM shared_recipes WHERE expires_at < %s", (now.isoformat(),))   # purge des codes expirés
+        conn.commit(); cur.close(); conn.close()
+    except Exception as e:
+        print(f"share create error: {e}")
+        return jsonify({"success": False, "error": "Erreur serveur, réessaie"}), 500
+    return jsonify({"success": True, "code": code, "expires_days": SHARE_TTL_DAYS})
+
+@app.route("/api/share/<code>", methods=["GET"])
+@limiter.limit("30 per minute")
+def get_share(code):
+    code = re.sub(r"[\s-]", "", (code or "")).upper()
+    if not _SHARE_CODE_RE.match(code):
+        return jsonify({"success": False, "error": "Code invalide"}), 400
+    try:
+        conn = get_db(); cur = conn.cursor()
+        cur.execute("SELECT recipe, expires_at FROM shared_recipes WHERE code = %s", (code,))
+        row = cur.fetchone()
+        cur.close(); conn.close()
+    except Exception as e:
+        print(f"share read error: {e}")
+        return jsonify({"success": False, "error": "Erreur serveur, réessaie"}), 500
+    if not row or row[1] < datetime.now(timezone.utc).isoformat():
+        return jsonify({"success": False, "error": "Code introuvable ou expiré"}), 404
+    try:
+        recipe = json.loads(row[0])
+    except Exception:
+        return jsonify({"success": False, "error": "Recette illisible"}), 500
+    return jsonify({"success": True, "recipe": recipe})
+
 
 @app.route("/api/community", methods=["GET"])
 @limiter.limit("60 per minute")
