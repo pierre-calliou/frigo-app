@@ -655,6 +655,14 @@
     .share-field input, .share-field textarea { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 0.65rem 1rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.875rem; outline: none; transition: border 0.2s; resize: vertical; }
     .share-field input:focus, .share-field textarea:focus { border-color: var(--accent); }
     .share-modal-actions { display: flex; gap: 0.75rem; margin-top: 1.25rem; }
+    .sc-code { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 2rem; letter-spacing: 0.18em; text-align: center; background: var(--surface2); border: 1px dashed var(--accent); border-radius: 14px; padding: 1rem; margin: 1rem 0; user-select: all; }
+    .sc-btn-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+    .sc-btn-row button { flex: 1; min-width: 130px; }
+    .sc-hint { color: var(--muted); font-size: 0.8rem; margin-top: 0.9rem; line-height: 1.5; }
+    .sc-input { text-transform: uppercase; letter-spacing: 0.15em; text-align: center; font-size: 1.2rem; }
+    .sc-preview { background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; padding: 1rem; margin: 1rem 0; max-height: 40vh; overflow-y: auto; }
+    .sc-preview-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.05rem; margin-bottom: 0.3rem; }
+    .sc-preview ul, .sc-preview ol { margin: 0.4rem 0 0.4rem 1.2rem; font-size: 0.85rem; line-height: 1.5; }
 
     .settings-layout { max-width: 700px; margin: 0 auto; padding: 2.5rem 2rem; display: flex; flex-direction: column; gap: 1.5rem; }
     .settings-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 1.75rem; }
@@ -1071,6 +1079,7 @@
       </div>
 
       <button class="btn-generate" id="btnGenerate" onclick="generateRecipes()">✨ Générer des recettes</button>
+      <button class="btn-secondary" style="width:100%;margin-top:0.6rem;padding:0.7rem 1rem;border-radius:12px;" onclick="openImportCode()">🔑 J'ai un code de recette</button>
     </div>
 
     <!-- DROITE : résultats -->
@@ -1191,6 +1200,13 @@
 </div>
 
 <!-- Modal partage manuel -->
+<div class="share-modal-overlay" id="scOverlay" onclick="if(event.target===this)closeShareCode()">
+  <div class="share-modal" role="dialog" aria-modal="true" aria-labelledby="scTitle">
+    <h3 id="scTitle"></h3>
+    <div id="scBody"></div>
+  </div>
+</div>
+
 <div class="share-modal-overlay" id="shareModalOverlay">
   <div class="share-modal">
     <h3>📤 Partager une recette</h3>
@@ -2723,6 +2739,7 @@ function recipeCardHtml(r, i) {
         <div class="recipe-emoji" style="cursor:pointer" onclick="showRecipeDetail(${i})">${escHtml(r.emoji)}</div>
         <div style="display:flex;gap:0.4rem;align-items:center;">
           <button title="Ajouter aux favoris" onclick="toggleIAFavorite(${i},this)" id="favbtn-${i}" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.85rem;padding:0.2rem 0.55rem;border-radius:6px;transition:all 0.2s;">⭐</button>
+          <button title="Partager cette recette avec un code (WhatsApp, SMS…)" onclick="event.stopPropagation();shareRecipeCode(${i})" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:6px;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">📤 Partager</button>
           <button title="Partager dans la communauté" onclick="shareRecipeToCommunity(${i})" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:6px;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent2)';this.style.color='var(--accent2)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">🌍</button>
           <button title="Recette réalisée — retire les ingrédients du frigo" onclick="event.stopPropagation();markRecipeMadeIA(${i})" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:6px;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">✅</button>
           <button onclick="deleteRecipe(${i})" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:1rem;padding:0.2rem 0.4rem;border-radius:6px;transition:color 0.2s;" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--muted)'">✕</button>
@@ -2874,6 +2891,7 @@ function showRecipeDetail(index) {
       <button class="btn-back" style="margin:0" onclick="displayRecipes(window._currentRecipes)">← Retour</button>
       ${missingCount > 0 ? `<button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;" onclick="addRecipeToShopping(${index})">🛒 Ajouter ${missingCount} manquant(s) à la liste</button>` : '<span style="color:var(--accent);font-size:0.9rem;align-self:center;">✅ Tout est dans ton frigo !</span>'}
       <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent2);" onclick="markRecipeMadeIA(${index})">🍽️ Recette réalisée</button>
+      <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent3);" onclick="shareRecipeCode(${index})">📤 Partager</button>
       ${r.detailed
         ? '<span style="color:var(--accent3);font-size:0.9rem;align-self:center;">🔍 Recette détaillée</span>'
         : `<button class="btn-scan" id="btnDetailRecipe-${index}" title="Génère des étapes beaucoup plus précises (${_creditsInfo.costs.recipe} crédits)" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent3);" onclick="detailRecipe(${index})">🔍 Détailler la recette</button>`}
@@ -4998,11 +5016,206 @@ function dismissInstallBanner() {
 
 window.addEventListener('appinstalled', dismissInstallBanner);
 
+// ============================
+// PARTAGE DE RECETTE PAR CODE
+// ============================
+const SC_BASE = ((location.origin && location.origin !== 'null') ? location.origin : 'https://revivefood.vercel.app') + '/';
+let _scBusy = false;
+
+function scFormat(code) { return code.slice(0, 4) + '-' + code.slice(4); }
+function scNormalize(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+// Accepte un code (avec ou sans tiret) ou un lien complet ".../?code=XXXX-XXXX"
+function scExtract(v) {
+  const m = String(v || '').match(/[?&]code=([A-Za-z0-9-]+)/);
+  return scNormalize(m ? m[1] : v);
+}
+function scPayload(s) {
+  return {
+    title: 'Recette ReviveFood : ' + s.name,
+    text: (s.emoji || '🍳') + ' ' + s.name + ' — ouvre la recette avec le code ' + scFormat(s.code) + ' sur ReviveFood :',
+    url: SC_BASE + '?code=' + s.code
+  };
+}
+
+async function shareRecipeCode(index) {
+  const r = window._currentRecipes && window._currentRecipes[index];
+  if (!r || _scBusy) return;
+  const token = localStorage.getItem('auth_token');
+  if (!token || token === 'guest') { showToast('Connecte-toi pour partager une recette avec un code', 'error'); return; }
+  _scBusy = true;
+  try {
+    const res = await fetch(API_URL + '/api/share', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipe: r })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success || !/^[A-Z0-9]{8}$/.test(data.code || '')) {
+      showToast(data.error || 'Impossible de créer le code, réessaie', 'error');
+      return;
+    }
+    const s = { code: data.code, name: String(r.name || 'Recette'), emoji: r.emoji || '🍳', days: data.expires_days || 90 };
+    window._scLast = s;
+    // Feuille de partage du téléphone (WhatsApp, SMS, Messenger…) quand elle est disponible
+    if (navigator.share) {
+      try { await navigator.share(scPayload(s)); return; }
+      catch (err) {
+        if (err && err.name === 'AbortError') { showToast('Ton code : ' + scFormat(s.code), 'success'); return; }
+        // sinon (ex. navigateur qui refuse après l'appel réseau) : on affiche la fenêtre avec un bouton de partage
+      }
+    }
+    openShareCodeModal(s);
+  } catch (e) {
+    showToast('Erreur réseau', 'error');
+  } finally {
+    _scBusy = false;
+  }
+}
+
+function openShareCodeModal(s) {
+  document.getElementById('scTitle').textContent = '📤 Partager « ' + s.name + ' »';
+  document.getElementById('scBody').innerHTML = `
+    <div class="section-sub">Envoie ce code ou ce lien : la personne retrouvera la recette dans ReviveFood.</div>
+    <div class="sc-code">${escHtml(scFormat(s.code))}</div>
+    <div class="sc-btn-row">
+      ${navigator.share ? '<button class="btn-primary" onclick="scNativeShare()">📤 Partager…</button>' : ''}
+      <button class="btn-secondary" onclick="scWhatsapp()">💬 WhatsApp</button>
+      <button class="btn-secondary" onclick="scCopy('code')">📋 Copier le code</button>
+      <button class="btn-secondary" onclick="scCopy('link')">🔗 Copier le lien</button>
+    </div>
+    <div class="sc-hint">Le code reste valable ${Number(s.days) || 90} jours. Toute personne qui possède le code peut voir cette recette.</div>
+    <div class="share-modal-actions"><button class="btn-secondary" style="flex:1" onclick="closeShareCode()">Fermer</button></div>`;
+  document.getElementById('scOverlay').classList.add('open');
+}
+
+function scNativeShare() {
+  if (window._scLast && navigator.share) navigator.share(scPayload(window._scLast)).catch(() => {});
+}
+function scWhatsapp() {
+  if (!window._scLast) return;
+  const p = scPayload(window._scLast);
+  window.open('https://wa.me/?text=' + encodeURIComponent(p.text + ' ' + p.url), '_blank', 'noopener');
+}
+async function scCopy(kind) {
+  const s = window._scLast; if (!s) return;
+  const txt = kind === 'link' ? SC_BASE + '?code=' + s.code : scFormat(s.code);
+  try {
+    await navigator.clipboard.writeText(txt);
+    showToast(kind === 'link' ? 'Lien copié !' : 'Code copié !', 'success');
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); showToast('Copié !', 'success'); }
+    catch (_) { showToast('Copie impossible — note le code : ' + txt, 'error'); }
+    ta.remove();
+  }
+}
+function closeShareCode() { document.getElementById('scOverlay').classList.remove('open'); }
+
+// ── Recevoir : entrer un code ──
+function openImportCode(prefill) {
+  document.getElementById('scTitle').textContent = '🔑 Entrer un code de recette';
+  document.getElementById('scBody').innerHTML = `
+    <div class="section-sub">Colle le code que tu as reçu (ex : K7MQ-4XPD).</div>
+    <div class="share-field"><input type="text" id="scInput" class="sc-input" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" onkeydown="if(event.key==='Enter')scLookup()" /></div>
+    <div class="share-modal-actions">
+      <button class="btn-primary" id="scLookupBtn" onclick="scLookup()" style="flex:1">🔍 Voir la recette</button>
+      <button class="btn-secondary" onclick="closeShareCode()" style="flex:1">Annuler</button>
+    </div>`;
+  document.getElementById('scOverlay').classList.add('open');
+  const inp = document.getElementById('scInput');
+  if (prefill) { inp.value = scFormat(prefill); scLookup(); }
+  else setTimeout(() => inp.focus(), 50);
+}
+
+async function scLookup() {
+  const code = scExtract(document.getElementById('scInput').value);
+  if (code.length !== 8) { showToast('Un code contient 8 caractères', 'error'); return; }
+  const btn = document.getElementById('scLookupBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Recherche…'; }
+  try {
+    const res = await fetch(API_URL + '/api/share/' + encodeURIComponent(code));
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success || !data.recipe) {
+      showToast(res.status === 404 ? 'Code introuvable ou expiré' : (data.error || 'Erreur, réessaie'), 'error');
+      if (btn) { btn.disabled = false; btn.textContent = '🔍 Voir la recette'; }
+      return;
+    }
+    scShowPreview(data.recipe);
+  } catch (e) {
+    showToast('Erreur réseau', 'error');
+    if (btn) { btn.disabled = false; btn.textContent = '🔍 Voir la recette'; }
+  }
+}
+
+function scShowPreview(r) {
+  window._scImport = r;
+  const ings = (r.ingredients || []).map(i => '<li>' + escHtml((i.quantity ? i.quantity + ' ' : '') + i.name) + '</li>').join('');
+  const steps = (r.steps || []).map(s => '<li>' + escHtml(s) + '</li>').join('');
+  document.getElementById('scTitle').textContent = '🎁 Recette reçue';
+  document.getElementById('scBody').innerHTML = `
+    <div class="sc-preview">
+      <div class="sc-preview-title">${escHtml(r.emoji || '🍳')} ${escHtml(r.name)}</div>
+      <div class="section-sub" style="margin-bottom:0.4rem">${escHtml(r.description || '')}</div>
+      ${(r.time || r.difficulty) ? '<div class="section-sub">' + (r.time ? '⏱ ' + escHtml(r.time) : '') + (r.time && r.difficulty ? ' · ' : '') + (r.difficulty ? '📊 ' + escHtml(r.difficulty) : '') + '</div>' : ''}
+      ${ings ? '<strong style="font-size:0.85rem">Ingrédients</strong><ul>' + ings + '</ul>' : ''}
+      ${steps ? '<strong style="font-size:0.85rem">Étapes</strong><ol>' + steps + '</ol>' : ''}
+    </div>
+    <div class="share-modal-actions">
+      <button class="btn-primary" onclick="scImportRecipe()" style="flex:1">➕ Ajouter à mes recettes</button>
+      <button class="btn-secondary" onclick="closeShareCode()" style="flex:1">Fermer</button>
+    </div>`;
+}
+
+function scImportRecipe() {
+  const r0 = window._scImport; if (!r0) return;
+  const fridgeNames = fridgeItems.map(i => String(i.name || '').toLowerCase().trim()).filter(Boolean);
+  const recipe = {
+    name: r0.name,
+    emoji: r0.emoji || '🍳',
+    description: r0.description || '',
+    time: r0.time || '',
+    difficulty: r0.difficulty || '',
+    category: r0.category || 'Autre',
+    ingredients: (r0.ingredients || []).map(i => {
+      const n = String(i.name || '').toLowerCase().trim();
+      return { name: i.name, quantity: i.quantity || '', have: !!n && fridgeNames.some(f => f.includes(n) || n.includes(f)) };
+    }),
+    steps: r0.steps || []
+  };
+  const existing = window._currentRecipes || [];
+  if (existing.some(e => e.name === recipe.name)) {
+    showToast('Cette recette est déjà dans tes recettes', 'success');
+    closeShareCode();
+    return;
+  }
+  const merged = [recipe, ...existing];
+  window._currentRecipes = merged;
+  localStorage.setItem(userKey('savedRecipes'), JSON.stringify(merged));
+  syncToServer('recipes', merged);
+  closeShareCode();
+  showPage('recipes');
+  displayRecipes(merged);
+  showToast('✅ Recette ajoutée à tes recettes !', 'success');
+}
+
 // INIT
 renderFridge();
 updateShoppingBadge();
 buildMobileMenu();
 loadFromServer();
+
+// Lien reçu (…/?code=XXXX-XXXX) : ouvre directement la recette partagée
+(function scHandleUrlCode() {
+  try {
+    const raw = new URLSearchParams(location.search).get('code');
+    if (!raw) return;
+    const code = scNormalize(raw);
+    history.replaceState(null, '', location.pathname);   // nettoie l'adresse
+    if (code.length === 8) { showPage('recipes'); openImportCode(code); }
+  } catch (e) {}
+})();
 
 // ============================
 // THÈME CLAIR / SOMBRE — enregistré dans la base de données (compte), jamais en local
