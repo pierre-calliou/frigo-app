@@ -62,7 +62,7 @@ if not _ALLOWED_ORIGINS:
 CORS(app, resources={
     r"/api/groq": {
         "origins": _ALLOWED_ORIGINS + ["null"],
-        "allow_headers": ["Content-Type", "Authorization"],
+        "allow_headers": ["Content-Type", "Authorization", "X-Device-Id"],
         "methods": ["POST", "OPTIONS"]
     },
     r"/api/*": {
@@ -529,7 +529,8 @@ RESEND_COOLDOWN = timedelta(seconds=60)   # délai minimal entre deux envois de 
 # ─────────────────────────────────────────────
 #  CRÉDITS IA
 #  Comptes : 100 crédits à l'ouverture, +10 par jour (plafonné à 100).
-#  Invités : 50 crédits liés à leur adresse IP (hashée), plafond 50.
+#  Invités : 50 crédits liés à leur APPAREIL (identifiant aléatoire hashé), plafond 50,
+#            avec un plafond global par adresse IP (hashée) pour limiter les abus.
 #  Coûts : chat IA 1 · ticket de caisse 1 · génération de recettes 5.
 # ─────────────────────────────────────────────
 # --- CREDITS CORE START ---
@@ -544,6 +545,7 @@ CREDITS_USER_MAX = _env_int("CREDITS_USER_MAX", 100)
 CREDITS_GUEST_START = _env_int("CREDITS_GUEST_START", 50)
 CREDITS_GUEST_MAX = _env_int("CREDITS_GUEST_MAX", 50)
 CREDITS_DAILY = _env_int("CREDITS_DAILY", 10)
+GUEST_DEVICES_PER_IP = max(1, _env_int("GUEST_DEVICES_PER_IP", 5))   # nb d'appareils invités « normaux » derrière une même IP (foyer, classe...)
 COST_CHAT = _env_int("CREDIT_COST_CHAT", 1)
 COST_RECIPE = _env_int("CREDIT_COST_RECIPE", 5)
 COST_RECEIPT = _env_int("CREDIT_COST_RECEIPT", 1)
@@ -554,8 +556,12 @@ except Exception:
     _CREDITS_TZ = timezone.utc
 import ipaddress as _ipaddress
 
+def _guest_hmac(label, value):
+    secret = (os.environ.get("EMAIL_CODE_SECRET") or os.environ.get("DB_PASSWORD") or "dev").encode()
+    return hmac.new(secret, (label + ":" + value).encode(), hashlib.sha256).hexdigest()[:32]
+
 def _guest_ip_key():
-    """Clé anonyme d'un invité = hash (HMAC) de son adresse IP. En IPv6, on prend le préfixe /64
+    """Clé anonyme d'une adresse IP = hash (HMAC). En IPv6, on prend le préfixe /64
     (les 64 derniers bits changent à chaque « adresse temporaire » du téléphone/PC)."""
     ip = _client_ip()
     try:
@@ -564,10 +570,19 @@ def _guest_ip_key():
             ip = str(_ipaddress.ip_network(f"{ip}/64", strict=False).network_address)
     except Exception:
         pass
-    secret = (os.environ.get("EMAIL_CODE_SECRET") or os.environ.get("DB_PASSWORD") or "dev").encode()
-    return hmac.new(secret, ("ip:" + ip).encode(), hashlib.sha256).hexdigest()[:32]
+    return _guest_hmac("ip", ip)
 
-def _credits_apply(owner, start, cap, cost=0, refund=False):
+_DEVICE_ID_RE = re.compile(r"^[A-Za-z0-9-]{16,64}$")
+
+def _guest_device_key():
+    """Clé anonyme d'un appareil = hash (HMAC) de l'identifiant aléatoire que le navigateur envoie
+    dans X-Device-Id. Renvoie None si l'en-tête est absent ou invalide (on retombe alors sur l'IP)."""
+    raw = (request.headers.get("X-Device-Id") or "").strip()
+    if not _DEVICE_ID_RE.match(raw):
+        return None
+    return _guest_hmac("dev", raw)
+
+def _credits_apply(owner, start, cap, cost=0, refund=False, daily=None):
     """Une seule transaction (ligne verrouillée) : crée le portefeuille si besoin, applique la recharge
     quotidienne (+CREDITS_DAILY par jour écoulé, jusqu'au plafond), puis débite / rembourse.
     Retourne (ok, solde, erreur) avec erreur dans {None, "db"}."""
@@ -584,7 +599,7 @@ def _credits_apply(owner, start, cap, cost=0, refund=False):
         except Exception:
             days = 0
         if days > 0:
-            bal = max(bal, min(cap, bal + CREDITS_DAILY * days))
+            bal = max(bal, min(cap, bal + (CREDITS_DAILY if daily is None else daily) * days))
         ok = True
         if refund:
             bal = max(bal, min(cap, bal + cost))
@@ -607,11 +622,23 @@ def _credits_apply(owner, start, cap, cost=0, refund=False):
 # --- CREDITS CORE END ---
 
 def _credit_owner():
-    """(owner, solde_initial, plafond, est_invité). Compte connecté = son identifiant ; invité = son adresse IP (hashée)."""
+    """(owner, solde_initial, plafond, est_invité). Compte connecté = son identifiant ;
+    invité = son appareil (identifiant aléatoire hashé), ou son adresse IP (hashée) si l'appareil est inconnu."""
     user = get_user_by_token(_bearer_token())
     if user:
         return ("u:" + user["username"], CREDITS_USER_START, CREDITS_USER_MAX, False)
+    dev = _guest_device_key()
+    if dev:
+        return ("gd:" + dev, CREDITS_GUEST_START, CREDITS_GUEST_MAX, True)
     return ("g:" + _guest_ip_key(), CREDITS_GUEST_START, CREDITS_GUEST_MAX, True)
+
+def _ip_ceiling():
+    """Plafond global par IP pour les invités identifiés par appareil : empêche de relancer les crédits
+    à l'infini en vidant le stockage du navigateur. (owner, solde_initial, plafond, recharge_quotidienne) ou None."""
+    if not _guest_device_key():
+        return None
+    return ("gi:" + _guest_ip_key(), CREDITS_GUEST_START * GUEST_DEVICES_PER_IP,
+            CREDITS_GUEST_MAX * GUEST_DEVICES_PER_IP, CREDITS_DAILY * GUEST_DEVICES_PER_IP)
 
 def _credits_error(err):
     return jsonify({"success": False, "error": "Crédits indisponibles, réessaie dans un instant"}), 503
@@ -619,19 +646,38 @@ def _credits_error(err):
 def _run_with_credits(cost, core):
     """Débite `cost` crédits, exécute la requête IA, et rembourse si elle échoue."""
     owner, start, cap, _ = _credit_owner()
+    ceil = _ip_ceiling()
     ok, bal, err = _credits_apply(owner, start, cap, cost=cost)
     if err:
         return _credits_error(err)
+    if ok and ceil:
+        # Plafond par IP : si l'IP a épuisé son quota global, on annule le débit de l'appareil.
+        ok_ip, bal_ip, err_ip = _credits_apply(ceil[0], ceil[1], ceil[2], cost=cost, daily=ceil[3])
+        if err_ip:
+            _credits_apply(owner, start, cap, cost=cost, refund=True)
+            return _credits_error(err_ip)
+        if not ok_ip:
+            _credits_apply(owner, start, cap, cost=cost, refund=True)
+            return jsonify({"success": False, "insufficient_credits": True, "credits": 0, "cost": cost,
+                            "error": "Trop d'invités utilisent cette connexion aujourd'hui. Crée un compte gratuit pour avoir tes propres crédits."}), 402
+        bal = min(bal, bal_ip)
+
+    def _refund():
+        _, b, _ = _credits_apply(owner, start, cap, cost=cost, refund=True)
+        if ceil:
+            _credits_apply(ceil[0], ceil[1], ceil[2], cost=cost, refund=True, daily=ceil[3])
+        return b
+
     if not ok:
         return jsonify({"success": False, "insufficient_credits": True, "credits": bal, "cost": cost,
                         "error": f"Crédits insuffisants ({bal} restants, {cost} nécessaires). Tu gagnes {CREDITS_DAILY} crédits par jour."}), 402
     try:
         resp = make_response(core())
     except Exception:
-        _credits_apply(owner, start, cap, cost=cost, refund=True)
+        _refund()
         raise
     if resp.status_code >= 400:
-        _, bal, _ = _credits_apply(owner, start, cap, cost=cost, refund=True)
+        bal = _refund()
     if resp.is_json:
         data = resp.get_json(silent=True)
         if isinstance(data, dict):
@@ -646,6 +692,11 @@ def get_credits():
     ok, bal, err = _credits_apply(owner, start, cap)
     if err:
         return _credits_error(err)
+    ceil = _ip_ceiling()
+    if ceil:
+        _, bal_ip, err_ip = _credits_apply(ceil[0], ceil[1], ceil[2], daily=ceil[3])
+        if not err_ip:
+            bal = min(bal, bal_ip)
     return jsonify({"success": True, "credits": bal, "max": cap, "daily": CREDITS_DAILY, "is_guest": is_guest,
                     "costs": {"chat": COST_CHAT, "recipe": COST_RECIPE, "receipt": COST_RECEIPT}})
 
