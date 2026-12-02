@@ -1389,6 +1389,39 @@ const API_URL = (location.hostname === 'localhost' || location.hostname === '127
   ? 'http://localhost:5000'
   : 'https://frigo-backend-t62s.onrender.com';
 
+// Identifiant d'appareil (aléatoire, anonyme) : sert uniquement à compter les crédits des invités par appareil.
+function getDeviceId() {
+  try {
+    let id = localStorage.getItem('device_id');
+    if (!id || !/^[A-Za-z0-9-]{16,64}$/.test(id)) {
+      id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+        : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem('device_id', id);
+    }
+    return id;
+  } catch (e) { return ''; }
+}
+// Ajoute X-Device-Id aux seules requêtes qui touchent aux crédits.
+(function () {
+  const _origFetch = window.fetch.bind(window);
+  const CREDIT_PATHS = ['/api/credits', '/api/scan-receipt', '/api/groq', '/api/scan/image'];
+  window.fetch = function (input, init) {
+    try {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (url.startsWith(API_URL) && CREDIT_PATHS.some(p => url.startsWith(API_URL + p))) {
+        const id = getDeviceId();
+        if (id) {
+          init = init || {};
+          const h = new Headers(init.headers || (typeof input !== 'string' && input.headers) || {});
+          h.set('X-Device-Id', id);
+          init.headers = h;
+        }
+      }
+    } catch (e) { /* on n'empêche jamais la requête de partir */ }
+    return _origFetch(input, init);
+  };
+})();
+
 // ============================
 // NAVIGATION
 // ============================
@@ -5282,7 +5315,7 @@ function updateCreditsUI(n, info) {
     '<li>🍳 Génération de recettes : ' + c.recipe + ' crédits</li>';
   const sub = document.getElementById('creditsSettingsSub');
   if (sub) sub.textContent = _creditsInfo.is_guest
-    ? 'Mode invité : crédits liés à ta connexion internet. Crée un compte pour obtenir plus de crédits'
+    ? 'Mode invité : crédits liés à cet appareil. Crée un compte pour obtenir plus de crédits'
     : 'Tes crédits se rechargent automatiquement chaque jour';
 }
 async function loadCredits() {
