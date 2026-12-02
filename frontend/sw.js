@@ -1,5 +1,5 @@
-const CACHE_NAME = 'revivefood-v1';
-const STATIC_ASSETS = ['/', '/index.html', '/login.html', '/manifest.json'];
+const CACHE_NAME = 'revivefood-v2';
+const STATIC_ASSETS = ['/', '/index.html', '/login.html', '/style.css', '/manifest.json'];
 
 // Cache des ressources statiques à l'install
 self.addEventListener('install', event => {
