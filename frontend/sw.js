@@ -1,4 +1,4 @@
-const CACHE_NAME = 'revivefood-v2';
+const CACHE_NAME = 'revivefood-v3';
 const STATIC_ASSETS = ['/', '/index.html', '/login.html', '/style.css', '/manifest.json'];
 
 // Cache des ressources statiques à l'install
