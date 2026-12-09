@@ -742,3 +742,5 @@ body.pwa-banner-open .page {
     top: calc(64px + var(--pwa-banner-h, 66px)) !important;
   }
 }
+.theme-input { width: 100%; margin-top: 0.6rem; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 0.55rem 0.9rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.8rem; outline: none; transition: border 0.2s; box-sizing: border-box; }
+.theme-input:focus { border-color: var(--accent); }
