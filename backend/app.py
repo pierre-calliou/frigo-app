@@ -1823,7 +1823,7 @@ def _scan_receipt_core():
                 headers={
                     "Content-Type": "application/json",
                     "Authorization": "Bearer " + key,
-                    "User-Agent": "Mozilla/5.0 (compatible; FrigoApp/1.0)",
+                    "User-Agent": "Mozilla/5.0 (compatible; ReviveFood/1.0)",
                 },
                 method="POST",
             )
@@ -1956,7 +1956,7 @@ def _groq_proxy_core():
                 headers={
                     "Content-Type": "application/json",
                     "Authorization": "Bearer " + key,
-                    "User-Agent": "Mozilla/5.0 (compatible; FrigoApp/1.0)",
+                    "User-Agent": "Mozilla/5.0 (compatible; ReviveFood/1.0)",
                 },
                 method="POST",
             )
