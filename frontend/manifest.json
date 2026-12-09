@@ -1,7 +1,7 @@
 {
-  "name": "FrigoSmart — Mon Frigo Intelligent",
-  "short_name": "FrigoSmart",
-  "description": "Gérez votre frigo intelligemment",
+  "name": "ReviveFood — Anti-gaspi et recettes",
+  "short_name": "ReviveFood",
+  "description": "Gérez votre frigo intelligemment et cuisinez anti-gaspi",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
