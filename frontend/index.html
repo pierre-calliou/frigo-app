@@ -2105,16 +2105,7 @@ function recipeCardHtml(r, i) {
   const missingCount = r.ingredients ? r.ingredients.filter(x => !x.have).length : 0;
   return `
     <div class="recipe-card" id="rcard-${i}">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-        <div class="recipe-emoji" style="cursor:pointer" onclick="showRecipeDetail(${i})">${escHtml(r.emoji)}</div>
-        <div style="display:flex;gap:0.4rem;align-items:center;">
-          <button title="Ajouter aux favoris" onclick="toggleIAFavorite(${i},this)" id="favbtn-${i}" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.85rem;padding:0.2rem 0.55rem;border-radius:6px;transition:all 0.2s;">⭐</button>
-          <button title="Partager cette recette avec un code (WhatsApp, SMS…)" onclick="event.stopPropagation();shareRecipeCode(${i})" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:6px;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">📤 Partager</button>
-          <button title="Partager dans la communauté" onclick="shareRecipeToCommunity(${i})" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:6px;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent2)';this.style.color='var(--accent2)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">🌍</button>
-          <button title="Recette réalisée — retire les ingrédients du frigo" onclick="event.stopPropagation();markRecipeMadeIA(${i})" style="background:none;border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:6px;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">✅</button>
-          <button onclick="deleteRecipe(${i})" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:1rem;padding:0.2rem 0.4rem;border-radius:6px;transition:color 0.2s;" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--muted)'">✕</button>
-        </div>
-      </div>
+      <div class="recipe-emoji" style="cursor:pointer" onclick="showRecipeDetail(${i})">${escHtml(r.emoji)}</div>
       <div class="recipe-name" style="cursor:pointer" onclick="showRecipeDetail(${i})">${escHtml(r.name)}</div>
       <div class="recipe-desc" style="cursor:pointer" onclick="showRecipeDetail(${i})">${escHtml(r.description)}</div>
       <div class="recipe-meta">
@@ -2266,12 +2257,6 @@ function showRecipeDetail(index) {
   right.innerHTML = `
     <div style="display:flex;gap:0.75rem;margin-bottom:1.5rem;flex-wrap:wrap;">
       <button class="btn-back" style="margin:0" onclick="displayRecipes(window._currentRecipes)">← Retour</button>
-      ${missingCount > 0 ? `<button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;" onclick="addRecipeToShopping(${index})">🛒 Ajouter ${missingCount} manquant(s) à la liste</button>` : '<span style="color:var(--accent);font-size:0.9rem;align-self:center;">✅ Tout est dans ton frigo !</span>'}
-      <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent2);" onclick="markRecipeMadeIA(${index})">🍽️ Recette réalisée</button>
-      <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent3);" onclick="shareRecipeCode(${index})">📤 Partager</button>
-      ${r.detailed
-        ? '<span style="color:var(--accent3);font-size:0.9rem;align-self:center;">🔍 Recette détaillée</span>'
-        : `<button class="btn-scan" id="btnDetailRecipe-${index}" title="Génère des étapes beaucoup plus précises (${_creditsInfo.costs.recipe} crédits)" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent3);" onclick="detailRecipe(${index})">🔍 Détailler la recette</button>`}
     </div>
     <div class="recipe-detail show">
       <div class="recipe-detail-header">
@@ -2310,6 +2295,17 @@ function showRecipeDetail(index) {
             </div>
           `).join('')}
         </div>
+      </div>
+
+      <div class="recipe-actions" style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;margin-top:1.5rem;">      ${missingCount > 0 ? `<button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;" onclick="addRecipeToShopping(${index})">🛒 Ajouter ${missingCount} manquant(s) à la liste</button>` : '<span style="color:var(--accent);font-size:0.9rem;align-self:center;">✅ Tout est dans ton frigo !</span>'}
+      <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent2);" onclick="markRecipeMadeIA(${index})">🍽️ Recette réalisée</button>
+      <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent3);" onclick="shareRecipeCode(${index})">📤 Partager</button>
+      ${r.detailed
+        ? '<span style="color:var(--accent3);font-size:0.9rem;align-self:center;">🔍 Recette détaillée</span>'
+        : `<button class="btn-scan" id="btnDetailRecipe-${index}" title="Génère des étapes beaucoup plus précises (${_creditsInfo.costs.recipe} crédits)" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent3);" onclick="detailRecipe(${index})">🔍 Détailler la recette</button>`}
+      <button class="btn-secondary" id="favbtn-${index}" title="${isFavIA(index) ? 'Retirer des favoris' : 'Ajouter aux favoris'}" style="padding:0.5rem 1.25rem;font-size:0.9rem;border-radius:10px;${isFavIA(index) ? 'color:#f59e0b;border-color:#f59e0b;' : ''}" onclick="toggleIAFavorite(${index},this)">⭐ Favori</button>
+      <button class="btn-secondary" style="padding:0.5rem 1.25rem;font-size:0.9rem;border-radius:10px;" onclick="shareRecipeToCommunity(${index})">🌍 Communauté</button>
+      <button class="btn-secondary" style="padding:0.5rem 1.25rem;font-size:0.9rem;border-radius:10px;" onclick="deleteRecipe(${index})">✕ Supprimer</button>
       </div>
     </div>
   `;
@@ -2754,7 +2750,7 @@ function renderCommunity() {
       : '';
 
     return `
-      <div class="community-card${communityOpenCards.has(cr.id) ? ' open' : ''}" id="ccard-${cr.id}">
+      <div class="community-card" id="ccard-${cr.id}">
         <div class="community-card-header">
           <div class="community-avatar">${escHtml(initials)}</div>
           <div>
@@ -2762,10 +2758,10 @@ function renderCommunity() {
             <div class="community-date">${dateStr}</div>
           </div>
         </div>
-        <div class="community-recipe-toggle" role="button" tabindex="0" aria-expanded="${communityOpenCards.has(cr.id)}" aria-controls="cmore-${cr.id}" title="Appuie pour afficher les actions"
-             onclick="toggleCommunityMore('${cr.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleCommunityMore('${cr.id}')}">
+        <div class="community-recipe-toggle" role="button" tabindex="0" title="Voir la recette"
+             onclick="showCommunityDetail(${ci})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showCommunityDetail(${ci})}">
           <div style="font-size:2rem;margin-bottom:0.5rem">${escHtml(r.emoji || '🍳')}</div>
-          <div class="community-recipe-title">${escHtml(r.name)} <span class="community-chevron" aria-hidden="true">▾</span></div>
+          <div class="community-recipe-title">${escHtml(r.name)}</div>
           <div class="community-recipe-desc">${escHtml(r.description || '')}</div>
           <div class="community-badges">
             ${r.time ? `<span class="recipe-badge badge-time">⏱ ${escHtml(r.time)}</span>` : ''}
@@ -2780,26 +2776,6 @@ function renderCommunity() {
             💬 ${cr.comments.length}
           </button>
           ${isAuthor ? `<button class="community-btn danger" onclick="deleteCommunityRecipe('${cr.id}', ${ci})">🗑️</button>` : ''}
-        </div>
-        <div class="community-more" id="cmore-${cr.id}" ${communityOpenCards.has(cr.id) ? '' : 'hidden'}>
-          <button class="community-btn ${isFavCommunity(cr.id) ? 'liked' : ''}" id="cfavbtn-${cr.id}" onclick="toggleCommunityFavorite(${ci}, '${cr.id}')">
-            ⭐ ${isFavCommunity(cr.id) ? 'Favori' : 'Favoris'}
-          </button>
-          <button class="community-btn" onclick="addCommunityToShopping(${ci})">
-            🛒 Courses
-          </button>
-          <button class="community-btn" onclick="markRecipeMadeCommunity(${ci})">
-            🍽️ Réalisée
-          </button>
-          <button class="community-btn" onclick="showCommunityDetail(${ci})">
-            👁️ Voir la recette
-          </button>
-          <button class="community-btn" onclick="shareCommunity(${ci})">
-            📤 Partager
-          </button>
-          ${(isFavCommunity(cr.id) ? favorites.find(f => f.type === 'community' && f.source_id === cr.id).recipe : r).detailed
-            ? '<button class="community-btn" disabled>🔍 Détaillée</button>'
-            : `<button class="community-btn" id="btnDetailCommCard-${ci}" onclick="detailCommunity(${ci}, false)">🔍 Détailler</button>`}
         </div>
         <div class="community-comments" id="comments-${cr.id}" style="display:none">
           ${commentsHtml}
@@ -2823,22 +2799,6 @@ function escJs(str) {
 }
 
 // Cartes dont les actions secondaires sont affichées (conservé entre deux rafraîchissements de la liste)
-const communityOpenCards = new Set();
-
-function toggleCommunityMore(id) {
-  const more = document.getElementById('cmore-' + id);
-  if (!more) return;
-  const open = more.hidden;          // caché → on l'ouvre
-  more.hidden = !open;
-  if (open) communityOpenCards.add(id); else communityOpenCards.delete(id);
-  const card = document.getElementById('ccard-' + id);
-  if (card) {
-    card.classList.toggle('open', open);
-    const t = card.querySelector('.community-recipe-toggle');
-    if (t) t.setAttribute('aria-expanded', String(open));
-  }
-}
-
 function toggleComments(id) {
   const el = document.getElementById('comments-' + id);
   if (el) el.style.display = el.style.display === 'none' ? 'flex' : 'none';
@@ -2937,11 +2897,6 @@ function showCommunityDetail(ci) {
     <div>
       <div style="display:flex;gap:0.75rem;margin-bottom:1.5rem;flex-wrap:wrap;">
         <button class="btn-back" style="margin:0" onclick="loadCommunity()">← Retour</button>
-        <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent2);width:auto;" onclick="markRecipeMadeCommunity(${ci})">🍽️ Recette réalisée</button>
-        <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent3);width:auto;" onclick="shareCommunity(${ci})">📤 Partager</button>
-        ${r.detailed
-          ? '<span style="color:var(--accent3);font-size:0.9rem;align-self:center;">🔍 Recette détaillée</span>'
-          : `<button class="btn-scan" id="btnDetailComm-${ci}" title="Génère des étapes beaucoup plus précises (${_creditsInfo.costs.recipe} crédits). La version détaillée est enregistrée dans tes favoris." style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent);width:auto;" onclick="detailCommunity(${ci}, true)">🔍 Détailler la recette</button>`}
       </div>
       <div class="recipe-detail show">
         <div class="recipe-detail-header">
@@ -2979,6 +2934,14 @@ function showCommunityDetail(ci) {
               </div>`).join('')}
           </div>
         </div>` : ''}
+      </div>
+      <div class="recipe-actions" style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;margin-top:1.5rem;">        <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent2);width:auto;" onclick="markRecipeMadeCommunity(${ci})">🍽️ Recette réalisée</button>
+        <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent3);width:auto;" onclick="shareCommunity(${ci})">📤 Partager</button>
+        ${r.detailed
+          ? '<span style="color:var(--accent3);font-size:0.9rem;align-self:center;">🔍 Recette détaillée</span>'
+          : `<button class="btn-scan" id="btnDetailComm-${ci}" title="Génère des étapes beaucoup plus précises (${_creditsInfo.costs.recipe} crédits). La version détaillée est enregistrée dans tes favoris." style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent);width:auto;" onclick="detailCommunity(${ci}, true)">🔍 Détailler la recette</button>`}
+        <button class="btn-secondary" style="padding:0.5rem 1.25rem;font-size:0.9rem;border-radius:10px;${isFavCommunity(cr.id) ? 'color:#f59e0b;border-color:#f59e0b;' : ''}" onclick="toggleCommunityFavorite(${ci}, '${escHtml(cr.id)}')">⭐ ${isFavCommunity(cr.id) ? 'Favori' : 'Favoris'}</button>
+        <button class="btn-secondary" style="padding:0.5rem 1.25rem;font-size:0.9rem;border-radius:10px;" onclick="addCommunityToShopping(${ci})">🛒 Courses</button>
       </div>
     </div>`;
 }
@@ -3111,7 +3074,9 @@ function toggleCommunityFavorite(ci, communityId) {
     showToast('⭐ Ajouté aux favoris !', 'success');
   }
   saveFavorites();
-  renderCommunity();
+  // Reste sur la recette si elle est ouverte
+  if (document.querySelector('#communityFeed .recipe-detail')) showCommunityDetail(ci);
+  else renderCommunity();
 }
 
 let currentFavTab = 'all';
@@ -3145,7 +3110,8 @@ function renderFavorites() {
     const label = fav.type === 'ia' ? '🤖 IA' : '🌍 ' + (fav.author_name || 'Communauté');
     const realIdx = favorites.indexOf(fav);
     return `
-      <div class="fav-card">
+      <div class="fav-card" role="button" tabindex="0" title="Voir la recette" style="cursor:pointer"
+           onclick="showFavDetail(${fi})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showFavDetail(${fi})}">
         <div class="fav-star-badge">${escHtml(label)}</div>
         <div style="font-size:2rem;margin-bottom:0.5rem">${escHtml(r.emoji || '🍳')}</div>
         <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.05rem;margin-bottom:0.3rem">${escHtml(r.name)}</div>
@@ -3153,15 +3119,6 @@ function renderFavorites() {
         <div class="recipe-meta" style="margin-bottom:0.75rem">
           ${r.time ? `<span class="recipe-badge badge-time">⏱ ${escHtml(r.time)}</span>` : ''}
           ${r.difficulty ? `<span class="recipe-badge badge-diff">📊 ${escHtml(r.difficulty)}</span>` : ''}
-        </div>
-        <div class="fav-card-actions">
-          <button class="fav-btn" onclick="showFavDetail(${fi})">👁️ Voir</button>
-          <button class="fav-btn" onclick="markRecipeMadeFav(${fi})">🍽️ Réalisée</button>
-          <button class="fav-btn" onclick="shareFav(${realIdx})">📤 Partager</button>
-          ${r.detailed
-            ? '<button class="fav-btn" disabled>🔍 Détaillée</button>'
-            : `<button class="fav-btn" id="btnDetailFavCard-${realIdx}" onclick="detailFav(${realIdx}, -1)">🔍 Détailler</button>`}
-          <button class="fav-btn remove" onclick="removeFavorite(${fi})">✕ Retirer</button>
         </div>
       </div>`;
   }).join('');
@@ -3193,11 +3150,6 @@ function showFavDetail(fi) {
     <div style="grid-column:1/-1">
       <div style="display:flex;gap:0.75rem;margin-bottom:1.5rem;flex-wrap:wrap;">
         <button class="btn-back" style="margin:0" onclick="renderFavorites()">← Retour</button>
-        <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent2);width:auto;" onclick="markRecipeMadeFav(${fi})">🍽️ Recette réalisée</button>
-        <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent3);width:auto;" onclick="shareFav(${realIdx})">📤 Partager</button>
-        ${r.detailed
-          ? '<span style="color:var(--accent3);font-size:0.9rem;align-self:center;">🔍 Recette détaillée</span>'
-          : `<button class="btn-scan" id="btnDetailFav-${realIdx}" title="Génère des étapes beaucoup plus précises (${_creditsInfo.costs.recipe} crédits)" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent);width:auto;" onclick="detailFav(${realIdx}, ${fi})">🔍 Détailler la recette</button>`}
       </div>
       <div class="recipe-detail show">
         <div class="recipe-detail-header">
@@ -3235,6 +3187,13 @@ function showFavDetail(fi) {
               </div>`).join('')}
           </div>
         </div>` : ''}
+      </div>
+      <div class="recipe-actions" style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;margin-top:1.5rem;">        <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent2);width:auto;" onclick="markRecipeMadeFav(${fi})">🍽️ Recette réalisée</button>
+        <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent3);width:auto;" onclick="shareFav(${realIdx})">📤 Partager</button>
+        ${r.detailed
+          ? '<span style="color:var(--accent3);font-size:0.9rem;align-self:center;">🔍 Recette détaillée</span>'
+          : `<button class="btn-scan" id="btnDetailFav-${realIdx}" title="Génère des étapes beaucoup plus précises (${_creditsInfo.costs.recipe} crédits)" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent);width:auto;" onclick="detailFav(${realIdx}, ${fi})">🔍 Détailler la recette</button>`}
+        <button class="btn-secondary" style="padding:0.5rem 1.25rem;font-size:0.9rem;border-radius:10px;" onclick="removeFavorite(${fi})">✕ Retirer des favoris</button>
       </div>
     </div>`;
 }
