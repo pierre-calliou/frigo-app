@@ -43,7 +43,7 @@
     <button class="nav-link" onclick="showPage('frigo',this)">❄️ Frigo</button>
     <button class="nav-link" onclick="showPage('scan',this)">📷 Scanner</button>
     <button class="nav-link" onclick="showPage('recipes',this)">🍳 Recettes</button>
-    <button class="nav-link" onclick="showPage('stats',this)">📊 Stats</button>
+    <button class="nav-link" onclick="showPage('stats',this)">🌱 Mon jardin</button>
     <button class="nav-link" onclick="showPage('chat',this)">🤖 IA</button>
     <button class="nav-link" onclick="showPage('community',this)">🌍 Communauté</button>
     <button class="nav-link" onclick="showPage('favorites',this)">⭐ Favoris</button>
@@ -81,6 +81,7 @@
 
 <!-- PAGE ACCUEIL -->
 <div class="page active" id="page-home">
+  <div id="homeGarden" style="max-width:700px;margin:1rem auto 0;padding:0 1rem"></div>
 
   <!-- HERO original -->
   <div class="hero">
@@ -579,6 +580,8 @@
       <div style="color:var(--muted);font-size:0.9rem;margin-top:0.25rem">Ce qui compte vraiment : ce qu'il faut manger vite, et tes progrès</div>
     </div>
     <div class="sx-hero" id="statsHero"></div>
+    <div id="statsGarden"></div>
+    <div id="statsEngage"></div>
     <div class="stats-section" id="statsPriority"></div>
     <div class="stats-section-title">📆 Ta semaine</div>
     <div class="stats-grid" id="statsCardsGrid"></div>
@@ -586,6 +589,8 @@
       <div class="stats-section-title">🏅 Objectifs &amp; badges</div>
       <div class="sx-badges" id="statsBadgesContent"></div>
     </div>
+    <details style="margin-top:1rem">
+      <summary style="cursor:pointer;color:var(--muted);padding:0.5rem 0">🔎 Détails du frigo et des courses</summary>
     <div class="stats-section" id="statsTopProducts">
       <div class="stats-section-title">🏆 Produits les plus présents</div>
       <div id="statsTopProductsContent"></div>
@@ -598,6 +603,7 @@
       <div class="stats-section-title">🛒 Liste de courses</div>
       <div id="statsShoppingContent"></div>
     </div>
+    </details>
     <div class="journal-card" id="journalSection">
       <div class="journal-title">📝 Journal quotidien</div>
       <div class="journal-sub" id="journalSubtitle">3 questions, 15 secondes chrono ⏱️</div>
@@ -2690,6 +2696,7 @@ window.showPage = function(name, btn) {
   if (name === 'community') loadCommunity();
   if (name === 'favorites') renderFavorites();
   if (name === 'stats') renderStats();
+  if (name === 'home') renderHomeGarden();
   if (name === 'settings') {
     renderTools();
     const user = JSON.parse(localStorage.getItem('auth_user') || '{}');
@@ -3939,8 +3946,173 @@ function renderStatsBadges() {
   }).join('');
 }
 
+// ---- Impact, niveau et défi de la semaine ----
+// Estimations volontairement simples (affichées à l'utilisateur), à ajuster avec une source fiable
+const SX_EURO = 1.5, SX_CO2 = 0.5;
+const SX_LEVELS = [[0,'🌱 Graine'],[50,'🌿 Pousse'],[150,'🥕 Cuistot malin'],[300,'🦸 Sauveur de frigo'],[600,'🌍 Héros anti-gaspi']];
+
+function sxWeekStart(back) {
+  const d = new Date(); d.setHours(0,0,0,0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7 * back); // lundi
+  return d;
+}
+function sxCount(type, from, to) {
+  return sxGetLog().filter(e => { const t = new Date(e.d); return e.t === type && t >= from && (!to || t < to); }).length;
+}
+
+// ---- Le jardin anti-gaspi : chaque produit sauvé devient une plante qui grandit ----
+const SX_FRUITS = ['🍅','🥕','🍓','🌽','🍆','🥦','🍋','🫑','🍎','🌻'];
+
+function sxPlant(e) {
+  const age = (Date.now() - new Date(e.d).getTime()) / 864e5;
+  if (age < 1) return { ico: '🌱', txt: 'vient d\'être planté' };
+  if (age < 3) return { ico: '🌿', txt: 'en train de pousser' };
+  const hash = [...String(e.n)].reduce((a, c) => a + c.charCodeAt(0), 0);
+  return { ico: SX_FRUITS[hash % SX_FRUITS.length], txt: 'prêt à récolter' };
+}
+
+function renderGarden() {
+  renderHomeGarden();
+  const el = document.getElementById('statsGarden');
+  if (!el) return;
+  const log = sxGetLog();
+  const saved = log.filter(e => e.t === 'eaten');
+  // une feuille morte reste 7 jours pour chaque produit jeté
+  const dead = log.filter(e => e.t === 'thrown' && Date.now() - new Date(e.d).getTime() < 7 * 864e5);
+  const plots = [
+    ...dead.slice(0, 6).map(e => ({ ico: '🍂', title: e.n + ' : jeté' })),
+    ...saved.slice(0, 40 - Math.min(6, dead.length)).map(e => { const p = sxPlant(e); return { ico: p.ico, title: e.n + ' : ' + p.txt }; })
+  ];
+  const size = Math.max(16, Math.ceil((plots.length + 1) / 8) * 8);
+  const cells = Array.from({ length: Math.min(40, size) }, (_, i) => {
+    const p = plots[i];
+    return `<div title="${p ? escHtml(p.title) : 'Parcelle libre'}" style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:clamp(1.1rem,5vw,2rem);border-radius:10px;background:rgba(120,80,40,${p ? 0.28 : 0.12})">${p ? p.ico : ''}</div>`;
+  }).join('');
+  const growing = saved.filter(e => Date.now() - new Date(e.d).getTime() < 3 * 864e5).length;
+
+  el.innerHTML = `
+    <div style="background:var(--surface);border:2px solid var(--accent);border-radius:20px;padding:1.25rem;margin:1rem 0">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap">
+        <div>
+          <div class="section-title" style="font-size:1.5rem">🌻 Ton jardin anti-gaspi</div>
+          <div style="color:var(--muted);font-size:0.85rem">${saved.length} plante${saved.length > 1 ? 's' : ''} · chaque produit sauvé en fait pousser une</div>
+        </div>
+        <button class="btn-primary" style="padding:0.6rem 1.2rem;font-size:0.9rem" onclick="shareGarden()">📤 Partager mon jardin</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:1rem 0">${cells}</div>
+      <div style="font-size:0.88rem">${growing ? `🌱 ${growing} pousse${growing > 1 ? 's' : ''} en cours : reviens dans quelques jours pour voir ce qu'elle${growing > 1 ? 's' : ''} donne${growing > 1 ? 'nt' : ''}.` : 'Mange un produit avant sa date, marque-le « Mangé » et une graine est plantée.'}</div>
+    </div>`;
+}
+
+function renderHomeGarden() {
+  const el = document.getElementById('homeGarden');
+  if (!el) return;
+  const saved = sxGetLog().filter(e => e.t === 'eaten');
+  const st = sxFridgeState(), streak = sxStreak();
+  const msg = st.soon ? `⏰ ${st.soon} produit${st.soon > 1 ? 's' : ''} à sauver avant qu'il soit trop tard`
+    : saved.length ? `${saved.slice(0, 6).map(e => sxPlant(e).ico).join(' ')} Ton jardin t'attend`
+    : 'Plante ta première graine en sauvant un produit';
+  el.innerHTML = `
+    <button onclick="showPage('stats')" style="width:100%;text-align:left;cursor:pointer;background:var(--surface);border:2px solid var(--accent);border-radius:16px;padding:0.9rem 1.1rem;color:var(--text);font-family:inherit">
+      <strong>🌻 Mon jardin anti-gaspi</strong>${streak ? ` · 🔥 ${streak} j` : ''}<br>
+      <span style="color:var(--muted);font-size:0.9rem">${msg}</span>
+    </button>`;
+}
+
+// Image à partager : uniquement des chiffres et des plantes, aucune donnée personnelle
+function shareGarden() {
+  const saved = sxGetLog().filter(e => e.t === 'eaten');
+  const c = document.createElement('canvas');
+  c.width = c.height = 1080;
+  const x = c.getContext('2d');
+  x.fillStyle = '#10261a'; x.fillRect(0, 0, 1080, 1080);
+  x.textAlign = 'center'; x.fillStyle = '#ffffff';
+  x.font = 'bold 64px sans-serif'; x.fillText('Mon jardin anti-gaspi', 540, 130);
+  x.font = 'bold 180px sans-serif'; x.fillText(saved.length, 540, 350);
+  x.font = '44px sans-serif'; x.fillText('produit(s) sauvé(s) de la poubelle', 540, 430);
+  x.font = '90px sans-serif';
+  saved.slice(0, 24).forEach((e, i) => x.fillText(sxPlant(e).ico, 190 + (i % 6) * 140, 580 + Math.floor(i / 6) * 115));
+  x.font = '40px sans-serif'; x.fillText('Et toi ? revivefood.vercel.app', 540, 1030);
+  c.toBlob(async blob => {
+    const file = new File([blob], 'mon-jardin-revivefood.png', { type: 'image/png' });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+    } catch (e) { if (e.name === 'AbortError') return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+}
+
+// Accueil à jour au chargement
+window.addEventListener('load', renderHomeGarden);
+
+function renderStatsEngage() {
+  const el = document.getElementById('statsEngage');
+  if (!el) return;
+  const monday = sxWeekStart(0), lastMonday = sxWeekStart(1);
+  const total = sxGetLog().filter(e => e.t === 'eaten').length;
+  const week = sxCount('eaten', monday), prev = sxCount('eaten', lastMonday, monday);
+  const goal = Math.max(3, prev + 1);
+  const daysLeft = 7 - ((new Date().getDay() + 6) % 7);
+
+  const xp = total * 10 + getJournalHistory().length * 5;
+  let lvl = 0;
+  while (SX_LEVELS[lvl + 1] && xp >= SX_LEVELS[lvl + 1][0]) lvl++;
+  const next = SX_LEVELS[lvl + 1];
+  const lvlPct = next ? Math.round((xp - SX_LEVELS[lvl][0]) / (next[0] - SX_LEVELS[lvl][0]) * 100) : 100;
+
+  const fr = n => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+  const bar = (pct, color) => `<div style="height:10px;background:var(--surface2);border-radius:99px;overflow:hidden;margin:0.6rem 0"><div style="height:100%;width:${Math.min(100, pct)}%;background:${color};border-radius:99px;transition:width .6s"></div></div>`;
+  const box = 'background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1.1rem';
+  const muted = 'color:var(--muted);font-size:0.82rem';
+
+  // 7 derniers jours : produits sauvés (vert) et jetés (rouge)
+  const days = [6,5,4,3,2,1,0].map(n => {
+    const from = new Date(); from.setHours(0,0,0,0); from.setDate(from.getDate() - n);
+    const to = new Date(from); to.setDate(to.getDate() + 1);
+    return { label: from.toLocaleDateString('fr-FR', { weekday: 'narrow' }), ok: sxCount('eaten', from, to), bad: sxCount('thrown', from, to) };
+  });
+  const max = Math.max(1, ...days.map(d => d.ok + d.bad));
+  const chart = days.map(d => `
+    <div style="flex:1;text-align:center" title="${d.ok} sauvé(s), ${d.bad} jeté(s)">
+      <div style="height:70px;display:flex;flex-direction:column;justify-content:flex-end">
+        <div style="height:${d.bad / max * 100}%;background:var(--danger)"></div>
+        <div style="height:${d.ok / max * 100}%;background:var(--accent)"></div>
+      </div>
+      <div style="${muted}">${d.label}</div>
+    </div>`).join('');
+
+  el.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;margin:1rem 0">
+      <div style="${box}">
+        <strong>🎯 Défi de la semaine</strong>
+        <div style="margin-top:0.4rem">Sauve ${goal} produits : <strong>${week}/${goal}</strong></div>
+        ${bar(week / goal * 100, 'var(--accent)')}
+        <div style="${muted}">${week >= goal ? '🎉 Défi réussi ! Un nouveau t\'attend lundi.' : `Plus que ${goal - week} · ${daysLeft} jour${daysLeft > 1 ? 's' : ''} restant${daysLeft > 1 ? 's' : ''}`}</div>
+      </div>
+      <div style="${box}">
+        <strong>${SX_LEVELS[lvl][1]}</strong> <span style="${muted}">niveau ${lvl + 1}</span>
+        ${bar(lvlPct, 'var(--accent2)')}
+        <div style="${muted}">${next ? `Encore ${next[0] - xp} points pour devenir ${next[1]}` : 'Niveau maximum atteint 👏'}<br>Produit sauvé : +10 · jour de journal : +5</div>
+      </div>
+      <div style="${box}">
+        <strong>💚 Ton impact estimé</strong>
+        <div style="font-size:1.5rem;font-weight:800;margin:0.4rem 0">${fr(total * SX_EURO)} € · ${fr(total * SX_CO2)} kg CO₂e</div>
+        <div style="${muted}">${total ? `Grâce à ${total} produit${total > 1 ? 's' : ''} sauvé${total > 1 ? 's' : ''}.` : 'Marque un produit « Mangé » pour lancer ton compteur.'} Estimation : ${fr(SX_EURO)} € et ${fr(SX_CO2)} kg CO₂e par produit.</div>
+      </div>
+      <div style="${box}">
+        <strong>📈 Tes 7 derniers jours</strong>
+        <div style="display:flex;gap:6px;margin:0.5rem 0">${chart}</div>
+        <div style="${muted}">Vert : sauvés · Rouge : jetés</div>
+      </div>
+    </div>`;
+}
+
 function renderStatsCards() {
   renderStatsHero();
+  renderGarden();
+  renderStatsEngage();
   renderStatsPriority();
   renderStatsBadges();
   const grid = document.getElementById('statsCardsGrid');
