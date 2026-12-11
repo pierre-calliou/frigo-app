@@ -2192,15 +2192,10 @@ function addRecipeToShopping(index) {
 }
 
 // Génère une version beaucoup plus détaillée des étapes d'une recette (remplace les étapes, sauvegardé)
-async function detailRecipe(index) {
-  const r = window._currentRecipes && window._currentRecipes[index];
-  if (!r || r.detailed) return;
-  if (!(await ensureCredits(_creditsInfo.costs.recipe))) return;
-
-  const btn = document.getElementById('btnDetailRecipe-' + index);
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Détail en cours...'; }
-
-  const ingList = (r.ingredients || []).map(i => (i.quantity ? i.quantity + ' ' : '') + i.name).join(', ');
+// Génère une version détaillée (12 à 18 étapes) d'une recette via l'IA. Retourne la liste d'étapes.
+// (Les crédits sont à vérifier par l'appelant avec ensureCredits avant l'appel.)
+async function generateDetailedSteps(r) {
+  const ingList = (r.ingredients || []).map(i => typeof i === 'string' ? i : ((i.quantity ? i.quantity + ' ' : '') + i.name)).join(', ');
   const currentSteps = (r.steps || []).map((st, i) => (i + 1) + '. ' + st).join('\n');
   const prompt = `Tu es un chef cuisinier pédagogue. Réécris la recette « ${r.name} » en version TRÈS détaillée, pour un débutant.
 Ingrédients (ne rajoute aucun ingrédient qui n'est pas dans cette liste, sauf eau, sel, poivre, huile) : ${ingList}.
@@ -2215,7 +2210,6 @@ Consignes :
 IMPORTANT: Réponds UNIQUEMENT avec du JSON valide, sans texte avant ou après, sans trailing commas :
 {"steps": ["Étape 1...", "Étape 2..."]}`;
 
-  try {
     const data = await groqFetch({
       provider: 'groq',
       model: 'openai/gpt-oss-20b',
@@ -2233,6 +2227,19 @@ IMPORTANT: Réponds UNIQUEMENT avec du JSON valide, sans texte avant ou après, 
     const steps = Array.isArray(parsed.steps)
       ? parsed.steps.map(x => String(x).trim()).filter(Boolean) : [];
     if (steps.length < Math.max(8, (r.steps || []).length)) throw new Error('Réponse trop courte — réessaie');
+  return steps;
+}
+
+async function detailRecipe(index) {
+  const r = window._currentRecipes && window._currentRecipes[index];
+  if (!r || r.detailed) return;
+  if (!(await ensureCredits(_creditsInfo.costs.recipe))) return;
+
+  const btn = document.getElementById('btnDetailRecipe-' + index);
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Détail en cours...'; }
+
+  try {
+    const steps = await generateDetailedSteps(r);
 
     r.steps = steps;
     r.detailed = true;
@@ -2781,6 +2788,12 @@ function renderCommunity() {
           <button class="community-btn" onclick="showCommunityDetail(${ci})">
             👁️ Voir la recette
           </button>
+          <button class="community-btn" onclick="shareCommunity(${ci})">
+            📤 Partager
+          </button>
+          ${(isFavCommunity(cr.id) ? favorites.find(f => f.type === 'community' && f.source_id === cr.id).recipe : r).detailed
+            ? '<button class="community-btn" disabled>🔍 Détaillée</button>'
+            : `<button class="community-btn" id="btnDetailCommCard-${ci}" onclick="detailCommunity(${ci}, false)">🔍 Détailler</button>`}
           ${isAuthor ? `<button class="community-btn danger" onclick="deleteCommunityRecipe('${cr.id}', ${ci})">🗑️</button>` : ''}
         </div>
         <div class="community-comments" id="comments-${cr.id}" style="display:none">
@@ -2894,13 +2907,19 @@ function saveToCookbook(ci) {
 
 function showCommunityDetail(ci) {
   const cr = communityRecipes[ci];
-  const r = cr.recipe;
+  // Si tu as détaillé cette recette, ta version (enregistrée dans tes favoris) s'affiche
+  const favC = favorites.find(f => f.type === 'community' && f.source_id === cr.id);
+  const r = favC ? favC.recipe : cr.recipe;
   const feed = document.getElementById('communityFeed');
   feed.innerHTML = `
     <div>
       <div style="display:flex;gap:0.75rem;margin-bottom:1.5rem;flex-wrap:wrap;">
         <button class="btn-back" style="margin:0" onclick="loadCommunity()">← Retour</button>
         <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent2);width:auto;" onclick="markRecipeMadeCommunity(${ci})">🍽️ Recette réalisée</button>
+        <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent3);width:auto;" onclick="shareCommunity(${ci})">📤 Partager</button>
+        ${r.detailed
+          ? '<span style="color:var(--accent3);font-size:0.9rem;align-self:center;">🔍 Recette détaillée</span>'
+          : `<button class="btn-scan" id="btnDetailComm-${ci}" title="Génère des étapes beaucoup plus précises (${_creditsInfo.costs.recipe} crédits). La version détaillée est enregistrée dans tes favoris." style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent);width:auto;" onclick="detailCommunity(${ci}, true)">🔍 Détailler la recette</button>`}
       </div>
       <div class="recipe-detail show">
         <div class="recipe-detail-header">
@@ -3102,6 +3121,7 @@ function renderFavorites() {
   grid.innerHTML = toShow.map((fav, fi) => {
     const r = fav.recipe;
     const label = fav.type === 'ia' ? '🤖 IA' : '🌍 ' + (fav.author_name || 'Communauté');
+    const realIdx = favorites.indexOf(fav);
     return `
       <div class="fav-card">
         <div class="fav-star-badge">${escHtml(label)}</div>
@@ -3115,6 +3135,10 @@ function renderFavorites() {
         <div class="fav-card-actions">
           <button class="fav-btn" onclick="showFavDetail(${fi})">👁️ Voir</button>
           <button class="fav-btn" onclick="markRecipeMadeFav(${fi})">🍽️ Réalisée</button>
+          <button class="fav-btn" onclick="shareFav(${realIdx})">📤 Partager</button>
+          ${r.detailed
+            ? '<button class="fav-btn" disabled>🔍 Détaillée</button>'
+            : `<button class="fav-btn" id="btnDetailFavCard-${realIdx}" onclick="detailFav(${realIdx}, -1)">🔍 Détailler</button>`}
           <button class="fav-btn remove" onclick="removeFavorite(${fi})">✕ Retirer</button>
         </div>
       </div>`;
@@ -3141,12 +3165,17 @@ function showFavDetail(fi) {
   const fav = toShow[fi];
   if (!fav) return;
   const r = fav.recipe;
+  const realIdx = favorites.indexOf(fav);
   const grid = document.getElementById('favoritesGrid');
   grid.innerHTML = `
     <div style="grid-column:1/-1">
       <div style="display:flex;gap:0.75rem;margin-bottom:1.5rem;flex-wrap:wrap;">
         <button class="btn-back" style="margin:0" onclick="renderFavorites()">← Retour</button>
         <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent2);width:auto;" onclick="markRecipeMadeFav(${fi})">🍽️ Recette réalisée</button>
+        <button class="btn-scan" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent3);width:auto;" onclick="shareFav(${realIdx})">📤 Partager</button>
+        ${r.detailed
+          ? '<span style="color:var(--accent3);font-size:0.9rem;align-self:center;">🔍 Recette détaillée</span>'
+          : `<button class="btn-scan" id="btnDetailFav-${realIdx}" title="Génère des étapes beaucoup plus précises (${_creditsInfo.costs.recipe} crédits)" style="margin:0;padding:0.5rem 1.25rem;font-size:0.9rem;background:var(--accent);width:auto;" onclick="detailFav(${realIdx}, ${fi})">🔍 Détailler la recette</button>`}
       </div>
       <div class="recipe-detail show">
         <div class="recipe-detail-header">
@@ -3186,6 +3215,75 @@ function showFavDetail(fi) {
         </div>` : ''}
       </div>
     </div>`;
+}
+
+// ============================
+// PARTAGER / DÉTAILLER une recette de la communauté ou des favoris
+// ============================
+let _detailBusy = false;
+
+async function shareFav(realIdx) {
+  const f = favorites[realIdx];
+  if (f && f.recipe) await shareRecipeObject(f.recipe);
+}
+
+async function shareCommunity(ci) {
+  const cr = communityRecipes[ci];
+  if (!cr || !cr.recipe) return;
+  // Si tu as détaillé la recette, c'est ta version détaillée qui est partagée
+  const favC = favorites.find(f => f.type === 'community' && f.source_id === cr.id);
+  await shareRecipeObject(favC ? favC.recipe : cr.recipe);
+}
+
+// Lance la génération IA sur une recette et gère l'état du bouton. Retourne les étapes, ou null si échec.
+async function runDetail(recipe, btnId) {
+  if (_detailBusy) return null;
+  _detailBusy = true;
+  try {
+    if (!(await ensureCredits(_creditsInfo.costs.recipe))) return null;
+    const btn = document.getElementById(btnId);
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Détail en cours...'; }
+    showToast('🔍 Détail en cours, quelques secondes…', 'success');
+    return await generateDetailedSteps(recipe);
+  } catch (e) {
+    console.error(e);
+    showToast((e && /crédit/i.test(e.message)) ? e.message : 'Impossible de détailler la recette, réessaie.', 'error');
+    const b = document.getElementById(btnId);
+    if (b) { b.disabled = false; b.textContent = '🔍 Détailler' + (btnId.indexOf('Card') === -1 ? ' la recette' : ''); }
+    return null;
+  } finally {
+    _detailBusy = false;
+  }
+}
+
+// fi = index dans la liste filtrée de l'onglet pour revenir sur la fiche détail, ou -1 si on vient de la grille
+async function detailFav(realIdx, fi) {
+  const f = favorites[realIdx];
+  if (!f || !f.recipe || f.recipe.detailed) return;
+  const steps = await runDetail(f.recipe, fi >= 0 ? 'btnDetailFav-' + realIdx : 'btnDetailFavCard-' + realIdx);
+  if (!steps) return;
+  f.recipe = { ...f.recipe, steps, detailed: true };
+  saveFavorites();
+  showToast('Recette détaillée : ' + steps.length + ' étapes !', 'success');
+  if (fi >= 0) showFavDetail(fi); else renderFavorites();
+}
+
+// La recette de la communauté n'est pas modifiée pour les autres : la version détaillée est enregistrée
+// dans TES favoris (ajoutée automatiquement si besoin) et c'est elle qui s'affiche ensuite pour toi.
+async function detailCommunity(ci, fromDetail) {
+  const cr = communityRecipes[ci];
+  if (!cr || !cr.recipe) return;
+  const favC = favorites.find(f => f.type === 'community' && f.source_id === cr.id);
+  const base = favC ? favC.recipe : cr.recipe;
+  if (base.detailed) return;
+  const steps = await runDetail(base, fromDetail ? 'btnDetailComm-' + ci : 'btnDetailCommCard-' + ci);
+  if (!steps) return;
+  const detailed = { ...base, steps, detailed: true };
+  if (favC) favC.recipe = detailed;
+  else favorites.push({ id: 'com_' + cr.id, type: 'community', recipe: detailed, source_id: cr.id, author_name: cr.author_name, added_at: new Date().toISOString() });
+  saveFavorites();
+  showToast(favC ? 'Recette détaillée : ' + steps.length + ' étapes !' : '⭐ Version détaillée ajoutée à tes favoris (' + steps.length + ' étapes)', 'success');
+  if (fromDetail) showCommunityDetail(ci); else renderCommunity();
 }
 
 // ============================
@@ -4408,7 +4506,11 @@ function scPayload(s) {
 }
 
 async function shareRecipeCode(index) {
-  const r = window._currentRecipes && window._currentRecipes[index];
+  return shareRecipeObject(window._currentRecipes && window._currentRecipes[index]);
+}
+
+// Partage par code d'une recette quelconque (Recettes, Communauté ou Favoris)
+async function shareRecipeObject(r) {
   if (!r || _scBusy) return;
   const token = localStorage.getItem('auth_token');
   if (!token || token === 'guest') { showToast('Connecte-toi pour partager une recette avec un code', 'error'); return; }
