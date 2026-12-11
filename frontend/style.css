@@ -744,3 +744,11 @@ body.pwa-banner-open .page {
 }
 .theme-input { width: 100%; margin-top: 0.6rem; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 0.55rem 0.9rem; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.8rem; outline: none; transition: border 0.2s; box-sizing: border-box; }
 .theme-input:focus { border-color: var(--accent); }
+/* Recettes communauté : actions secondaires affichées au clic sur la recette */
+.community-recipe-toggle { cursor: pointer; border-radius: 12px; margin-bottom: 1rem; -webkit-tap-highlight-color: transparent; }
+.community-recipe-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.community-recipe-toggle .community-badges { margin-bottom: 0; }
+.community-chevron { display: inline-block; color: var(--muted); font-size: 0.8em; margin-left: 0.25rem; transition: transform 0.2s; }
+.community-card.open .community-chevron { transform: rotate(180deg); color: var(--accent); }
+.community-more { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; padding-top: 0.75rem; }
+.community-more[hidden] { display: none; }
