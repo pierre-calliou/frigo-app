@@ -1,3 +1,6 @@
+#suite de stats : tho.baranger@proton.me
+
+
 # 🧊 FrigoSmart
   
 Application de gestion de frigo intelligente — scan de produits, suivi des stocks et bientôt des recettes.
