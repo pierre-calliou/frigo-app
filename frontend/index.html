@@ -2754,7 +2754,7 @@ function renderCommunity() {
       : '';
 
     return `
-      <div class="community-card" id="ccard-${cr.id}">
+      <div class="community-card${communityOpenCards.has(cr.id) ? ' open' : ''}" id="ccard-${cr.id}">
         <div class="community-card-header">
           <div class="community-avatar">${escHtml(initials)}</div>
           <div>
@@ -2762,12 +2762,15 @@ function renderCommunity() {
             <div class="community-date">${dateStr}</div>
           </div>
         </div>
-        <div style="font-size:2rem;margin-bottom:0.5rem">${escHtml(r.emoji || '🍳')}</div>
-        <div class="community-recipe-title">${escHtml(r.name)}</div>
-        <div class="community-recipe-desc">${escHtml(r.description || '')}</div>
-        <div class="community-badges">
-          ${r.time ? `<span class="recipe-badge badge-time">⏱ ${escHtml(r.time)}</span>` : ''}
-          ${r.difficulty ? `<span class="recipe-badge badge-diff">📊 ${escHtml(r.difficulty)}</span>` : ''}
+        <div class="community-recipe-toggle" role="button" tabindex="0" aria-expanded="${communityOpenCards.has(cr.id)}" aria-controls="cmore-${cr.id}" title="Appuie pour afficher les actions"
+             onclick="toggleCommunityMore('${cr.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleCommunityMore('${cr.id}')}">
+          <div style="font-size:2rem;margin-bottom:0.5rem">${escHtml(r.emoji || '🍳')}</div>
+          <div class="community-recipe-title">${escHtml(r.name)} <span class="community-chevron" aria-hidden="true">▾</span></div>
+          <div class="community-recipe-desc">${escHtml(r.description || '')}</div>
+          <div class="community-badges">
+            ${r.time ? `<span class="recipe-badge badge-time">⏱ ${escHtml(r.time)}</span>` : ''}
+            ${r.difficulty ? `<span class="recipe-badge badge-diff">📊 ${escHtml(r.difficulty)}</span>` : ''}
+          </div>
         </div>
         <div class="community-actions">
           <button class="community-btn ${liked ? 'liked' : ''}" onclick="toggleLike('${cr.id}', ${ci})">
@@ -2776,6 +2779,9 @@ function renderCommunity() {
           <button class="community-btn" onclick="toggleComments('${cr.id}')">
             💬 ${cr.comments.length}
           </button>
+          ${isAuthor ? `<button class="community-btn danger" onclick="deleteCommunityRecipe('${cr.id}', ${ci})">🗑️</button>` : ''}
+        </div>
+        <div class="community-more" id="cmore-${cr.id}" ${communityOpenCards.has(cr.id) ? '' : 'hidden'}>
           <button class="community-btn ${isFavCommunity(cr.id) ? 'liked' : ''}" id="cfavbtn-${cr.id}" onclick="toggleCommunityFavorite(${ci}, '${cr.id}')">
             ⭐ ${isFavCommunity(cr.id) ? 'Favori' : 'Favoris'}
           </button>
@@ -2794,7 +2800,6 @@ function renderCommunity() {
           ${(isFavCommunity(cr.id) ? favorites.find(f => f.type === 'community' && f.source_id === cr.id).recipe : r).detailed
             ? '<button class="community-btn" disabled>🔍 Détaillée</button>'
             : `<button class="community-btn" id="btnDetailCommCard-${ci}" onclick="detailCommunity(${ci}, false)">🔍 Détailler</button>`}
-          ${isAuthor ? `<button class="community-btn danger" onclick="deleteCommunityRecipe('${cr.id}', ${ci})">🗑️</button>` : ''}
         </div>
         <div class="community-comments" id="comments-${cr.id}" style="display:none">
           ${commentsHtml}
@@ -2815,6 +2820,23 @@ function escHtml(str) {
 // Encode tout caractère sensible en \xNN : sûr à la fois dans l'attribut et dans la chaîne JS.
 function escJs(str) {
   return String(str==null?'':str).replace(/[\\'"<>&\r\n]/g, c => '\\x' + c.charCodeAt(0).toString(16).padStart(2,'0'));
+}
+
+// Cartes dont les actions secondaires sont affichées (conservé entre deux rafraîchissements de la liste)
+const communityOpenCards = new Set();
+
+function toggleCommunityMore(id) {
+  const more = document.getElementById('cmore-' + id);
+  if (!more) return;
+  const open = more.hidden;          // caché → on l'ouvre
+  more.hidden = !open;
+  if (open) communityOpenCards.add(id); else communityOpenCards.delete(id);
+  const card = document.getElementById('ccard-' + id);
+  if (card) {
+    card.classList.toggle('open', open);
+    const t = card.querySelector('.community-recipe-toggle');
+    if (t) t.setAttribute('aria-expanded', String(open));
+  }
 }
 
 function toggleComments(id) {
