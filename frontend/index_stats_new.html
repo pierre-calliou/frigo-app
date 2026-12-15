@@ -582,6 +582,8 @@
     <div class="sx-hero" id="statsHero"></div>
     <div id="statsGarden"></div>
     <div id="statsEngage"></div>
+    <div id="statsPro"></div>
+    <div id="statsSocial"></div>
     <div class="stats-section" id="statsPriority"></div>
     <div class="stats-section-title">📆 Ta semaine</div>
     <div class="stats-grid" id="statsCardsGrid"></div>
@@ -2695,7 +2697,7 @@ window.showPage = function(name, btn) {
   if (name === 'shopping') renderShoppingList();
   if (name === 'community') loadCommunity();
   if (name === 'favorites') renderFavorites();
-  if (name === 'stats') renderStats();
+  if (name === 'stats') { renderStats(); syncGarden(); }
   if (name === 'home') renderHomeGarden();
   if (name === 'settings') {
     renderTools();
@@ -3971,6 +3973,90 @@ function sxPlant(e) {
   return { ico: SX_FRUITS[hash % SX_FRUITS.length], txt: 'prêt à récolter' };
 }
 
+const SX_DECOR = [
+  [3,'🦋','un papillon','left:18%;top:30%'], [8,'🐝','une abeille','left:62%;top:24%'],
+  [15,'🏡','une cabane','left:6%;bottom:46%'], [25,'🌳','un grand arbre','right:7%;bottom:45%'],
+  [40,'🌈','un arc-en-ciel','left:40%;top:5%']
+];
+document.head.insertAdjacentHTML('beforeend', '<style>.gd-plant{position:absolute;font-size:1.8rem;animation:gdSway 3s ease-in-out infinite;transform-origin:bottom}@keyframes gdSway{50%{transform:rotate(7deg)}}@media(prefers-reduced-motion:reduce){.gd-plant{animation:none}}</style>');
+
+const SX_BOX = 'background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1.1rem;margin-bottom:1rem';
+
+// Missions du jour et analyses
+function renderPro() {
+  const el = document.getElementById('statsPro');
+  if (!el) return;
+  const log = sxGetLog(), today = new Date().toDateString();
+  const todayLog = log.filter(e => new Date(e.d).toDateString() === today);
+  const journal = getJournalHistory().find(e => e.date === sxDayKey(0));
+  const missions = [
+    ['Sauver un produit', todayLog.some(e => e.t === 'eaten')],
+    ['Remplir ton journal', !!journal],
+    ['Finir la journée sans rien jeter (selon ton journal)', !!journal && journal.thrown + journal.wasted === 0 && !todayLog.some(e => e.t === 'thrown')]
+  ];
+  const done = missions.filter(m => m[1]).length;
+  const thrown = log.filter(e => e.t === 'thrown'), eaten = log.length - thrown.length;
+  const counts = {};
+  thrown.forEach(e => counts[e.n] = (counts[e.n] || 0) + 1);
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  el.innerHTML = `
+    <div style="${SX_BOX}"><strong>📋 Missions du jour ${done}/3</strong>
+      ${missions.map(m => `<div style="margin-top:0.4rem">${m[1] ? '✅' : '⬜'} ${m[0]}</div>`).join('')}
+      ${done === 3 ? '<div style="margin-top:0.6rem">🎉 Journée parfaite !</div>' : ''}</div>
+    <div style="${SX_BOX}"><strong>🔬 Ton analyse</strong>
+      <div style="margin-top:0.5rem">Taux de sauvetage : <strong>${log.length ? Math.round(eaten / log.length * 100) + ' %' : '—'}</strong></div>
+      <div>Argent perdu (estimation) : <strong>${(thrown.length * SX_EURO).toLocaleString('fr-FR')} €</strong></div>
+      <div style="margin-top:0.5rem">${top.length ? 'Les plus jetés : ' + top.map(t => `${escHtml(t[0])} (${t[1]})`).join(', ') + `<br>💡 La prochaine fois, achète moins de « ${escHtml(top[0][0])} » ou congèle ce qui peut l'être avant la date.` : 'Aucun produit jeté enregistré.'}</div></div>`;
+}
+
+// Sauvegarde du jardin, total collectif et défi entre amis
+async function syncGarden(extra) {
+  const el = document.getElementById('statsSocial');
+  const token = localStorage.getItem('auth_token');
+  if (!el) return;
+  if (!token || token === 'guest') {
+    el.innerHTML = `<div style="${SX_BOX}">👥 Connecte-toi pour sauvegarder ton jardin et défier tes amis.</div>`;
+    return;
+  }
+  try {
+    const key = userKey('saveLog');
+    const res = await fetch(API_URL + '/api/garden', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify({ log: sxGetLog(), ...extra })
+    });
+    const data = await res.json();
+    if (!data.success) { showToast(data.error || 'Erreur', 'error'); return; }
+    if (key !== userKey('saveLog')) return;
+    localStorage.setItem(key, JSON.stringify(data.log));
+    renderStatsCards();
+    const input = 'width:100%;box-sizing:border-box;margin-top:0.5rem;padding:0.6rem;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--text)';
+    el.innerHTML = `
+      <div style="${SX_BOX}"><strong>🌍 Jardin collectif</strong>
+        <div style="font-size:2rem;font-weight:800">${Number(data.total)}</div>produits sauvés par toute la communauté</div>
+      <div style="${SX_BOX}"><strong>👥 Défi entre amis (7 jours)</strong>
+      ${data.group ? `<div style="margin:0.5rem 0">Code à partager : <strong>${escHtml(data.group)}</strong></div>
+        ${data.ranking.map((r, i) => `<div>${['🥇','🥈','🥉'][i] || i + 1 + '.'} ${escHtml(r.pseudo)}${r.me ? ' (toi)' : ''} : <strong>${Number(r.week)}</strong></div>`).join('')}
+        <button class="btn-secondary" style="margin-top:0.7rem;padding:0.5rem 1rem" onclick="syncGarden({leave:true})">Quitter le groupe</button>`
+      : `<div style="font-size:0.85rem;color:var(--muted)">Seules les personnes ayant le code voient ton pseudo et ton score. N'utilise pas ton vrai nom.</div>
+        <input id="gdPseudo" maxlength="20" placeholder="Ton pseudo" style="${input}">
+        <input id="gdCode" maxlength="8" placeholder="Code d'un ami (vide = nouveau groupe)" style="${input}">
+        <button class="btn-primary" style="margin-top:0.7rem;padding:0.6rem 1.2rem" onclick="joinGarden()">Rejoindre</button>`}
+      </div>`;
+  } catch (e) {
+    el.innerHTML = `<div style="${SX_BOX}">Le jardin collectif est indisponible pour le moment.</div>`;
+  }
+}
+
+function joinGarden() {
+  const pseudo = document.getElementById('gdPseudo').value.trim();
+  if (!pseudo) { showToast('Choisis un pseudo', 'error'); return; }
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const group = document.getElementById('gdCode').value.trim().toUpperCase()
+    || [...crypto.getRandomValues(new Uint8Array(8))].map(n => abc[n % 32]).join('');
+  syncGarden({ pseudo, group });
+}
+
 function renderGarden() {
   renderHomeGarden();
   const el = document.getElementById('statsGarden');
@@ -3983,11 +4069,15 @@ function renderGarden() {
     ...dead.slice(0, 6).map(e => ({ ico: '🍂', title: e.n + ' : jeté' })),
     ...saved.slice(0, 40 - Math.min(6, dead.length)).map(e => { const p = sxPlant(e); return { ico: p.ico, title: e.n + ' : ' + p.txt }; })
   ];
-  const size = Math.max(16, Math.ceil((plots.length + 1) / 8) * 8);
-  const cells = Array.from({ length: Math.min(40, size) }, (_, i) => {
-    const p = plots[i];
-    return `<div title="${p ? escHtml(p.title) : 'Parcelle libre'}" style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:clamp(1.1rem,5vw,2rem);border-radius:10px;background:rgba(120,80,40,${p ? 0.28 : 0.12})">${p ? p.ico : ''}</div>`;
-  }).join('');
+  const hour = new Date().getHours(), night = hour < 7 || hour >= 20;
+  const spots = plots.map((p, i) => `<span class="gd-plant" title="${escHtml(p.title)}" style="left:${3 + (i * 37) % 90}%;bottom:${4 + (i * 23) % 46}%;z-index:${60 - (i * 23) % 46};animation-delay:-${i % 7 * 0.4}s">${p.ico}</span>`).join('');
+  const decor = SX_DECOR.filter(d => saved.length >= d[0]).map(d => `<span class="gd-plant" title="${d[2]}" style="${d[3]};font-size:2.4rem">${d[1]}</span>`).join('');
+  const nextDecor = SX_DECOR.find(d => saved.length < d[0]);
+  const cells = `<div style="position:relative;height:300px;border-radius:16px;overflow:hidden;margin:1rem 0;background:linear-gradient(${night ? '#0b1630,#24365e' : '#7ec8f2,#d9f2ff'})">
+    <span style="position:absolute;right:8%;top:6%;font-size:2.6rem">${night ? '🌙' : '☀️'}</span>
+    <div style="position:absolute;left:-15%;right:-15%;bottom:-25%;height:85%;border-radius:50% 50% 0 0;background:linear-gradient(#6abf4b,#2f6b2a)"></div>
+    ${spots}${decor}</div>
+    <div style="font-size:0.85rem;color:var(--muted);margin-bottom:0.5rem">${nextDecor ? `🔒 Prochain déblocage : ${nextDecor[2]} dans ${nextDecor[0] - saved.length} produit(s) sauvé(s)` : '🏆 Tous les décors sont débloqués !'}</div>`;
   const growing = saved.filter(e => Date.now() - new Date(e.d).getTime() < 3 * 864e5).length;
 
   el.innerHTML = `
@@ -3999,7 +4089,7 @@ function renderGarden() {
         </div>
         <button class="btn-primary" style="padding:0.6rem 1.2rem;font-size:0.9rem" onclick="shareGarden()">📤 Partager mon jardin</button>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:1rem 0">${cells}</div>
+      ${cells}
       <div style="font-size:0.88rem">${growing ? `🌱 ${growing} pousse${growing > 1 ? 's' : ''} en cours : reviens dans quelques jours pour voir ce qu'elle${growing > 1 ? 's' : ''} donne${growing > 1 ? 'nt' : ''}.` : 'Mange un produit avant sa date, marque-le « Mangé » et une graine est plantée.'}</div>
     </div>`;
 }
@@ -4112,6 +4202,7 @@ function renderStatsEngage() {
 function renderStatsCards() {
   renderStatsHero();
   renderGarden();
+  renderPro();
   renderStatsEngage();
   renderStatsPriority();
   renderStatsBadges();
