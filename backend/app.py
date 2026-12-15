@@ -1224,9 +1224,13 @@ def set_userdata(key):
 # ─────────────────────────────────────────────
 
 def _clean_log(log):
-    out = []
+    out, per_day = [], {}
     for e in (log if isinstance(log, list) else [])[:300]:
         if isinstance(e, dict) and e.get("t") in ("eaten", "thrown") and isinstance(e.get("d"), str):
+            day = (e["t"], e["d"][:10])
+            per_day[day] = per_day.get(day, 0) + 1
+            if e["t"] == "eaten" and per_day[day] > 8:   # anti-triche : 8 produits sauvés par jour maximum
+                continue
             out.append({"d": e["d"][:30], "t": e["t"], "n": str(e.get("n", ""))[:60]})
     return out
 
