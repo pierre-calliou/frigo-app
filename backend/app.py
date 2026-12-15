@@ -257,6 +257,8 @@ def init_db():
             recipe_hash TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL
         )
     """)
+    cur.execute("CREATE TABLE IF NOT EXISTS garden (username TEXT PRIMARY KEY, log TEXT DEFAULT '[]', pseudo TEXT, grp TEXT)")
+    cur.execute("ALTER TABLE garden ENABLE ROW LEVEL SECURITY")   # API publique Supabase : aucun accès
     cur.execute("CREATE INDEX IF NOT EXISTS shared_recipes_author_idx ON shared_recipes (author, recipe_hash)")
     cur.execute("ALTER TABLE shared_recipes ENABLE ROW LEVEL SECURITY")   # API publique Supabase : aucun accès
     cur.execute("DELETE FROM shared_recipes WHERE expires_at < %s", (datetime.now(timezone.utc).isoformat(),))
@@ -1108,6 +1110,7 @@ def delete_account():
                 cur.execute("UPDATE community_recipes SET comments = %s, likes = %s WHERE id = %s",
                     (json.dumps(new_comments), json.dumps(new_likes), r["id"]))
         cur.execute("DELETE FROM user_data WHERE username = %s", (username,))
+        cur.execute("DELETE FROM garden WHERE username = %s", (username,))
         cur.execute("DELETE FROM shared_recipes WHERE author = %s", (username,))
         # Dissocie les preuves de consentement cookies du compte (la preuve anonyme est conservée)
         cur.execute("UPDATE cookie_consents SET username = NULL WHERE username = %s", (username,))
@@ -1215,6 +1218,67 @@ def set_userdata(key):
         cache["user_data"][username][key] = new_data
         save_cache(cache)
     return jsonify({"success": True})
+
+# ─────────────────────────────────────────────
+#  JARDIN : sauvegarde, total collectif et défi entre amis
+# ─────────────────────────────────────────────
+
+def _clean_log(log):
+    out = []
+    for e in (log if isinstance(log, list) else [])[:300]:
+        if isinstance(e, dict) and e.get("t") in ("eaten", "thrown") and isinstance(e.get("d"), str):
+            out.append({"d": e["d"][:30], "t": e["t"], "n": str(e.get("n", ""))[:60]})
+    return out
+
+@app.route("/api/garden", methods=["POST"])
+@limiter.limit("30 per minute")
+def garden_sync():
+    user = get_user_by_token(_bearer_token())
+    if not user:
+        return jsonify({"success": False, "error": "Non connecté"}), 401
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"success": False, "error": "Requête invalide"}), 400
+    username = user["username"]
+    conn = None
+    try:
+        conn = get_db()
+        cur = conn.cursor()
+        cur.execute("SELECT log, pseudo, grp FROM garden WHERE username = %s", (username,))
+        row = cur.fetchone()
+        old_log, pseudo, grp = (json.loads(row[0] or "[]"), row[1], row[2]) if row else ([], None, None)
+        # Fusion appareil + serveur, sans doublon
+        merged = {(e["d"], e["n"]): e for e in _clean_log(old_log) + _clean_log(body.get("log"))}
+        log = sorted(merged.values(), key=lambda e: e["d"], reverse=True)[:300]
+        if body.get("leave") is True:
+            pseudo, grp = None, None
+        elif body.get("group") is not None:
+            code = str(body.get("group"))
+            name = re.sub(r"[^\w \-]", "", str(body.get("pseudo", ""))).strip()[:20]
+            if not re.fullmatch(r"[A-Z0-9]{8}", code) or not name:
+                return jsonify({"success": False, "error": "Code ou pseudo invalide"}), 400
+            pseudo, grp = name, code
+        cur.execute(
+            "INSERT INTO garden (username, log, pseudo, grp) VALUES (%s, %s, %s, %s) "
+            "ON CONFLICT (username) DO UPDATE SET log = EXCLUDED.log, pseudo = EXCLUDED.pseudo, grp = EXCLUDED.grp",
+            (username, json.dumps(log), pseudo, grp))
+        since = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()[:19]
+        total, ranking = 0, []
+        cur.execute("SELECT username, log, pseudo, grp FROM garden")
+        for name, raw, nick, g in cur.fetchall():
+            eaten = [e for e in json.loads(raw or "[]") if e["t"] == "eaten"]
+            total += len(eaten)
+            if grp and g == grp:
+                ranking.append({"pseudo": nick, "week": sum(e["d"] >= since for e in eaten), "me": name == username})
+        conn.commit()
+        ranking.sort(key=lambda r: r["week"], reverse=True)
+        return jsonify({"success": True, "log": log, "total": total, "group": grp, "ranking": ranking[:30]})
+    except Exception as e:
+        print(f"garden error: {e}")
+        return jsonify({"success": False, "error": "Base de données indisponible, réessaie"}), 503
+    finally:
+        if conn:
+            conn.close()
 
 # ─────────────────────────────────────────────
 #  SCAN
