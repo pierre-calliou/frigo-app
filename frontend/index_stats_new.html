@@ -43,7 +43,7 @@
     <button class="nav-link" onclick="showPage('frigo',this)">❄️ Frigo</button>
     <button class="nav-link" onclick="showPage('scan',this)">📷 Scanner</button>
     <button class="nav-link" onclick="showPage('recipes',this)">🍳 Recettes</button>
-    <button class="nav-link" onclick="showPage('stats',this)">🌱 Mon jardin</button>
+    <button class="nav-link" onclick="showPage('stats',this)">📊 Mon impact</button>
     <button class="nav-link" onclick="showPage('chat',this)">🤖 IA</button>
     <button class="nav-link" onclick="showPage('community',this)">🌍 Communauté</button>
     <button class="nav-link" onclick="showPage('favorites',this)">⭐ Favoris</button>
@@ -3911,7 +3911,7 @@ function sxConsumeItem(item, type) {
   else fridgeItems.splice(idx, 1);
   saveFridge();
   sxPushLog(type, item.name);
-  showToast(type === 'eaten' ? '✅ Bien joué, une graine plantée dans ton jardin ! 🌱' : '🗑️ Noté, on fera mieux la prochaine fois', 'success');
+  showToast(type === 'eaten' ? '✅ Enregistré : +1 produit sauvé' : '🗑️ Noté, on fera mieux la prochaine fois', 'success');
   renderFridge();
   const sp = document.getElementById('page-stats');
   if (sp && sp.classList.contains('active')) renderStats();
@@ -3962,7 +3962,7 @@ function renderStatsBadges() {
 // ---- Impact, niveau et défi de la semaine ----
 // Estimations volontairement simples (affichées à l'utilisateur), à ajuster avec une source fiable
 const SX_EURO = 1.5, SX_CO2 = 0.5;
-const SX_LEVELS = [[0,'🌱 Graine'],[50,'🌿 Pousse'],[150,'🥕 Cuistot malin'],[300,'🦸 Sauveur de frigo'],[600,'🌍 Héros anti-gaspi']];
+const SX_LEVELS = [[0,'Novice'],[50,'Régulier'],[150,'Optimisé'],[300,'Expert'],[600,'Zéro déchet']];
 
 function sxWeekStart(back) {
   const d = new Date(); d.setHours(0,0,0,0);
@@ -4013,7 +4013,7 @@ function renderPro() {
   el.innerHTML = `
     <div style="${SX_BOX}"><strong>📋 Missions du jour ${done}/3</strong>
       ${missions.map(m => `<div style="margin-top:0.4rem">${m[1] ? '✅' : '⬜'} ${m[0]}</div>`).join('')}
-      ${done === 3 ? '<div style="margin-top:0.6rem">🎉 Journée parfaite !</div>' : ''}</div>
+      ${done === 3 ? '<div style="margin-top:0.6rem">Journée parfaite.</div>' : ''}</div>
     <div style="${SX_BOX}"><strong>🔬 Ton analyse</strong>
       <div style="margin-top:0.5rem">Taux de sauvetage : <strong>${log.length ? Math.round(eaten / log.length * 100) + ' %' : '—'}</strong></div>
       <div>Argent perdu (estimation) : <strong>${(thrown.length * SX_EURO).toLocaleString('fr-FR')} €</strong></div>
@@ -4026,7 +4026,7 @@ async function syncGarden(extra) {
   const token = localStorage.getItem('auth_token');
   if (!el) return;
   if (!token || token === 'guest') {
-    el.innerHTML = `<div style="${SX_BOX}">👥 Connecte-toi pour sauvegarder ton jardin et défier tes amis.</div>`;
+    el.innerHTML = `<div style="${SX_BOX}">👥 Connecte-toi pour sauvegarder tes stats et te comparer à tes amis.</div>`;
     return;
   }
   try {
@@ -4043,9 +4043,9 @@ async function syncGarden(extra) {
     renderStatsCards();
     const input = 'width:100%;box-sizing:border-box;margin-top:0.5rem;padding:0.6rem;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--text)';
     el.innerHTML = `
-      <div style="${SX_BOX}"><strong>🌍 Jardin collectif</strong>
+      <div style="${SX_BOX}"><strong>🌍 Impact collectif</strong>
         <div style="font-size:2rem;font-weight:800">${Number(data.total)}</div>produits sauvés par toute la communauté</div>
-      <div style="${SX_BOX}"><strong>👥 Défi entre amis (7 jours)</strong>
+      <div style="${SX_BOX}"><strong>👥 Classement entre amis (7 jours)</strong>
       ${data.group ? `<div style="margin:0.5rem 0">Code à partager : <strong>${escHtml(data.group)}</strong></div>
         ${data.ranking.map((r, i) => `<div>${['🥇','🥈','🥉'][i] || i + 1 + '.'} ${escHtml(r.pseudo)}${r.me ? ' (toi)' : ''} : <strong>${Number(r.week)}</strong></div>`).join('')}
         <button class="btn-secondary" style="margin-top:0.7rem;padding:0.5rem 1rem" onclick="syncGarden({leave:true})">Quitter le groupe</button>`
@@ -4055,7 +4055,7 @@ async function syncGarden(extra) {
         <button class="btn-primary" style="margin-top:0.7rem;padding:0.6rem 1.2rem" onclick="joinGarden()">Rejoindre</button>`}
       </div>`;
   } catch (e) {
-    el.innerHTML = `<div style="${SX_BOX}">Le jardin collectif est indisponible pour le moment.</div>`;
+    el.innerHTML = `<div style="${SX_BOX}">Le classement est indisponible pour le moment.</div>`;
   }
 }
 
@@ -4073,35 +4073,32 @@ function renderGarden() {
   const el = document.getElementById('statsGarden');
   if (!el) return;
   const log = sxGetLog();
-  const saved = log.filter(e => e.t === 'eaten');
-  // une feuille morte reste 7 jours pour chaque produit jeté
-  const dead = log.filter(e => e.t === 'thrown' && Date.now() - new Date(e.d).getTime() < 7 * 864e5);
-  const plots = [
-    ...dead.slice(0, 6).map(e => ({ ico: '🍂', title: e.n + ' : jeté' })),
-    ...saved.slice(0, 40 - Math.min(6, dead.length)).map(e => { const p = sxPlant(e); return { ico: p.ico, title: e.n + ' : ' + p.txt }; })
-  ];
-  const hour = new Date().getHours(), night = hour < 7 || hour >= 20;
-  const spots = plots.map((p, i) => `<span class="gd-plant" title="${escHtml(p.title)}" style="left:${3 + (i * 37) % 90}%;bottom:${4 + (i * 23) % 46}%;z-index:${60 - (i * 23) % 46};animation-delay:-${i % 7 * 0.4}s">${p.ico}</span>`).join('');
-  const decor = SX_DECOR.filter(d => saved.length >= d[0]).map(d => `<span class="gd-plant" title="${d[2]}" style="${d[3]};font-size:2.4rem">${d[1]}</span>`).join('');
-  const nextDecor = SX_DECOR.find(d => saved.length < d[0]);
-  const cells = `<div style="position:relative;height:300px;border-radius:16px;overflow:hidden;margin:1rem 0;background:linear-gradient(${night ? '#0b1630,#24365e' : '#7ec8f2,#d9f2ff'})">
-    <span style="position:absolute;right:8%;top:6%;font-size:2.6rem">${night ? '🌙' : '☀️'}</span>
-    <div style="position:absolute;left:-15%;right:-15%;bottom:-25%;height:85%;border-radius:50% 50% 0 0;background:linear-gradient(#6abf4b,#2f6b2a)"></div>
-    ${spots}${decor}</div>
-    <div style="font-size:0.85rem;color:var(--muted);margin-bottom:0.5rem">${nextDecor ? `🔒 Prochain déblocage : ${nextDecor[2]} dans ${nextDecor[0] - saved.length} produit(s) sauvé(s)` : '🏆 Tous les décors sont débloqués !'}</div>`;
-  const growing = saved.filter(e => Date.now() - new Date(e.d).getTime() < 3 * 864e5).length;
-
+  const saved = log.filter(e => e.t === 'eaten'), thrown = log.filter(e => e.t === 'thrown');
+  const rate = log.length ? Math.round(saved.length / log.length * 100) : null;
+  const fr = n => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+  // Calendrier d'activité sur 15 semaines (1 case = 1 jour, plus c'est foncé, plus tu as sauvé de produits)
+  const key = d => d.toLocaleDateString('sv');
+  const perDay = {};
+  saved.forEach(e => { const k = key(new Date(e.d)); perDay[k] = (perDay[k] || 0) + 1; });
+  const start = sxWeekStart(14), cells = [];
+  for (let i = 0; i < 15 * 7; i++) {
+    const d = new Date(start); d.setDate(d.getDate() + i);
+    const n = perDay[key(d)] || 0, future = d > new Date();
+    cells.push(`<div title="${d.toLocaleDateString('fr-FR')} : ${n} sauvé(s)" style="aspect-ratio:1;border-radius:3px;background:${future ? 'transparent' : n ? `rgba(74,222,128,${Math.min(1, 0.3 + n * 0.25)})` : 'var(--surface2)'}"></div>`);
+  }
+  const stat = (v, l) => `<div style="flex:1;min-width:110px"><div style="font-size:1.9rem;font-weight:800;line-height:1.1">${v}</div><div style="color:var(--muted);font-size:0.82rem">${l}</div></div>`;
   el.innerHTML = `
-    <div style="background:var(--surface);border:2px solid var(--accent);border-radius:20px;padding:1.25rem;margin:1rem 0">
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1.25rem;margin:1rem 0">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap">
-        <div>
-          <div class="section-title" style="font-size:1.5rem">🌻 Ton jardin anti-gaspi</div>
-          <div style="color:var(--muted);font-size:0.85rem">${saved.length} plante${saved.length > 1 ? 's' : ''} · chaque produit sauvé en fait pousser une</div>
-        </div>
-        <button class="btn-primary" style="padding:0.6rem 1.2rem;font-size:0.9rem" onclick="shareGarden()">📤 Partager mon jardin</button>
+        <div class="section-title" style="font-size:1.4rem">Ton impact anti-gaspi</div>
+        <button class="btn-secondary" style="padding:0.5rem 1rem;font-size:0.85rem" onclick="shareGarden()">Partager mon bilan</button>
       </div>
-      ${cells}
-      <div style="font-size:0.88rem">${growing ? `🌱 ${growing} pousse${growing > 1 ? 's' : ''} en cours : reviens dans quelques jours pour voir ce qu'elle${growing > 1 ? 's' : ''} donne${growing > 1 ? 'nt' : ''}.` : 'Mange un produit avant sa date, marque-le « Mangé » et une graine est plantée.'}</div>
+      <div style="display:flex;gap:1rem;flex-wrap:wrap;margin:1.1rem 0">
+        ${stat(saved.length, 'produits sauvés')}${stat(fr(saved.length * SX_EURO) + ' €', 'économisés (estim.)')}${stat(fr(saved.length * SX_CO2) + ' kg', 'CO₂e évités (estim.)')}${stat(rate === null ? '—' : rate + ' %', 'taux de sauvetage')}
+      </div>
+      <div style="color:var(--muted);font-size:0.82rem;margin-bottom:0.4rem">Activité des 15 dernières semaines</div>
+      <div style="display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:3px">${cells.join('')}</div>
+      <div style="margin-top:0.8rem;font-size:0.88rem;color:var(--muted)">${thrown.length ? `${thrown.length} produit${thrown.length > 1 ? 's' : ''} jeté${thrown.length > 1 ? 's' : ''} : environ ${fr(thrown.length * SX_EURO)} € perdus.` : 'Marque un produit « Mangé » ou « Jeté » dans ton frigo pour alimenter tes stats.'}</div>
     </div>`;
 }
 
@@ -4110,32 +4107,34 @@ function renderHomeGarden() {
   if (!el) return;
   const saved = sxGetLog().filter(e => e.t === 'eaten');
   const st = sxFridgeState(), streak = sxStreak();
-  const msg = st.soon ? `⏰ ${st.soon} produit${st.soon > 1 ? 's' : ''} à sauver avant qu'il soit trop tard`
-    : saved.length ? `${saved.slice(0, 6).map(e => sxPlant(e).ico).join(' ')} Ton jardin t'attend`
-    : 'Plante ta première graine en sauvant un produit';
+  const msg = st.soon ? `${st.soon} produit${st.soon > 1 ? 's' : ''} à consommer bientôt`
+    : saved.length ? `${saved.length} produit${saved.length > 1 ? 's' : ''} sauvé${saved.length > 1 ? 's' : ''} · ${(saved.length * SX_EURO).toLocaleString('fr-FR')} € économisés (estim.)`
+    : 'Commence à suivre ce que tu sauves';
   el.innerHTML = `
     <button onclick="showPage('stats')" style="width:100%;text-align:left;cursor:pointer;background:var(--surface);border:2px solid var(--accent);border-radius:16px;padding:0.9rem 1.1rem;color:var(--text);font-family:inherit">
-      <strong>🌻 Mon jardin anti-gaspi</strong>${streak ? ` · 🔥 ${streak} j` : ''}<br>
+      <strong>📊 Mon impact</strong>${streak ? ` · 🔥 ${streak} j de suite` : ''}<br>
       <span style="color:var(--muted);font-size:0.9rem">${msg}</span>
     </button>`;
 }
 
 // Image à partager : uniquement des chiffres et des plantes, aucune donnée personnelle
 function shareGarden() {
-  const saved = sxGetLog().filter(e => e.t === 'eaten');
+  const saved = sxGetLog().filter(e => e.t === 'eaten').length;
   const c = document.createElement('canvas');
   c.width = c.height = 1080;
   const x = c.getContext('2d');
-  x.fillStyle = '#10261a'; x.fillRect(0, 0, 1080, 1080);
-  x.textAlign = 'center'; x.fillStyle = '#ffffff';
-  x.font = 'bold 64px sans-serif'; x.fillText('Mon jardin anti-gaspi', 540, 130);
-  x.font = 'bold 180px sans-serif'; x.fillText(saved.length, 540, 350);
-  x.font = '44px sans-serif'; x.fillText('produit(s) sauvé(s) de la poubelle', 540, 430);
-  x.font = '90px sans-serif';
-  saved.slice(0, 24).forEach((e, i) => x.fillText(sxPlant(e).ico, 190 + (i % 6) * 140, 580 + Math.floor(i / 6) * 115));
-  x.font = '40px sans-serif'; x.fillText('Et toi ? revivefood.vercel.app', 540, 1030);
+  x.fillStyle = '#0f172a'; x.fillRect(0, 0, 1080, 1080);
+  x.fillStyle = '#4ade80'; x.fillRect(90, 150, 90, 8);
+  x.textAlign = 'left'; x.fillStyle = '#ffffff';
+  x.font = 'bold 56px sans-serif'; x.fillText('Mon bilan anti-gaspi', 90, 120);
+  const rows = [[String(saved), 'produits sauvés de la poubelle'], [(saved * SX_EURO).toLocaleString('fr-FR') + ' €', 'économisés (estimation)'], [(saved * SX_CO2).toLocaleString('fr-FR') + ' kg', 'de CO₂e évités (estimation)']];
+  rows.forEach((r, i) => {
+    x.fillStyle = '#4ade80'; x.font = 'bold 150px sans-serif'; x.fillText(r[0], 90, 360 + i * 260);
+    x.fillStyle = '#cbd5e1'; x.font = '40px sans-serif'; x.fillText(r[1], 90, 420 + i * 260);
+  });
+  x.fillStyle = '#ffffff'; x.font = '38px sans-serif'; x.fillText('ReviveFood · revivefood.vercel.app', 90, 1010);
   c.toBlob(async blob => {
-    const file = new File([blob], 'mon-jardin-revivefood.png', { type: 'image/png' });
+    const file = new File([blob], 'bilan-revivefood.png', { type: 'image/png' });
     try {
       if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
     } catch (e) { if (e.name === 'AbortError') return; }
@@ -4190,7 +4189,7 @@ function renderStatsEngage() {
         <strong>🎯 Défi de la semaine</strong>
         <div style="margin-top:0.4rem">Sauve ${goal} produits : <strong>${week}/${goal}</strong></div>
         ${bar(week / goal * 100, 'var(--accent)')}
-        <div style="${muted}">${week >= goal ? '🎉 Défi réussi ! Un nouveau t\'attend lundi.' : `Plus que ${goal - week} · ${daysLeft} jour${daysLeft > 1 ? 's' : ''} restant${daysLeft > 1 ? 's' : ''}`}</div>
+        <div style="${muted}">${week >= goal ? 'Défi réussi. Un nouveau démarre lundi.' : `Plus que ${goal - week} · ${daysLeft} jour${daysLeft > 1 ? 's' : ''} restant${daysLeft > 1 ? 's' : ''}`}</div>
       </div>
       <div style="${box}">
         <strong>${SX_LEVELS[lvl][1]}</strong> <span style="${muted}">niveau ${lvl + 1}</span>
