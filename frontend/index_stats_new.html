@@ -1648,6 +1648,10 @@ function renderFridgeItem(item, idx) {
         <button class="qty-btn" onclick="changeQty(${idx}, 1)" title="Ajouter 1">+</button>
       </div>
       <button onclick="openUseItem(${idx}, this)" style="background:rgba(74,222,128,0.12);border:1px solid rgba(74,222,128,0.25);color:var(--primary,#4ade80);border-radius:8px;padding:0.2rem 0.6rem;font-size:0.72rem;cursor:pointer;white-space:nowrap;">✅ Utiliser</button>
+      <div style="display:flex;gap:0.3rem">
+        <button onclick="sxConsumeItem(fridgeItems[${idx}],'eaten')" title="J'ai mangé 1 unité" style="background:rgba(74,222,128,0.2);border:1px solid rgba(74,222,128,0.4);color:var(--primary,#4ade80);border-radius:8px;padding:0.2rem 0.6rem;font-size:0.72rem;cursor:pointer;white-space:nowrap;">🍽️ Mangé</button>
+        <button onclick="sxConsumeItem(fridgeItems[${idx}],'thrown')" title="J'ai jeté 1 unité" style="background:rgba(248,113,113,0.12);border:1px solid rgba(248,113,113,0.3);color:#f87171;border-radius:8px;padding:0.2rem 0.6rem;font-size:0.72rem;cursor:pointer;white-space:nowrap;">🗑️ Jeté</button>
+      </div>
     </div>
     <button class="btn-remove" onclick="removeFromFridge('${escJs(item.barcode)}')">&#x2715;</button>
   </div>`;
@@ -3895,7 +3899,11 @@ function renderStatsPriority() {
 }
 
 function sxConsume(i, type) {
-  const item = (window._sxList || [])[i];
+  sxConsumeItem((window._sxList || [])[i], type);
+}
+
+// Mangé ou jeté : retire 1 unité, alimente le jardin et les stats (utilisable depuis le frigo comme depuis les stats)
+function sxConsumeItem(item, type) {
   if (!item) return;
   const idx = fridgeItems.indexOf(item);
   if (idx < 0) return;
@@ -3903,8 +3911,11 @@ function sxConsume(i, type) {
   else fridgeItems.splice(idx, 1);
   saveFridge();
   sxPushLog(type, item.name);
-  showToast(type === 'eaten' ? '✅ Bien joué, un produit de moins gaspillé !' : '🗑️ Noté, on fera mieux la prochaine fois', 'success');
-  renderStats();
+  showToast(type === 'eaten' ? '✅ Bien joué, une graine plantée dans ton jardin ! 🌱' : '🗑️ Noté, on fera mieux la prochaine fois', 'success');
+  renderFridge();
+  const sp = document.getElementById('page-stats');
+  if (sp && sp.classList.contains('active')) renderStats();
+  renderHomeGarden();
 }
 
 function takeUrgentHint() {
