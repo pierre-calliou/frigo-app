@@ -1531,6 +1531,7 @@ function addToFridge() {
 }
 
 function removeFromFridge(barcode) {
+  sxAutoSaved(fridgeItems.find(i => i.barcode === barcode));
   fridgeItems = fridgeItems.filter(i => i.barcode !== barcode);
   saveFridge();
   showToast('Produit retiré');
@@ -1580,6 +1581,7 @@ function addExpiryDates(item, date, count) {
 // Retire les `count` lot(s) qui périment le plus tôt (on consomme toujours le
 // plus proche de la date limite en premier) et met expiry_date à jour sur le lot suivant.
 function consumeExpiryDates(item, count) {
+  for (let k = 0; k < (count || 0); k++) sxAutoSaved(item);
   syncExpiryDates(item);
   item.expiryDates.sort();
   item.expiryDates.splice(0, Math.max(0, count || 0));
@@ -1648,10 +1650,6 @@ function renderFridgeItem(item, idx) {
         <button class="qty-btn" onclick="changeQty(${idx}, 1)" title="Ajouter 1">+</button>
       </div>
       <button onclick="openUseItem(${idx}, this)" style="background:rgba(74,222,128,0.12);border:1px solid rgba(74,222,128,0.25);color:var(--primary,#4ade80);border-radius:8px;padding:0.2rem 0.6rem;font-size:0.72rem;cursor:pointer;white-space:nowrap;">✅ Utiliser</button>
-      <div style="display:flex;gap:0.3rem">
-        <button onclick="sxConsumeItem(fridgeItems[${idx}],'eaten')" title="J'ai mangé 1 unité" style="background:rgba(74,222,128,0.2);border:1px solid rgba(74,222,128,0.4);color:var(--primary,#4ade80);border-radius:8px;padding:0.2rem 0.6rem;font-size:0.72rem;cursor:pointer;white-space:nowrap;">🍽️ Mangé</button>
-        <button onclick="sxConsumeItem(fridgeItems[${idx}],'thrown')" title="J'ai jeté 1 unité" style="background:rgba(248,113,113,0.12);border:1px solid rgba(248,113,113,0.3);color:#f87171;border-radius:8px;padding:0.2rem 0.6rem;font-size:0.72rem;cursor:pointer;white-space:nowrap;">🗑️ Jeté</button>
-      </div>
     </div>
     <button class="btn-remove" onclick="removeFromFridge('${escJs(item.barcode)}')">&#x2715;</button>
   </div>`;
@@ -3793,6 +3791,7 @@ function renderJournalHistory() {
 }
 
 function renderStats() {
+  sxAutoWaste();
   renderStatsCards();
   renderStatsTopProducts();
   renderStatsCategories();
@@ -3885,10 +3884,7 @@ function renderStatsPriority() {
         : `<span class="expiry-badge expiry-soon">🟡 J-${d}</span>`;
       return `<div class="sx-prio-item">
         <div class="sx-prio-name">${escHtml(x.it.emoji || '🍽️')} ${escHtml(x.it.name)} ${badge}</div>
-        <div class="sx-prio-actions">
-          <button class="sx-btn" onclick="sxConsume(${i},'eaten')">✅ Mangé</button>
-          <button class="sx-btn bad" onclick="sxConsume(${i},'thrown')">🗑️ Jeté</button>
-        </div></div>`;
+      </div>`;
     }).join('');
   }
   el.innerHTML = `
@@ -3898,25 +3894,33 @@ function renderStatsPriority() {
     </div>${body}`;
 }
 
-function sxConsume(i, type) {
-  sxConsumeItem((window._sxList || [])[i], type);
+// ---- Mesure automatique (aucune déclaration à la main) ----
+// « Sauvé » : une unité d'un produit scanné, consommée avant sa date, présente au frigo depuis au moins 2 h (max 8 par jour).
+// « Jeté » : détecté tout seul quand la date de péremption est dépassée de 2 jours.
+function sxAutoSaved(item) {
+  if (!item || item.manual || String(item.barcode).startsWith('manual_')) return;
+  if (Date.now() - new Date(item.added_at).getTime() < 2 * 3600 * 1000) return;
+  const inf = getExpiryInfo(item);
+  if (inf && inf.diff < 0) return;
+  const today = new Date().toDateString();
+  if (sxGetLog().filter(e => e.t === 'eaten' && new Date(e.d).toDateString() === today).length >= 8) return;
+  sxPushLog('eaten', item.name);
 }
 
-// Mangé ou jeté : retire 1 unité, alimente le jardin et les stats (utilisable depuis le frigo comme depuis les stats)
-function sxConsumeItem(item, type) {
-  if (!item) return;
-  const idx = fridgeItems.indexOf(item);
-  if (idx < 0) return;
-  if ((item.qty || 1) > 1) { item.qty--; consumeExpiryDates(item, 1); }
-  else fridgeItems.splice(idx, 1);
-  saveFridge();
-  sxPushLog(type, item.name);
-  showToast(type === 'eaten' ? '✅ Enregistré : +1 produit sauvé' : '🗑️ Noté, on fera mieux la prochaine fois', 'success');
-  renderFridge();
-  const sp = document.getElementById('page-stats');
-  if (sp && sp.classList.contains('active')) renderStats();
-  renderHomeGarden();
+function sxAutoWaste() {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  let changed = false;
+  fridgeItems.forEach(it => {
+    syncExpiryDates(it);
+    it.wlDates = it.wlDates || [];
+    (it.expiryDates || []).forEach(d => {
+      const diff = Math.round((new Date(d).setHours(0, 0, 0, 0) - today) / 864e5);
+      if (diff <= -2 && !it.wlDates.includes(d)) { it.wlDates.push(d); sxPushLog('thrown', it.name); changed = true; }
+    });
+  });
+  if (changed) saveFridge();
 }
+window.addEventListener('load', () => setTimeout(sxAutoWaste, 1500));
 
 function takeUrgentHint() {
   const n = window._urgentNames || [];
@@ -4086,20 +4090,59 @@ function renderGarden() {
     const n = perDay[key(d)] || 0, future = d > new Date();
     cells.push(`<div title="${d.toLocaleDateString('fr-FR')} : ${n} sauvé(s)" style="aspect-ratio:1;border-radius:3px;background:${future ? 'transparent' : n ? `rgba(74,222,128,${Math.min(1, 0.3 + n * 0.25)})` : 'var(--surface2)'}"></div>`);
   }
-  const stat = (v, l) => `<div style="flex:1;min-width:110px"><div style="font-size:1.9rem;font-weight:800;line-height:1.1">${v}</div><div style="color:var(--muted);font-size:0.82rem">${l}</div></div>`;
+  const monday = sxWeekStart(0), lastMonday = sxWeekStart(1);
+  const week = sxCount('eaten', monday), prev = sxCount('eaten', lastMonday, monday);
+  const goal = Math.max(3, prev + 1), pct = Math.min(1, week / goal), C = 2 * Math.PI * 52;
+  const diff = week - prev, streak = sxStreak();
+  const tile = (ico, v, l) => `<div class="ix-tile"><div style="font-size:1.4rem">${ico}</div><div class="ix-v">${v}</div><div class="ix-l">${l}</div></div>`;
   el.innerHTML = `
-    <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1.25rem;margin:1rem 0">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap">
-        <div class="section-title" style="font-size:1.4rem">Ton impact anti-gaspi</div>
-        <button class="btn-secondary" style="padding:0.5rem 1rem;font-size:0.85rem" onclick="shareGarden()">Partager mon bilan</button>
+    <style>
+      .ix-hero{position:relative;overflow:hidden;border-radius:24px;padding:1.6rem;margin:1rem 0;color:#fff;background:radial-gradient(circle at 85% 10%,rgba(74,222,128,.35),transparent 45%),linear-gradient(135deg,#0d3b2e,#0b1b3a);display:flex;gap:1.5rem;flex-wrap:wrap;align-items:center;justify-content:space-between;box-shadow:0 20px 50px -20px rgba(16,185,129,.5)}
+      .ix-big{font-size:clamp(3.6rem,14vw,6rem);font-weight:900;line-height:1;letter-spacing:-0.04em}
+      .ix-chip{display:inline-block;background:rgba(255,255,255,.12);border-radius:99px;padding:.35rem .8rem;font-size:.85rem;margin:.25rem .35rem 0 0}
+      .ix-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.8rem;margin-bottom:1rem}
+      .ix-tile{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:1rem;transition:transform .2s}.ix-tile:hover{transform:translateY(-3px)}
+      .ix-v{font-size:1.6rem;font-weight:800;margin-top:.2rem}.ix-l{color:var(--muted);font-size:.8rem}
+      .ix-ring{transition:stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)}
+      @media(prefers-reduced-motion:reduce){.ix-ring,.ix-tile{transition:none}}
+    </style>
+    <div class="ix-hero">
+      <div style="min-width:240px;flex:1">
+        <div style="opacity:.75;font-size:.85rem;letter-spacing:.08em;text-transform:uppercase">Produits sauvés du gaspillage</div>
+        <div class="ix-big" id="ixCount" data-n="${saved.length}">0</div>
+        <div>
+          <span class="ix-chip">💶 ${fr(saved.length * SX_EURO)} € économisés</span>
+          <span class="ix-chip">🌍 ${fr(saved.length * SX_CO2)} kg CO₂e évités</span>
+          <span class="ix-chip">🔥 ${streak} jour${streak > 1 ? 's' : ''} de suite</span>
+        </div>
+        <button onclick="shareGarden()" style="margin-top:1rem;background:#fff;color:#0b1b3a;border:0;border-radius:99px;padding:.6rem 1.3rem;font-weight:700;cursor:pointer">Partager mon bilan</button>
       </div>
-      <div style="display:flex;gap:1rem;flex-wrap:wrap;margin:1.1rem 0">
-        ${stat(saved.length, 'produits sauvés')}${stat(fr(saved.length * SX_EURO) + ' €', 'économisés (estim.)')}${stat(fr(saved.length * SX_CO2) + ' kg', 'CO₂e évités (estim.)')}${stat(rate === null ? '—' : rate + ' %', 'taux de sauvetage')}
+      <div style="text-align:center">
+        <svg width="140" height="140" viewBox="0 0 120 120" role="img" aria-label="Défi de la semaine : ${week} sur ${goal}">
+          <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="10"/>
+          <circle class="ix-ring" id="ixRing" cx="60" cy="60" r="52" fill="none" stroke="#4ade80" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-to="${C * (1 - pct)}" transform="rotate(-90 60 60)"/>
+          <text x="60" y="58" text-anchor="middle" fill="#fff" font-size="26" font-weight="800">${week}/${goal}</text>
+          <text x="60" y="78" text-anchor="middle" fill="#fff" fill-opacity=".7" font-size="10">DÉFI SEMAINE</text>
+        </svg>
+        <div style="font-size:.8rem;opacity:.8">${week >= goal ? 'Défi réussi' : `Encore ${goal - week} à sauver`}</div>
       </div>
-      <div style="color:var(--muted);font-size:0.82rem;margin-bottom:0.4rem">Activité des 15 dernières semaines</div>
+    </div>
+    <div class="ix-tiles">
+      ${tile(diff >= 0 ? '📈' : '📉', (diff > 0 ? '+' : '') + diff, 'vs semaine dernière')}
+      ${tile('🎯', rate === null ? '—' : rate + ' %', 'taux de sauvetage')}
+      ${tile('🗑️', fr(thrown.length * SX_EURO) + ' €', 'perdus en gaspillage')}
+    </div>
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:1.1rem;margin-bottom:1rem">
+      <div style="color:var(--muted);font-size:.82rem;margin-bottom:.5rem">Activité des 15 dernières semaines</div>
       <div style="display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:3px">${cells.join('')}</div>
-      <div style="margin-top:0.8rem;font-size:0.88rem;color:var(--muted)">${thrown.length ? `${thrown.length} produit${thrown.length > 1 ? 's' : ''} jeté${thrown.length > 1 ? 's' : ''} : environ ${fr(thrown.length * SX_EURO)} € perdus.` : 'Marque un produit « Mangé » ou « Jeté » dans ton frigo pour alimenter tes stats.'}</div>
+      <div style="margin-top:.8rem;font-size:.78rem;color:var(--muted)">🔒 Score automatique : seuls comptent les produits scannés et consommés avant leur date. Les produits périmés sont détectés tout seuls. Les produits ajoutés à la main ne comptent pas.</div>
     </div>`;
+  const cnt = document.getElementById('ixCount'), ring = document.getElementById('ixRing');
+  const n = +cnt.dataset.n, still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  requestAnimationFrame(() => ring.setAttribute('stroke-dashoffset', ring.dataset.to));
+  if (still || !n) cnt.textContent = n;
+  else { const t0 = performance.now(); (function f(t) { const p = Math.min(1, (t - t0) / 900); cnt.textContent = Math.round(n * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(f); })(t0); }
+
 }
 
 function renderHomeGarden() {
@@ -4186,20 +4229,9 @@ function renderStatsEngage() {
   el.innerHTML = `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;margin:1rem 0">
       <div style="${box}">
-        <strong>🎯 Défi de la semaine</strong>
-        <div style="margin-top:0.4rem">Sauve ${goal} produits : <strong>${week}/${goal}</strong></div>
-        ${bar(week / goal * 100, 'var(--accent)')}
-        <div style="${muted}">${week >= goal ? 'Défi réussi. Un nouveau démarre lundi.' : `Plus que ${goal - week} · ${daysLeft} jour${daysLeft > 1 ? 's' : ''} restant${daysLeft > 1 ? 's' : ''}`}</div>
-      </div>
-      <div style="${box}">
         <strong>${SX_LEVELS[lvl][1]}</strong> <span style="${muted}">niveau ${lvl + 1}</span>
         ${bar(lvlPct, 'var(--accent2)')}
-        <div style="${muted}">${next ? `Encore ${next[0] - xp} points pour devenir ${next[1]}` : 'Niveau maximum atteint 👏'}<br>Produit sauvé : +10 · jour de journal : +5</div>
-      </div>
-      <div style="${box}">
-        <strong>💚 Ton impact estimé</strong>
-        <div style="font-size:1.5rem;font-weight:800;margin:0.4rem 0">${fr(total * SX_EURO)} € · ${fr(total * SX_CO2)} kg CO₂e</div>
-        <div style="${muted}">${total ? `Grâce à ${total} produit${total > 1 ? 's' : ''} sauvé${total > 1 ? 's' : ''}.` : 'Marque un produit « Mangé » pour lancer ton compteur.'} Estimation : ${fr(SX_EURO)} € et ${fr(SX_CO2)} kg CO₂e par produit.</div>
+        <div style="${muted}">${next ? `Encore ${next[0] - xp} points pour devenir ${next[1]}` : 'Niveau maximum atteint 👏'}<br>+10 par produit sauvé, +5 par jour de journal</div>
       </div>
       <div style="${box}">
         <strong>📈 Tes 7 derniers jours</strong>
