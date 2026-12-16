@@ -1,122 +1,148 @@
+# ReviveFood 🥦
 
+**ReviveFood** est un frigo intelligent qui aide à réduire le gaspillage alimentaire. L'application permet de suivre les aliments de son réfrigérateur, de surveiller leurs dates de péremption et de trouver des idées de recettes pour mieux les utiliser.
 
+🌐 **Site web : [https://revivefood.vercel.app](https://revivefood.vercel.app)**
 
-# 🧊 FrigoSmart
-  
-Application de gestion de frigo intelligente — scan de produits, suivi des stocks et bientôt des recettes.
-
-## Structure du projet
-
-```
-frigo-app/
-├── backend/          → Flask API (Python) — déployé sur Railway
-│   ├── app.py
-│   ├── requirements.txt
-│   ├── Procfile
-│   └── railway.json
-└── frontend/         → Site statique HTML — déployé sur Vercel
-    ├── index.html
-    └── vercel.json
-```
+Projet réalisé par **5 élèves** dans le cadre d'une mini-entreprise au lycée.
 
 ---
+
+## ✨ Fonctionnalités
+
+- **Gestion du réfrigérateur** : ajouter, consulter et supprimer les produits.
+- **Scan de produits** : retrouver les informations d'un produit à partir de son code-barres, avec Open Food Facts.
+- **Suivi des dates** : repérer les aliments à consommer prochainement.
+- **Recettes anti-gaspillage** : obtenir des idées de recettes à partir des aliments disponibles.
+- **Liste de courses** : préparer les prochains achats.
+- **Compte utilisateur** : retrouver ses données et ses préférences.
+- **Communauté** : partager et découvrir des recettes.
+- **Statistiques** : visualiser des informations liées à son utilisation et à son frigo.
+
+L'interface est conçue comme une application web installable (PWA), utilisable depuis un navigateur compatible.
+
+## 🧱 Technologies
+
+| Partie | Technologies |
+| --- | --- |
+| Frontend | HTML, CSS, JavaScript |
+| Hébergement du frontend | Vercel |
+| Backend | Python, Flask |
+| Serveur de production | Gunicorn |
+| Hébergement du backend | Render |
+| Base de données | PostgreSQL (Supabase) |
+| Recherche de produits | Open Food Facts |
+| Génération assistée de recettes | Services d'IA configurés côté serveur |
+
+Les clés API et les identifiants de connexion sont configurés dans les variables d'environnement du backend. Ils ne doivent pas être ajoutés au dépôt Git.
+
+## 📁 Structure du dépôt
+
+```text
+frigo-app/
+├── backend/
+│   ├── app.py                 # API Flask
+│   ├── requirements.txt       # Dépendances Python
+│   ├── Procfile               # Commande de démarrage Gunicorn
+│   ├── nixpacks.toml
+│   └── supabase_setup.sql     # Création et sécurisation des tables
+├── frontend/
+│   ├── index.html             # Application principale
+│   ├── login.html             # Connexion
+│   ├── privacy.html           # Confidentialité et cookies
+│   ├── style.css              # Styles
+│   ├── manifest.json          # Configuration PWA
+│   ├── sw.js                  # Service worker
+│   ├── vercel.json            # Configuration Vercel et en-têtes HTTP
+│   ├── robots.txt
+│   ├── sitemap.xml
+│   └── ...                    # Scripts et ressources de l'interface
+└── render.yaml                # Configuration du service backend Render
+```
 
 ## 🚀 Déploiement
 
-### 1. GitHub — Préparer le repo
+Le dépôt est organisé pour déployer séparément le frontend et le backend.
+
+### Frontend — Vercel
+
+Le frontend se trouve dans le dossier `frontend/`.
+
+1. Connecter le dépôt GitHub à Vercel.
+2. Choisir le dossier racine (`Root Directory`) `frontend`.
+3. Utiliser le preset **Other** pour le site statique si Vercel le demande.
+4. Déployer le projet et associer le domaine voulu.
+
+Le site public est : **https://revivefood.vercel.app**.
+
+### Backend — Render
+
+Le backend se trouve dans le dossier `backend/`. Le fichier `render.yaml`, à la racine du dépôt, décrit le service Render.
+
+- **Runtime** : Python
+- **Répertoire racine** : `backend`
+- **Installation** : `pip install -r requirements.txt`
+- **Démarrage** : `gunicorn app:app --workers 1 --threads 8 --timeout 180`
+- **Vérification de santé** : `/api/health`
+
+Les variables d'environnement (base de données, clés des services externes et configuration des e-mails) doivent être renseignées dans le tableau de bord Render. Ne publiez jamais leurs valeurs dans le dépôt.
+
+### Base de données — Supabase
+
+Le fichier `backend/supabase_setup.sql` contient le script de préparation de la base PostgreSQL. Il est destiné à être exécuté dans l'éditeur SQL du projet Supabase.
+
+Le backend utilise les paramètres de connexion fournis par variables d'environnement. Ne partagez pas les mots de passe ni les chaînes de connexion.
+
+## 💻 Développement local
+
+### 1. Récupérer le projet
 
 ```bash
-git init
-git add .
-git commit -m "initial commit"
-git remote add origin https://github.com/TON-USERNAME/frigo-app.git
-git push -u origin main
+git clone https://github.com/pierre-calliou/frigo-app.git
+cd frigo-app
 ```
 
----
+### 2. Lancer le backend
 
-### 2. render — Backend Flask
-
-1. Va sur [railway.app](https://railway.app) et connecte-toi avec GitHub
-2. Clique **New Project → Deploy from GitHub repo**
-3. Sélectionne ton repo, et choisis le dossier **`backend/`** comme root directory
-   - Dans les settings du service : **Root Directory** = `backend`
-4. Railway va détecter automatiquement le `Procfile` et lancer `gunicorn app:app`
-5. Une fois déployé, copie l'URL publique (ex: `https://frigo-app-production.up.railway.app`)
-
----
-
-### 3. Frontend — Mettre à jour l'URL du backend
-
-Ouvre `frontend/index.html` et remplace la ligne :
-```javascript
-: 'https://YOUR-RAILWAY-APP.up.railway.app'
-```
-par l'URL de ton Railway, par exemple :
-```javascript
-: 'https://frigo-app-production.up.railway.app'
-```
-
-Puis commit et push :
-```bash
-git add frontend/index.html
-git commit -m "update railway URL"
-git push
-```
-
----
-
-### 4. Vercel — Frontend
-
-1. Va sur [vercel.com](https://vercel.com) et connecte-toi avec GitHub
-2. Clique **Add New → Project**
-3. Sélectionne ton repo GitHub
-4. Configure :
-   - **Root Directory** : `frontend`
-   - **Framework Preset** : Other (site statique)
-5. Clique **Deploy** 🎉
-
-Ton site sera disponible sur `https://frigo-app.vercel.app` (ou similaire).
-
----
-
-## 🔧 Développement local
-
-### Backend
 ```bash
 cd backend
-pip install -r requirements.txt
-python app.py
-# → http://localhost:5000
+python -m venv .venv
 ```
 
-### Frontend
-Ouvre simplement `frontend/index.html` dans ton navigateur.
-L'app détecte automatiquement `localhost` et utilise `http://localhost:5000`.
+Activer l'environnement virtuel :
+
+```bash
+# Windows
+.venv\Scripts\activate
+
+# macOS / Linux
+source .venv/bin/activate
+```
+
+Installer les dépendances et lancer l'application :
+
+```bash
+pip install -r requirements.txt
+python app.py
+```
+
+Le backend nécessite une configuration locale de ses variables d'environnement et de sa base de données.
+
+### 3. Ouvrir le frontend
+
+Ouvrir `frontend/index.html` dans un navigateur ou utiliser un serveur web local. Pour que toutes les fonctionnalités qui communiquent avec l'API marchent, vérifier que l'adresse du backend utilisée par le frontend correspond à l'instance locale ou distante souhaitée.
+
+## 🔐 Sécurité et confidentialité
+
+- Les secrets et clés API doivent rester dans les variables d'environnement du serveur.
+- Le dépôt contient une configuration d'en-têtes de sécurité pour le frontend dans `frontend/vercel.json`.
+- Le script SQL active la sécurité au niveau des lignes (RLS) sur les tables et retire les droits des rôles API publics.
+- Consultez la page [Confidentialité et cookies](https://revivefood.vercel.app/privacy.html) pour les informations destinées aux utilisateurs.
+
+## 🌱 Notre objectif
+
+ReviveFood veut rendre la lutte contre le gaspillage alimentaire plus simple au quotidien : mieux connaître ce que l'on a déjà, consommer les produits à temps et cuisiner avec ce qui se trouve dans son frigo.
 
 ---
 
-## 📡 API Endpoints
-
-| Méthode | Route | Description |
-|---------|-------|-------------|
-| GET | `/api/health` | Statut du serveur |
-| GET | `/api/scan/:barcode` | Lookup produit via Open Food Facts |
-| GET | `/api/fridge` | Liste des produits dans le frigo |
-| POST | `/api/fridge` | Ajouter un produit |
-| DELETE | `/api/fridge/:barcode` | Supprimer un produit |
-
----
-
-## 📝 Pages
-
-| # | Page | Statut |
-|---|------|--------|
-| 1 | 🏠 Accueil | ✅ Terminé |
-| 2 | 📷 Scanner | ✅ Terminé |
-| 3 | 🍳 Recettes | ✅ Terminé |
-| 4 | 📊 Statistiques | ✅ Terminé |
-| 5 | ⚙️ Réglages | ✅ Terminé |
-
-
-
+*ReviveFood — Moins de gaspillage, plus d'idées !*
