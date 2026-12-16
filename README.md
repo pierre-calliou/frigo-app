@@ -4,7 +4,7 @@
 
 🌐 **Site web : [https://revivefood.vercel.app](https://revivefood.vercel.app)**
 
-Projet réalisé par **5 élèves** dans le cadre d'une mini-entreprise au lycée.
+
 
 ---
 
