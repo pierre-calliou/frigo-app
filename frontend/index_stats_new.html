@@ -33,6 +33,83 @@
   <script src="easter.js"></script>
   <script src="agathe.js"></script>
   <script src="burnout.js"></script>
+
+<style id="revivefood-stats-redesign">
+#page-stats{background:radial-gradient(ellipse at 12% 0%,rgba(74,222,128,.07),transparent 34%),radial-gradient(ellipse at 92% 18%,rgba(34,211,238,.06),transparent 30%)}
+#page-stats .stats-layout{max-width:1180px;padding:clamp(1rem,3vw,2.4rem) clamp(1rem,3vw,2rem) 4rem}
+#page-stats .rf-dash-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1.5rem;margin:0 0 1.5rem;flex-wrap:wrap}
+#page-stats .rf-kicker{display:block;color:var(--accent);font:800 .68rem 'DM Sans',sans-serif;letter-spacing:.16em;margin-bottom:.55rem}
+#page-stats .rf-dash-head h1{font:800 clamp(2.2rem,5vw,3.8rem)/1 'Syne',sans-serif;letter-spacing:-.055em;margin:0;color:var(--text)}
+#page-stats .rf-dash-head h1 span{color:var(--accent)}
+#page-stats .rf-dash-head p{color:var(--muted);font-size:.98rem;margin:.75rem 0 0;max-width:580px;line-height:1.6}
+#page-stats .rf-live-pill{display:flex;align-items:center;gap:.55rem;border:1px solid var(--border);background:var(--surface);padding:.6rem .9rem;border-radius:99px;font-size:.68rem;letter-spacing:.1em;font-weight:800;color:var(--muted)}
+#page-stats .rf-live-pill span{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 4px rgba(74,222,128,.13)}
+#page-stats .rf-main-score{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2rem;padding:clamp(1.3rem,3vw,2.4rem);border:1px solid rgba(74,222,128,.23);border-radius:26px;background:linear-gradient(125deg,rgba(13,59,46,.97),rgba(12,31,49,.98));color:#fff;box-shadow:0 24px 70px -38px rgba(16,185,129,.65);margin-bottom:2.2rem;overflow:hidden;position:relative}
+#page-stats .rf-main-score:after{content:'';position:absolute;width:330px;height:330px;border-radius:50%;right:-100px;top:-210px;border:1px solid rgba(255,255,255,.09);box-shadow:0 0 0 32px rgba(255,255,255,.025),0 0 0 64px rgba(255,255,255,.02);pointer-events:none}
+#page-stats .rf-score-copy{max-width:600px;position:relative;z-index:1}
+#page-stats .rf-eyebrow{font-size:.68rem;letter-spacing:.17em;font-weight:800;color:#86efac}
+#page-stats .rf-score-title{font:800 clamp(1.3rem,3vw,2rem)/1.15 'Syne',sans-serif;margin:.65rem 0}
+#page-stats .rf-score-copy p{color:rgba(255,255,255,.68);font-size:.87rem;line-height:1.6;margin:0;max-width:520px}
+#page-stats #statsHero{display:flex;align-items:center;gap:1rem;position:relative;z-index:1}
+#page-stats .rf-score-ring{width:126px;height:126px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;background:conic-gradient(var(--score-color) calc(var(--score)*1%),rgba(255,255,255,.13) 0);position:relative}
+#page-stats .rf-score-ring:before{content:'';position:absolute;inset:8px;border-radius:50%;background:#102c2b}
+#page-stats .rf-score-ring div{position:relative;text-align:center}
+#page-stats .rf-score-ring strong{display:block;font:800 2.4rem/1 'Syne',sans-serif;color:#fff}
+#page-stats .rf-score-ring span{font-size:.7rem;color:rgba(255,255,255,.6)}
+#page-stats .rf-score-meta{min-width:145px;max-width:230px}
+#page-stats .rf-score-meta>strong{font:800 1rem 'Syne',sans-serif;color:#fff}
+#page-stats .rf-score-tags{display:flex;flex-direction:column;gap:.35rem;margin:.65rem 0;color:#bbf7d0;font-size:.75rem}
+#page-stats .rf-score-alert{font-size:.76rem;line-height:1.45;color:rgba(255,255,255,.72)}
+#page-stats .rf-score-alert.is-alert{color:#fda4af}
+#page-stats .rf-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;margin:0 0 1rem;flex-wrap:wrap}
+#page-stats .rf-section-heading h2{font:800 clamp(1.3rem,2.5vw,1.8rem)/1.15 'Syne',sans-serif;letter-spacing:-.035em;margin:0;color:var(--text)}
+#page-stats .rf-section-note{font-size:.76rem;color:var(--muted)}
+#page-stats .rf-impact-zone,#page-stats .rf-week-zone,#page-stats .rf-priority-zone,#page-stats .rf-badges-zone,#page-stats .rf-journal-zone{margin:0 0 2.3rem}
+#page-stats #statsGarden .ix-hero{border-radius:24px;padding:clamp(1.3rem,3vw,2.1rem);min-height:220px}
+#page-stats #statsGarden .ix-big{font-size:clamp(3.8rem,9vw,6.2rem)}
+#page-stats #statsGarden .ix-tiles{margin-top:1rem}
+#page-stats .rf-habits-grid{display:grid;grid-template-columns:minmax(230px,.8fr) minmax(0,1.6fr);gap:1rem}
+#page-stats .rf-level-card,#page-stats .rf-chart-card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:1.3rem;min-width:0}
+#page-stats .rf-card-kicker{font-size:.66rem;letter-spacing:.14em;font-weight:800;color:var(--muted)}
+#page-stats .rf-level-line{display:flex;justify-content:space-between;align-items:center;gap:.7rem;margin:1.1rem 0 .4rem}
+#page-stats .rf-level-line strong{display:block;font:800 1.3rem 'Syne',sans-serif;color:var(--text)}
+#page-stats .rf-level-line span{font-size:.75rem;color:var(--muted)}
+#page-stats .rf-xp{font:800 1.35rem 'Syne',sans-serif;color:var(--accent)}
+#page-stats .rf-xp small{font:700 .65rem 'DM Sans',sans-serif;color:var(--muted)}
+#page-stats .rf-progress{height:9px;border-radius:99px;background:var(--surface2);overflow:hidden;margin:.85rem 0}
+#page-stats .rf-progress span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#22c55e,#22d3ee)}
+#page-stats .rf-level-card p{font-size:.8rem;color:var(--text);margin:.6rem 0}
+#page-stats .rf-level-card>small{font-size:.68rem;color:var(--muted);line-height:1.5}
+#page-stats .rf-chart-title{font:800 1.1rem 'Syne',sans-serif;margin:.35rem 0;color:var(--text)}
+#page-stats .rf-week-chart{width:100%;height:auto;max-height:210px;overflow:visible}
+#page-stats .rf-chart-legend{display:flex;gap:1.1rem;flex-wrap:wrap;color:var(--muted);font-size:.72rem}
+#page-stats .rf-chart-legend span{display:flex;align-items:center;gap:.4rem}
+#page-stats .rf-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+#page-stats .rf-dot.saved{background:#4ade80}#page-stats .rf-dot.wasted{background:#fb7185}
+#page-stats .rf-week-metrics{margin-top:1.5rem}
+#page-stats .rf-mini-heading{margin-bottom:.75rem}
+#page-stats #statsCardsGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem;margin:0}
+#page-stats #statsCardsGrid .stat-card{padding:1.1rem .8rem;border-radius:18px;text-align:left;transition:transform .2s,border-color .2s}
+#page-stats #statsCardsGrid .stat-card:hover{transform:translateY(-3px);border-color:var(--accent)}
+#page-stats #statsCardsGrid .stat-card-num{font-size:clamp(1.6rem,3vw,2.2rem);line-height:1.1}
+#page-stats #statsCardsGrid .stat-card-label{font-size:.75rem}
+#page-stats #statsCardsGrid .stat-card-icon{font-size:1.35rem;margin-bottom:.55rem}
+#page-stats #statsPriority,#page-stats #statsBadges{margin:0;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:1.3rem}
+#page-stats #statsPriority .stats-section-title{font-size:1rem}
+#page-stats #statsBadges .sx-badges{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+#page-stats .rf-details{border:1px solid var(--border);border-radius:18px;background:var(--surface);padding:1rem 1.2rem;margin:0 0 2.3rem}
+#page-stats .rf-details summary{cursor:pointer;list-style:none;font:700 .9rem 'Syne',sans-serif;color:var(--text);display:flex;justify-content:space-between;gap:1rem}
+#page-stats .rf-details summary::-webkit-details-marker{display:none}
+#page-stats .rf-details[open] summary{margin-bottom:1rem}
+#page-stats .rf-details summary span{color:var(--accent);font-size:1.2rem}
+#page-stats .rf-details .stats-section{margin:.8rem 0 0}
+#page-stats .rf-journal-zone .journal-card{border-radius:20px}
+#page-stats .stats-tip{border-radius:16px;margin-top:1rem}
+@media(max-width:760px){#page-stats .rf-main-score{grid-template-columns:1fr;gap:1.25rem}#page-stats #statsHero{justify-content:flex-start}#page-stats .rf-habits-grid{grid-template-columns:1fr}#page-stats #statsCardsGrid{grid-template-columns:repeat(2,minmax(0,1fr))}#page-stats .rf-section-note{width:100%}}
+@media(max-width:420px){#page-stats .rf-score-ring{width:105px;height:105px}#page-stats .rf-score-ring strong{font-size:2rem}#page-stats .rf-score-meta{max-width:none}#page-stats #statsGarden .ix-hero{padding:1.1rem}}
+@media(prefers-reduced-motion:reduce){#page-stats *{scroll-behavior:auto!important;transition:none!important}}
+</style>
+
 </head>
 <body>
 
@@ -574,47 +651,36 @@
 </div>
 
 <div class="page" id="page-stats">
-  <div class="stats-layout">
-    <div style="margin-bottom:2rem">
-      <div class="section-title" style="font-size:1.4rem">📊 Ton bilan anti-gaspi</div>
-      <div style="color:var(--muted);font-size:0.9rem;margin-top:0.25rem">Ce qui compte vraiment : ce qu'il faut manger vite, et tes progrès</div>
-    </div>
-    <div class="sx-hero" id="statsHero"></div>
-    <div id="statsGarden"></div>
-    <div id="statsEngage"></div>
-    <div id="statsPro"></div>
-    <div id="statsSocial"></div>
-    <div class="stats-section" id="statsPriority"></div>
-    <div class="stats-section-title">📆 Ta semaine</div>
-    <div class="stats-grid" id="statsCardsGrid"></div>
-    <div class="stats-section" id="statsBadges">
-      <div class="stats-section-title">🏅 Objectifs &amp; badges</div>
-      <div class="sx-badges" id="statsBadgesContent"></div>
-    </div>
-    <details style="margin-top:1rem">
-      <summary style="cursor:pointer;color:var(--muted);padding:0.5rem 0">🔎 Détails du frigo et des courses</summary>
-    <div class="stats-section" id="statsTopProducts">
-      <div class="stats-section-title">🏆 Produits les plus présents</div>
-      <div id="statsTopProductsContent"></div>
-    </div>
-    <div class="stats-section" id="statsCategories">
-      <div class="stats-section-title">📦 Répartition par catégorie</div>
-      <div id="statsCategoriesContent"></div>
-    </div>
-    <div class="stats-section" id="statsShopping">
-      <div class="stats-section-title">🛒 Liste de courses</div>
-      <div id="statsShoppingContent"></div>
-    </div>
+  <div class="stats-layout rf-dashboard">
+    <header class="rf-dash-head">
+      <div><div class="rf-kicker">REVIVEFOOD · TON TABLEAU DE BORD</div><h1>Ton impact <span>anti-gaspi.</span></h1><p>Chaque petit geste compte. Ici, tu vois concrètement ce que tu changes.</p></div>
+      <div class="rf-live-pill"><span></span> TES PROGRÈS</div>
+    </header>
+    <section class="rf-main-score">
+      <div class="rf-score-copy"><div class="rf-eyebrow">TON INDICE FRIGO</div><div class="rf-score-title">Le réflexe anti-gaspi, ça se construit.</div><p>Un indicateur basé sur les dates de ton frigo et ton journal récent. Ce n'est pas une note, c'est un repère pour progresser.</p></div>
+      <div id="statsHero"></div>
+    </section>
+    <section class="rf-impact-zone">
+      <div class="rf-section-heading"><div><span class="rf-kicker">TON IMPACT CONCRET</span><h2>Tu fais la différence.</h2></div><span class="rf-section-note">Estimations à partir de tes produits suivis</span></div>
+      <div id="statsGarden"></div>
+    </section>
+    <section class="rf-week-zone">
+      <div class="rf-section-heading"><div><span class="rf-kicker">TES HABITUDES</span><h2>La progression, semaine après semaine.</h2></div></div>
+      <div id="statsEngage"></div>
+      <div class="rf-week-metrics"><div class="rf-section-heading rf-mini-heading"><div><span class="rf-kicker">LES CHIFFRES CLÉS</span><h2>Ta semaine en bref</h2></div></div><div class="stats-grid" id="statsCardsGrid"></div></div>
+    </section>
+    <div id="statsPro"></div><div id="statsSocial"></div>
+    <section class="rf-priority-zone"><div class="rf-section-heading"><div><span class="rf-kicker">À FAIRE MAINTENANT</span><h2>Ton frigo te parle.</h2></div></div><div class="stats-section" id="statsPriority"></div></section>
+    <section class="rf-badges-zone"><div class="rf-section-heading"><div><span class="rf-kicker">GAMIFICATION</span><h2>Débloque tes réussites.</h2></div></div><div class="stats-section" id="statsBadges"><div class="sx-badges" id="statsBadgesContent"></div></div></section>
+    <details class="rf-details"><summary>Explorer les détails du frigo et des courses <span>＋</span></summary>
+      <div class="stats-section" id="statsTopProducts"><div class="stats-section-title">🏆 Produits les plus présents</div><div id="statsTopProductsContent"></div></div>
+      <div class="stats-section" id="statsCategories"><div class="stats-section-title">📦 Répartition par catégorie</div><div id="statsCategoriesContent"></div></div>
+      <div class="stats-section" id="statsShopping"><div class="stats-section-title">🛒 Liste de courses</div><div id="statsShoppingContent"></div></div>
     </details>
-    <div class="journal-card" id="journalSection">
-      <div class="journal-title">📝 Journal quotidien</div>
-      <div class="journal-sub" id="journalSubtitle">3 questions, 15 secondes chrono ⏱️</div>
-      <div id="journalFormArea"></div>
-    </div>
-    <div class="stats-section" id="journalHistory" style="display:none">
-      <div class="stats-section-title">📅 Historique gaspillage (7 derniers jours)</div>
-      <div id="journalHistoryContent"></div>
-    </div>
+    <section class="rf-journal-zone"><div class="rf-section-heading"><div><span class="rf-kicker">LE PETIT RENDEZ-VOUS</span><h2>Raconte ta journée.</h2></div></div>
+      <div class="journal-card" id="journalSection"><div class="journal-title">📝 Ton journal anti-gaspi</div><div class="journal-sub" id="journalSubtitle">3 questions, 15 secondes chrono ⏱️</div><div id="journalFormArea"></div></div>
+      <div class="stats-section" id="journalHistory" style="display:none"><div class="stats-section-title">📅 Historique du gaspillage · 7 derniers jours</div><div id="journalHistoryContent"></div></div>
+    </section>
     <div class="stats-tip" id="statsTip"></div>
   </div>
 </div>
@@ -3840,24 +3906,14 @@ function renderStatsHero() {
   const el = document.getElementById('statsHero');
   if (!el) return;
   const score = sxScore(), st = sxFridgeState(), streak = sxStreak();
-  const color = score >= 80 ? 'var(--accent)' : score >= 50 ? 'var(--accent3)' : 'var(--danger)';
-  const title = score >= 85 ? '♻️ Anti-gaspi pro' : score >= 65 ? '👍 Bien joué' : score >= 40 ? '⚠️ Peut mieux faire' : '🚨 Alerte frigo';
-  let sub;
-  if (fridgeItems.length === 0) sub = "Ton frigo est vide : ajoute des produits (scan ou ticket) pour suivre leurs dates de péremption.";
-  else if (st.expired > 0) sub = `${st.expired} produit${st.expired > 1 ? 's' : ''} périmé${st.expired > 1 ? 's' : ''} : retire-le${st.expired > 1 ? 's' : ''} ou utilise-le${st.expired > 1 ? 's' : ''} en priorité pour remonter ton score.`;
-  else if (st.soon > 0) sub = `${st.soon} produit${st.soon > 1 ? 's' : ''} à consommer sous 3 jours. Cuisine-les avant qu'il ne soit trop tard !`;
-  else sub = "Rien ne menace ton frigo. Continue comme ça, et remplis ton journal pour garder ta série.";
+  const color = score >= 80 ? '#4ade80' : score >= 50 ? '#fbbf24' : '#fb7185';
+  const title = score >= 85 ? 'Frigo au top' : score >= 65 ? 'Belle dynamique' : score >= 40 ? 'On peut progresser' : 'On reprend les bons réflexes';
   const eaten7 = sxLogLast7('eaten');
   el.innerHTML = `
-    <div class="sx-ring" style="--p:${score};--c:${color}"><div class="sx-ring-num" style="color:${color}">${score}<small>/ 100</small></div></div>
-    <div class="sx-hero-info">
-      <div class="sx-hero-title">${title}</div>
-      <div class="sx-hero-sub">${sub}</div>
-      <div class="sx-chips">
-        <span class="sx-chip">🔥 Série : <strong>${streak} jour${streak > 1 ? 's' : ''}</strong></span>
-        <span class="sx-chip">✅ Sauvés (7j) : <strong>${eaten7}</strong></span>
-        <span class="sx-chip">🧊 En frigo : <strong>${fridgeItems.length}</strong></span>
-      </div>
+    <div class="rf-score-ring" style="--score:${score};--score-color:${color}" role="img" aria-label="Indice frigo : ${score} sur 100"><div><strong>${score}</strong><span>/100</span></div></div>
+    <div class="rf-score-meta"><strong>${title}</strong>
+      <div class="rf-score-tags"><span>🔥 ${streak} jour${streak > 1 ? 's' : ''} de série</span><span>♻️ ${eaten7} sauvé${eaten7 > 1 ? 's' : ''} · 7 j</span></div>
+      <div class="rf-score-alert ${st.expired ? 'is-alert' : ''}">${fridgeItems.length === 0 ? 'Ajoute tes premiers produits pour commencer à suivre ton impact.' : st.expired ? '⚠️ ' + st.expired + ' produit' + (st.expired > 1 ? 's sont' : ' est') + ' déjà périmé' + (st.expired > 1 ? 's' : '') + '. Vérifie ton frigo.' : st.soon ? '⏳ ' + st.soon + ' produit' + (st.soon > 1 ? 's arrivent' : ' arrive') + ' bientôt à échéance : pense à les cuisiner.' : '✨ Rien d’urgent dans ton frigo. Continue sur cette lancée !'}</div>
     </div>`;
 }
 
@@ -4196,48 +4252,28 @@ function renderStatsEngage() {
   const monday = sxWeekStart(0), lastMonday = sxWeekStart(1);
   const total = sxGetLog().filter(e => e.t === 'eaten').length;
   const week = sxCount('eaten', monday), prev = sxCount('eaten', lastMonday, monday);
-  const goal = Math.max(3, prev + 1);
-  const daysLeft = 7 - ((new Date().getDay() + 6) % 7);
-
   const xp = total * 10 + getJournalHistory().length * 5;
   let lvl = 0;
   while (SX_LEVELS[lvl + 1] && xp >= SX_LEVELS[lvl + 1][0]) lvl++;
   const next = SX_LEVELS[lvl + 1];
   const lvlPct = next ? Math.round((xp - SX_LEVELS[lvl][0]) / (next[0] - SX_LEVELS[lvl][0]) * 100) : 100;
-
-  const fr = n => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-  const bar = (pct, color) => `<div style="height:10px;background:var(--surface2);border-radius:99px;overflow:hidden;margin:0.6rem 0"><div style="height:100%;width:${Math.min(100, pct)}%;background:${color};border-radius:99px;transition:width .6s"></div></div>`;
-  const box = 'background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1.1rem';
-  const muted = 'color:var(--muted);font-size:0.82rem';
-
-  // 7 derniers jours : produits sauvés (vert) et jetés (rouge)
   const days = [6,5,4,3,2,1,0].map(n => {
     const from = new Date(); from.setHours(0,0,0,0); from.setDate(from.getDate() - n);
     const to = new Date(from); to.setDate(to.getDate() + 1);
-    return { label: from.toLocaleDateString('fr-FR', { weekday: 'narrow' }), ok: sxCount('eaten', from, to), bad: sxCount('thrown', from, to) };
+    return { label: from.toLocaleDateString('fr-FR', {weekday:'short'}).replace('.',''), ok: sxCount('eaten', from, to), bad: sxCount('thrown', from, to) };
   });
   const max = Math.max(1, ...days.map(d => d.ok + d.bad));
-  const chart = days.map(d => `
-    <div style="flex:1;text-align:center" title="${d.ok} sauvé(s), ${d.bad} jeté(s)">
-      <div style="height:70px;display:flex;flex-direction:column;justify-content:flex-end">
-        <div style="height:${d.bad / max * 100}%;background:var(--danger)"></div>
-        <div style="height:${d.ok / max * 100}%;background:var(--accent)"></div>
-      </div>
-      <div style="${muted}">${d.label}</div>
-    </div>`).join('');
-
+  const bars = days.map((d,i) => {
+    const ok = Math.round(d.ok/max*118), bad = Math.round(d.bad/max*118), x = 45+i*88, base=145;
+    return `<g><rect x="${x}" y="27" width="42" height="118" rx="9" fill="var(--surface2)"/>${bad ? `<rect x="${x}" y="${base-ok-bad}" width="42" height="${bad}" rx="7" fill="#fb7185"/>` : ''}${ok ? `<rect x="${x}" y="${base-ok}" width="42" height="${ok}" rx="7" fill="#4ade80"/>` : ''}<text x="${x+21}" y="171" text-anchor="middle" fill="var(--muted)" font-size="11">${d.label}</text><text x="${x+21}" y="${Math.max(15,base-ok-bad-8)}" text-anchor="middle" fill="var(--text)" font-size="10" font-weight="700">${d.ok+d.bad || ''}</text></g>`;
+  }).join('');
   el.innerHTML = `
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;margin:1rem 0">
-      <div style="${box}">
-        <strong>${SX_LEVELS[lvl][1]}</strong> <span style="${muted}">niveau ${lvl + 1}</span>
-        ${bar(lvlPct, 'var(--accent2)')}
-        <div style="${muted}">${next ? `Encore ${next[0] - xp} points pour devenir ${next[1]}` : 'Niveau maximum atteint 👏'}<br>+10 par produit sauvé, +5 par jour de journal</div>
-      </div>
-      <div style="${box}">
-        <strong>📈 Tes 7 derniers jours</strong>
-        <div style="display:flex;gap:6px;margin:0.5rem 0">${chart}</div>
-        <div style="${muted}">Vert : sauvés · Rouge : jetés</div>
-      </div>
+    <div class="rf-habits-grid">
+      <article class="rf-level-card"><div class="rf-card-kicker">TON NIVEAU</div><div class="rf-level-line"><div><strong>${SX_LEVELS[lvl][1]}</strong><span>Niveau ${lvl+1}</span></div><div class="rf-xp">${xp} <small>XP</small></div></div>
+        <div class="rf-progress"><span style="width:${lvlPct}%"></span></div><p>${next ? 'Encore ' + (next[0]-xp) + ' XP pour atteindre <b>' + next[1] + '</b>' : 'Tu as atteint le niveau maximum. Respect !'}</p><small>+10 XP par produit sauvé · +5 XP par journal rempli</small></article>
+      <article class="rf-chart-card"><div class="rf-card-kicker">LES 7 DERNIERS JOURS</div><div class="rf-chart-title">Sauvé vs gaspillé</div>
+        <svg class="rf-week-chart" viewBox="0 0 680 190" role="img" aria-label="Graphique des produits sauvés et gaspillés sur les sept derniers jours"><line x1="25" y1="145" x2="650" y2="145" stroke="var(--border)" stroke-width="1"/>${bars}</svg>
+        <div class="rf-chart-legend"><span><i class="rf-dot saved"></i> Produits sauvés</span><span><i class="rf-dot wasted"></i> Produits jetés</span></div></article>
     </div>`;
 }
 
