@@ -1,4 +1,4 @@
-#suite de stats : tho.baranger@proton.me
+
 
 
 # 🧊 FrigoSmart
@@ -119,4 +119,4 @@ L'app détecte automatiquement `localhost` et utilise `http://localhost:5000`.
 | 5 | ⚙️ Réglages | ✅ Terminé |
 
 
-Merci arthur !
+
