@@ -752,3 +752,18 @@ body.pwa-banner-open .page {
 .community-card.open .community-chevron { transform: rotate(180deg); color: var(--accent); }
 .community-more { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; padding-top: 0.75rem; }
 .community-more[hidden] { display: none; }
+
+/* ── Nouvel an ── */
+.ny-box, .ny-party { position: relative; z-index: 2; max-width: 560px; margin: 1.5rem auto 0; width: calc(100% - 2rem); box-sizing: border-box; text-align: center; padding: 1.2rem 1rem; border-radius: 20px; background: var(--surface2); border: 1px solid var(--border); color: var(--text); }
+.ny-box[hidden], .ny-party[hidden], #nyFireworks[hidden] { display: none; }
+.ny-title { font-family: 'Syne', sans-serif; font-weight: 700; margin-bottom: 0.7rem; }
+.ny-time { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+.ny-time b { display: block; font-family: 'Syne', sans-serif; font-size: clamp(1.6rem, 7vw, 2.6rem); color: var(--accent); font-variant-numeric: tabular-nums; }
+.ny-time span { font-size: 0.75rem; color: var(--muted); }
+.ny-party { border: 2px solid #f59e0b; box-shadow: 0 0 40px rgba(245,158,11,0.35); }
+.ny-big { font-family: 'Syne', sans-serif; font-weight: 800; font-size: clamp(2rem, 8vw, 3.2rem); line-height: 1.1; background: linear-gradient(90deg, #f59e0b, #f472b6, #22d3ee, #4ade80, #f59e0b); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: nyShine 4s linear infinite; }
+#nyFireworks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+@keyframes nyShine { to { background-position: 200% 0; } }
+@media (prefers-reduced-motion: reduce) { .ny-big { animation: none; } }
+
+.only-fridge-hint { font-size: 0.75rem; color: var(--muted); margin-top: 0.35rem; }
