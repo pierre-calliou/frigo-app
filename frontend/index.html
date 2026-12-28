@@ -82,6 +82,22 @@
 <!-- PAGE ACCUEIL -->
 <div class="page active" id="page-home">
 
+  <!-- Nouvel an : compte à rebours (décembre) et fête (1er janvier) -->
+  <canvas id="nyFireworks" aria-hidden="true" hidden></canvas>
+  <div class="ny-box" id="nyCountdown" hidden>
+    <div class="ny-title">🎆 Nouvel an <span id="nyYear"></span> dans</div>
+    <div class="ny-time">
+      <div><b id="nyD">0</b><span>jours</span></div>
+      <div><b id="nyH">00</b><span>heures</span></div>
+      <div><b id="nyM">00</b><span>minutes</span></div>
+      <div><b id="nyS">00</b><span>secondes</span></div>
+    </div>
+  </div>
+  <div class="ny-party" id="nyParty" hidden>
+    <div class="ny-big">Bonne année <span id="nyPartyYear"></span> !</div>
+    <p>Toute l'équipe ReviveFood te souhaite une année gourmande et sans gaspillage 🥂</p>
+  </div>
+
   <!-- HERO original -->
   <div class="hero">
     <div class="hero-bg"></div>
@@ -399,6 +415,15 @@
           <div class="constraint-check">✓</div>
           <div class="constraint-text">⚠️ Utiliser les produits périmés</div>
         </div>
+      </div>
+
+      <!-- Uniquement le frigo -->
+      <div>
+        <div class="constraint-item" onclick="toggleConstraint(this)" id="constraintOnlyFridge" role="checkbox" aria-checked="false" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+          <div class="constraint-check">✓</div>
+          <div class="constraint-text">🧊 Uniquement les produits de mon frigo</div>
+        </div>
+        <div class="only-fridge-hint">Eau, sel, poivre et huile restent autorisés.</div>
       </div>
 
       <button class="btn-generate" id="btnGenerate" onclick="generateRecipes()">✨ Générer des recettes</button>
@@ -1903,7 +1928,8 @@ function toggleChip(el, group) {
 
 function toggleConstraint(el) {
   const check = el.querySelector('.constraint-check');
-  check.classList.toggle('checked');
+  const on = check.classList.toggle('checked');
+  if (el.hasAttribute('aria-checked')) el.setAttribute('aria-checked', on);
 }
 
 function getSelectedMeal() {
@@ -1923,6 +1949,7 @@ function getSelectedTheme() {
 function getConstraints() {
   const checked = [];
   document.querySelectorAll('.constraint-item').forEach(item => {
+    if (item.id === 'constraintOnlyFridge') return; // géré séparément
     if (item.id === 'constraintExpired') return; // géré séparément, pas une contrainte de recette
     if (item.querySelector('.constraint-check').classList.contains('checked')) {
       checked.push(item.querySelector('.constraint-text').textContent.trim());
@@ -1948,7 +1975,32 @@ function updateRecipeFridgeTags() {
     '</div>';
 }
 
+function getOnlyFridge() {
+  return !!document.querySelector('#constraintOnlyFridge .constraint-check.checked');
+}
+
+// Compare les noms sans tenir compte des majuscules, accents et pluriels
+function normIngredient(s) {
+  return String(s || '').toLowerCase().replace(/œ/g, 'oe').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim().replace(/(\w{3,})[sx]\b/g, '$1');
+}
+const BASIC_INGREDIENTS = ['eau', 'sel', 'poivre', 'sel et poivre', 'huile', 'huile d’olive', 'huile de tournesol'].map(normIngredient);
+
+// Ne garde que les recettes dont TOUS les ingrédients sont dans le frigo (l'IA peut se tromper)
+function keepOnlyFridgeRecipes(recipes, items) {
+  const allowed = new Set([...items.map(i => normIngredient(i.name)), ...BASIC_INGREDIENTS]);
+  return recipes
+    .filter(r => Array.isArray(r.ingredients) && r.ingredients.length && r.ingredients.every(i => allowed.has(normIngredient(i.name))))
+    .map(r => ({ ...r, onlyFridge: true, ingredients: r.ingredients.map(i => ({ ...i, have: true })) }));
+}
+
 async function generateRecipes() {
+  const onlyFridge = getOnlyFridge();
+  // Vérifié avant de dépenser des crédits
+  if (onlyFridge && !fridgeItems.some(i => getUseExpired() || !getExpiryInfo(i) || getExpiryInfo(i).diff >= 0)) {
+    showToast('Ajoute d’abord des produits non périmés dans ton frigo', 'error');
+    return;
+  }
   if (!(await ensureCredits(_creditsInfo.costs.recipe))) return;
   // Frigo vide : générer quand même avec un message
   const fridgeEmpty = fridgeItems.length === 0;
@@ -2029,11 +2081,18 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
   ]
 }`;
 
+  const onlyFridgeRule = onlyFridge ? `
+
+RÈGLE ABSOLUE, prioritaire sur tout ce qui précède : utilise UNIQUEMENT ces produits : ${usableItems.map(i => i.name).join(' ; ')}.
+Seuls ajouts autorisés : eau, sel, poivre, huile. Aucun autre ingrédient, ni dans la liste ni dans les étapes.
+Dans "ingredients", recopie le nom de chaque produit EXACTEMENT comme écrit ci-dessus, et mets "have": true.
+Des recettes très simples sont acceptées. Propose de 1 à 5 recettes : mieux vaut en proposer moins qu'ajouter un ingrédient.` : '';
+
   try {
     const data = await groqFetch({
       provider: 'groq',
       model: 'openai/gpt-oss-20b',
-      messages: [{ role: 'user', content: prompt }],
+      messages: [{ role: 'user', content: prompt + onlyFridgeRule }],
       temperature: 0.7,
       max_tokens: 8000
     });
@@ -2061,9 +2120,10 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
 
     // Ajouter aux recettes existantes sans écraser
     const existing = window._currentRecipes || [];
-    const newRecipes = parsed.recipes;
-    // Éviter les doublons par nom
-    const merged = [...existing];
+    const newRecipes = onlyFridge ? keepOnlyFridgeRecipes(parsed.recipes, usableItems) : parsed.recipes;
+    if (onlyFridge && newRecipes.length === 0) throw new Error('AUCUNE_RECETTE_FRIGO');
+    // Éviter les doublons par nom (une version 100 % frigo remplace l'ancienne)
+    const merged = onlyFridge ? existing.filter(e => !newRecipes.some(r => r.name === e.name)) : [...existing];
     newRecipes.forEach(r => {
       if (!merged.find(e => e.name === r.name)) merged.push(r);
     });
@@ -2074,7 +2134,7 @@ Réponds UNIQUEMENT avec ce JSON (pas de texte avant ou après) :
     showToast(newRecipes.length + ' nouvelles recettes ajoutées !', 'success');
 
   } catch(e) {
-    right.innerHTML = '<div class="recipes-placeholder"><div class="icon">❌</div><p>' + ((e && /crédit/i.test(e.message)) ? e.message : 'Erreur lors de la génération.<br/>Vérifie ta clé API Groq.') + '</p></div>';
+    right.innerHTML = '<div class="recipes-placeholder"><div class="icon">❌</div><p>' + (e.message === 'AUCUNE_RECETTE_FRIGO' ? 'Pas de recette possible avec seulement ces produits.<br/>Ajoute des produits ou décoche la case.' : (e && /crédit/i.test(e.message)) ? e.message : 'Erreur lors de la génération.<br/>Vérifie ta clé API Groq.') + '</p></div>';
     console.error(e);
   }
 
@@ -2111,6 +2171,7 @@ function recipeCardHtml(r, i) {
       <div class="recipe-meta">
         <span class="recipe-badge badge-time">⏱ ${escHtml(r.time)}</span>
         <span class="recipe-badge badge-diff">📊 ${escHtml(r.difficulty)}</span>
+        ${r.onlyFridge ? '<span class="recipe-badge badge-ok">🧊 100 % frigo</span>' : ''}
         ${missingCount === 0
           ? '<span class="recipe-badge badge-ok">✅ Tout dispo</span>'
           : `<span class="recipe-badge badge-missing">🛒 ${missingCount} manquant${missingCount > 1 ? 's' : ''}</span>`
@@ -4652,6 +4713,65 @@ function scImportRecipe() {
   displayRecipes(merged);
   showToast('✅ Recette ajoutée à tes recettes !', 'success');
 }
+
+// ============================
+// NOUVEL AN
+// ============================
+// Pour tester : ajoute ?nouvelan=rebours ou ?nouvelan=fete à la fin de l'adresse
+(function newYear() {
+  const test = new URLSearchParams(location.search).get('nouvelan');
+  const $ = id => document.getElementById(id);
+  const canvas = $('nyFireworks'), ctx = canvas.getContext('2d');
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const colors = ['#4ade80', '#22d3ee', '#f59e0b', '#f472b6', '#a78bfa'];
+  let sparks = [], frame = null, last = 0;
+
+  function draw(t) {
+    frame = requestAnimationFrame(draw);
+    if (!canvas.offsetParent && !canvas.clientWidth) return; // autre onglet : rien à dessiner
+    if (canvas.width !== innerWidth || canvas.height !== innerHeight) { canvas.width = innerWidth; canvas.height = innerHeight; }
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (t - last > 700) {
+      last = t;
+      const x = canvas.width * (0.1 + Math.random() * 0.8), y = canvas.height * (0.12 + Math.random() * 0.4);
+      const c = colors[Math.floor(Math.random() * colors.length)];
+      for (let i = 0; i < 40; i++) {
+        const a = i / 40 * Math.PI * 2, v = 1 + Math.random() * 2.5;
+        sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, c });
+      }
+    }
+    sparks = sparks.filter(s => s.life > 0);
+    sparks.forEach(s => {
+      s.x += s.vx; s.y += s.vy; s.vy += 0.03; s.life -= 0.014;
+      ctx.globalAlpha = Math.max(0, s.life); ctx.fillStyle = s.c;
+      ctx.beginPath(); ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+
+  function tick() {
+    const now = new Date();
+    const party = test === 'fete' || (now.getMonth() === 0 && now.getDate() === 1);
+    const countdown = !party && (test === 'rebours' || now.getMonth() === 11); // tout le mois de décembre
+    $('nyParty').hidden = !party;
+    $('nyCountdown').hidden = !countdown;
+    canvas.hidden = !party || calm;
+
+    if (party) $('nyPartyYear').textContent = now.getMonth() === 0 ? now.getFullYear() : now.getFullYear() + 1;
+    if (countdown) {
+      const target = new Date(now.getFullYear() + 1, 0, 1);
+      const s = Math.floor((target - now) / 1000);
+      $('nyYear').textContent = target.getFullYear();
+      $('nyD').textContent = Math.floor(s / 86400);
+      $('nyH').textContent = String(Math.floor(s / 3600) % 24).padStart(2, '0');
+      $('nyM').textContent = String(Math.floor(s / 60) % 60).padStart(2, '0');
+      $('nyS').textContent = String(s % 60).padStart(2, '0');
+    }
+    if (!canvas.hidden && !frame) frame = requestAnimationFrame(draw);
+    if (canvas.hidden && frame) { cancelAnimationFrame(frame); frame = null; sparks = []; }
+  }
+  tick();
+  setInterval(tick, 1000);
+})();
 
 // INIT
 renderFridge();
