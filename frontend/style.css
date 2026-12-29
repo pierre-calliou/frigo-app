@@ -779,8 +779,11 @@ body.pwa-banner-open .page {
 
 /* ── Réponses de l'IA ── */
 .chat-msg .chat-bubble { min-width: 0; overflow-wrap: anywhere; }
-.chat-bubble pre { white-space: pre-wrap; font-family: inherit; margin: 0.4rem 0; }
 .chat-bubble code { font-family: monospace; }
+.chat-code { margin: 0.5rem 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface2); overflow: hidden; }
+.chat-code-head { display: flex; justify-content: space-between; align-items: center; padding: 0.3rem 0.7rem; border-bottom: 1px solid var(--border); font-size: 0.75rem; color: var(--muted); }
+.chat-code-head button { background: none; border: none; color: var(--accent); cursor: pointer; }
+.chat-code pre { margin: 0; padding: 0.7rem; overflow-x: auto; white-space: pre; overflow-wrap: normal; font-size: 0.8rem; line-height: 1.5; }
 .chat-table { overflow-x: auto; margin: 0.4rem 0; }
 .chat-table table { border-collapse: collapse; }
 .chat-table th, .chat-table td { border: 1px solid var(--border); padding: 0.3rem 0.5rem; text-align: left; overflow-wrap: normal; }
