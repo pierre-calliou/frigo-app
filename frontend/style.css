@@ -767,3 +767,12 @@ body.pwa-banner-open .page {
 @media (prefers-reduced-motion: reduce) { .ny-big { animation: none; } }
 
 .only-fridge-hint { font-size: 0.75rem; color: var(--muted); margin-top: 0.35rem; }
+
+/* ── Menus déroulants des recettes ── */
+.dd { border: 1px solid var(--border); border-radius: 12px; background: var(--surface2); flex-shrink: 0; }
+.dd summary { display: flex; align-items: center; gap: 0.75rem; padding: 0.8rem 1rem; cursor: pointer; list-style: none; font-weight: 500; }
+.dd summary::-webkit-details-marker { display: none; }
+.dd summary em { margin-left: auto; min-width: 0; font-style: normal; font-size: 0.8rem; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd summary::after { content: "▾"; color: var(--muted); }
+.dd[open] summary::after { content: "▴"; }
+.dd-body { padding: 0 0.75rem 0.75rem; }
