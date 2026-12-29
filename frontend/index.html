@@ -1947,7 +1947,12 @@ async function askMicrophone() {
     stream.getTracks().forEach(t => t.stop());
     return true;
   } catch (e) {
-    showToast(e.name === 'NotAllowedError' ? 'Micro bloqué : autorise-le dans les réglages du site et du téléphone'
+    // Diagnostic : qui refuse ? la page (copie en cache), le navigateur ou le téléphone ?
+    const policy = document.permissionsPolicy || document.featurePolicy;
+    let state = 'inconnue';
+    try { state = (await navigator.permissions.query({ name: 'microphone' })).state; } catch (_) {}
+    const detail = ' [page : ' + (policy ? policy.allowsFeature('microphone') : '?') + ', autorisation : ' + state + ']';
+    showToast(e.name === 'NotAllowedError' ? 'Micro bloqué' + detail
       : e.name === 'NotFoundError' ? 'Aucun micro trouvé'
       : 'Micro indisponible : ferme les autres applis qui l’utilisent', 'error');
     return false;
