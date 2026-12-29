@@ -262,6 +262,9 @@ def init_db():
     cur.execute("CREATE INDEX IF NOT EXISTS shared_recipes_author_idx ON shared_recipes (author, recipe_hash)")
     cur.execute("ALTER TABLE shared_recipes ENABLE ROW LEVEL SECURITY")   # API publique Supabase : aucun accès
     cur.execute("DELETE FROM shared_recipes WHERE expires_at < %s", (datetime.now(timezone.utc).isoformat(),))
+    # Toutes les tables contenant des données : fermées à l'API publique Supabase
+    for table in ("users", "sessions", "credits", "user_data", "community_recipes", "cookie_consents"):
+        cur.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
     # Migration : ajouter email si la table existait avant cette colonne
     cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT")
     cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN DEFAULT FALSE")
@@ -1359,7 +1362,7 @@ def moderate_content(text, content_type="recette"):
         '{\"ok\": true, \"reason\": \"\"}. '
         "Refuse si: spam, contenu haineux, insultes, contenu adulte, hors-sujet total. "
         "Accepte les recettes imparfaites et commentaires constructifs. "
-        "Contenu: " + text[:500]
+        "Contenu: " + text[:6000]
     )
     try:
         payload = _json.dumps({
@@ -1561,8 +1564,12 @@ def post_community():
             return jsonify({"success": False, "error": "Recette trop longue"}), 400
         if len(json.dumps(recipe)) > 50_000:
             return jsonify({"success": False, "error": "Recette trop longue"}), 400
-        _steps = recipe.get("steps", [])
-        recipe_text = str(recipe.get("name","")) + " " + str(recipe.get("description","")) + " " + " ".join(str(x) for x in _steps) if isinstance(_steps, list) else str(recipe.get("name","")) + " " + str(recipe.get("description",""))
+        # Seuls les champs prévus sont enregistrés, et tout le texte publié est modéré
+        recipe = _share_clean_recipe(recipe)
+        if recipe is None:
+            return jsonify({"success": False, "error": "Recette invalide"}), 400
+        recipe_text = " ".join([recipe["name"], *[i["name"] for i in recipe["ingredients"]],
+                                recipe["description"], *recipe["steps"]])
         ok_mod, reason_mod = moderate_content(recipe_text, "recette")
         if not ok_mod:
             return jsonify({"success": False, "error": "Recette refusée par la modération : " + (reason_mod or "contenu inapproprié")}), 400
