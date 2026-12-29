@@ -216,9 +216,10 @@
       <button class="btn-scan" id="btnReceiptLive" onclick="openReceiptLive()" style="display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;margin:0;width:100%;box-sizing:border-box;background:#7c3aed;border:none;">
         🧾 Scanner un ticket en direct
       </button>
-      <label style="display:block;text-align:center;font-size:0.8rem;color:var(--muted);cursor:pointer;margin-top:0.5rem;text-decoration:underline;">
-        ou prendre une simple photo
-        <input type="file" accept="image/*" capture="environment" style="display:none" onchange="scanReceipt(this)"/>
+      <label class="btn-photo-ticket">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        Prendre une photo du ticket
+        <input type="file" accept="image/*" capture="environment" hidden onchange="scanReceipt(this)"/>
       </label>
 
       <div class="receipt-preview" id="receiptPreview" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:0.9rem;margin-top:0.75rem;">
@@ -1017,9 +1018,27 @@ function fileToBase64(file) {
 // ============================
 let _receiptItems = [];
 
+async function shrinkPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const k = Math.min(1, 2000 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * k);
+    c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.85);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 async function scanReceipt(input) {
   const file = input.files[0];
   if (!file) return;
+  setTimeout(() => { input.value = ''; }, 0);
   if (!(await ensureCredits(_creditsInfo.costs.receipt))) { input.value = ''; return; }
   const status = document.getElementById('scanStatus');
   status.textContent = '🧾 Analyse du ticket en cours...';
@@ -1027,7 +1046,7 @@ async function scanReceipt(input) {
   closeReceiptPreview();
 
   try {
-    const base64 = await fileToBase64(file);
+    const base64 = await shrinkPhoto(file);
     const token = localStorage.getItem('auth_token');
     const res = await fetch(API_URL + '/api/scan-receipt', {
       method: 'POST',
@@ -1055,7 +1074,7 @@ async function scanReceipt(input) {
     status.textContent = '✅ ' + _receiptItems.length + ' produit(s) détecté(s) sur le ticket';
     status.className = 'scan-status scanning';
   } catch (e) {
-    status.textContent = (e && /crédit/i.test(e.message)) ? '❌ ' + e.message : '❌ Ticket illisible — réessaie avec une photo plus nette';
+    status.textContent = (e && /crédit/i.test(e.message)) ? '❌ ' + e.message : '❌ ' + (e.message || 'Ticket illisible — réessaie avec une photo plus nette');
     status.className = 'scan-status error';
     setTimeout(() => {
       status.textContent = 'Prêt à scanner';
@@ -1071,7 +1090,7 @@ async function scanReceipt(input) {
 // capturées toutes seules quand tu fais glisser le téléphone le long du ticket.
 // ============================
 const RL = { stream: null, timer: null, frames: [], lastThumb: null, windowBest: null, windowStart: 0,
-             bestSharpEver: 0, sending: false, MAX: 5, WINDOW_MS: 1100, DIFF_MIN: 10 };
+             bestSharpEver: 0, sending: false, MAX: 3, WINDOW_MS: 1100, DIFF_MIN: 10 };
 
 function _rlThumb(video, w, h) {
   const c = _rlThumb.c || (_rlThumb.c = document.createElement('canvas'));
