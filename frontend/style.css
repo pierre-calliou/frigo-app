@@ -791,3 +791,9 @@ body.pwa-banner-open .page {
 /* ── Bouton photo du ticket ── */
 .btn-photo-ticket { display: flex; align-items: center; justify-content: center; gap: 0.6rem; width: 100%; box-sizing: border-box; margin-top: 0.75rem; padding: 0.9rem; border-radius: 12px; border: 2px solid var(--accent); color: var(--accent); font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: background 0.2s, color 0.2s; }
 .btn-photo-ticket:hover, .btn-photo-ticket:active { background: var(--accent); color: var(--bg); }
+
+/* ── Micro ── */
+.btn-mic { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--accent); cursor: pointer; }
+.btn-mic.listening { background: var(--danger); border-color: var(--danger); color: #fff; animation: micPulse 1.2s infinite; }
+@keyframes micPulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .btn-mic.listening { animation: none; } }
