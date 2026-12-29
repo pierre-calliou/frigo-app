@@ -968,6 +968,10 @@ def google_auth():
     if not existing and _email_in_use(email):
         return jsonify({"success": False, "error": "Cette adresse e-mail a déjà un compte ReviveFood : connecte-toi avec ton identifiant et ton mot de passe."}), 409
 
+    if not existing and data.get("privacy_consent") is not True:
+        return jsonify({"success": False, "consent_required": True,
+                        "error": "Nouveau compte : coche la politique de confidentialité, puis clique de nouveau sur Google."}), 403
+
     if not existing:
         # Création automatique du compte Google
         user_id  = str(uuid.uuid4())
@@ -1832,7 +1836,7 @@ _RECEIPT_PROMPT = (
 def scan_receipt():
     return _run_with_credits(COST_RECEIPT, _scan_receipt_core)
 
-RECEIPT_MAX_IMAGES = 5   # limite des images par requête du modèle de vision
+RECEIPT_MAX_IMAGES = 3   # limite des images par requête du modèle de vision
 
 def _scan_receipt_core():
     """Analyse une photo de ticket de caisse via Groq Vision et renvoie
@@ -1879,7 +1883,9 @@ def _scan_receipt_core():
                            "clairement une quantité de 2 ou plus. Ignore les images floues ou sans produits.")
 
     groq_payload = {
-        "model": "meta-llama/llama-4-scout-17b-16e-instruct",
+        # Modèle de vision : modifiable sur Render sans toucher au code quand Groq en retire un
+        "model": os.environ.get("GROQ_VISION_MODEL", "qwen/qwen3.8-27b"),
+        "reasoning_effort": "none",
         "messages": [{
             "role": "user",
             "content": [{"type": "text", "text": receipt_prompt}] + image_parts
