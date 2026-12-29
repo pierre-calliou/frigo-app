@@ -787,3 +787,7 @@ body.pwa-banner-open .page {
 .chat-table { overflow-x: auto; margin: 0.4rem 0; }
 .chat-table table { border-collapse: collapse; }
 .chat-table th, .chat-table td { border: 1px solid var(--border); padding: 0.3rem 0.5rem; text-align: left; overflow-wrap: normal; }
+
+/* ── Bouton photo du ticket ── */
+.btn-photo-ticket { display: flex; align-items: center; justify-content: center; gap: 0.6rem; width: 100%; box-sizing: border-box; margin-top: 0.75rem; padding: 0.9rem; border-radius: 12px; border: 2px solid var(--accent); color: var(--accent); font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: background 0.2s, color 0.2s; }
+.btn-photo-ticket:hover, .btn-photo-ticket:active { background: var(--accent); color: var(--bg); }
