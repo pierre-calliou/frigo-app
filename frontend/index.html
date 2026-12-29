@@ -1772,7 +1772,7 @@ You can modify the shopping list by adding this at the END of your response (onl
 Or to remove: {"action": "remove", "names": ["milk"]}
 Or to clear: {"action": "clear"}
 
-Be concise and helpful. Write plain text for a phone screen: short paragraphs and simple lists, no tables, no code blocks, no HTML, no LaTeX. Always respond in ${langName}.`;
+Be concise and helpful. You may also help with any other topic, including programming. Use Markdown: tables when useful, and always put code in fenced blocks with the language name. No raw HTML outside code blocks, no LaTeX. Always respond in ${langName}.`;
 }
 
 function autoResizeTextarea(el) {
@@ -1791,13 +1791,13 @@ function sendSuggestion(btn) {
 
 // Transforme le Markdown de l'IA en HTML. Tout le texte est échappé AVANT, donc aucun HTML de l'IA n'est exécuté.
 function renderMarkdown(src) {
-  const inline = s => s.split(/(`[^`]+`)/).map((p, i) => i % 2 ? '<code>' + p.slice(1, -1) + '</code>' : p
+  const inline = s => s.replace(/&lt;br\s*\/?&gt;/gi, '<br>').split(/(`[^`]+`)/).map((p, i) => i % 2 ? '<code>' + p.slice(1, -1) + '</code>' : p
     .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1 ($2)')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*\w])\*(?!\s)([^*]+?)\*(?!\w)/g, '$1<em>$2</em>')).join('');
   const cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => inline(c.trim()));
   const row = (l, tag) => '<tr>' + cells(l).map(c => `<${tag}>${c}</${tag}>`).join('') + '</tr>';
-  const lines = escHtml(String(src || '').replace(/\r/g, '').replace(/<br\s*\/?>/gi, '\n')).split('\n');
+  const lines = escHtml(String(src || '').replace(/\r/g, '')).split('\n');
   let out = '', list = '';
   const closeList = () => { if (list) out += `</${list}>`; list = ''; };
   for (let i = 0; i < lines.length; i++) {
@@ -1805,9 +1805,9 @@ function renderMarkdown(src) {
     let m;
     if (l.startsWith('```')) { // bloc de code (un menu ou une liste mis en bloc reste lisible)
       closeList();
-      const code = [];
+      const code = [], lang = l.slice(3).trim();
       while (++i < lines.length && !lines[i].trim().startsWith('```')) code.push(lines[i]);
-      if (code.join('').trim()) out += '<pre>' + code.join('\n') + '</pre>';
+      if (code.join('').trim()) out += '<div class="chat-code"><div class="chat-code-head"><span>' + (lang || 'code') + '</span><button type="button" onclick="copyCode(this)">Copier</button></div><pre><code>' + code.join('\n') + '</code></pre></div>';
     } else if (l.startsWith('|') && /^\|?[\s:|-]*-[\s:|-]*$/.test((lines[i + 1] || '').trim())) { // tableau
       closeList();
       let t = row(l, 'th');
@@ -1827,6 +1827,20 @@ function renderMarkdown(src) {
   }
   closeList();
   return out;
+}
+
+function copyCode(btn) {
+  const code = btn.closest('.chat-code').querySelector('code').textContent;
+  Promise.resolve(navigator.clipboard?.writeText(code) ?? Promise.reject())
+    .then(() => showToast('Code copié', 'success'))
+    .catch(() => showToast('Copie impossible : sélectionne le texte', 'error'));
+}
+
+// Le serveur refuse plus de 40 000 caractères : on retire les messages les plus anciens
+function recentChatHistory() {
+  const recent = chatHistory.slice(-10);
+  while (recent.length > 1 && recent.reduce((n, m) => n + m.content.length, 0) > 30000) recent.shift();
+  return recent;
 }
 
 function appendChatMessage(role, content) {
@@ -1907,7 +1921,7 @@ async function sendChat() {
       model: 'openai/gpt-oss-20b',
       messages: [
         { role: 'system', content: getChatSystemPrompt() },
-        ...chatHistory.slice(-10)
+        ...recentChatHistory()
       ],
       temperature: 0.7,
       max_tokens: 1024
