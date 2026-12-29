@@ -27,7 +27,7 @@
   <meta name="apple-mobile-web-app-title" content="ReviveFood" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
   
   <link rel="stylesheet" href="style.css" />
   <script src="easter.js"></script>
@@ -337,9 +337,11 @@
         <div id="recipeFridgeTags"></div>
       </div>
 
+      <details class="dd">
+        <summary><span>Type de plat</span><em id="ddMeal"></em></summary>
+        <div class="dd-body">
       <!-- Type de plat -->
       <div>
-        <div class="filter-label">Type de plat</div>
         <div class="filter-chips" id="chipsMeal">
           <button class="chip active" onclick="toggleChip(this,'meal')">🍽️ Tout</button>
           <button class="chip" onclick="toggleChip(this,'meal')">🥗 Entrée</button>
@@ -348,10 +350,13 @@
           <button class="chip" onclick="toggleChip(this,'meal')">🥪 Snack</button>
         </div>
       </div>
-
+        </div>
+      </details>
+      <details class="dd">
+        <summary><span>Thème</span><em id="ddTheme"></em></summary>
+        <div class="dd-body">
       <!-- Thème de la recette -->
       <div>
-        <div class="filter-label">Thème de la recette</div>
         <div class="filter-chips" id="chipsTheme">
           <button class="chip active" data-theme-hint="" onclick="toggleChip(this,'theme');document.getElementById('themeCustom').value=''">🎲 Au choix</button>
 
@@ -381,10 +386,13 @@
         </div>
         <input type="text" class="theme-input" id="themeCustom" maxlength="40" placeholder="✍️ Ou ton propre thème (ex : Halloween)" oninput="if(this.value.trim()) document.querySelectorAll('#chipsTheme .chip').forEach(c=>c.classList.remove('active'))" />
       </div>
-
+        </div>
+      </details>
+      <details class="dd">
+        <summary><span>Contraintes</span><em id="ddCons"></em></summary>
+        <div class="dd-body">
       <!-- Contraintes -->
       <div>
-        <div class="filter-label">Contraintes</div>
         <div class="constraint-list">
           <div class="constraint-item" onclick="toggleConstraint(this)">
             <div class="constraint-check">✓</div>
@@ -408,7 +416,11 @@
           </div>
         </div>
       </div>
-
+        </div>
+      </details>
+      <details class="dd">
+        <summary><span>Produits du frigo</span><em id="ddFridge"></em></summary>
+        <div class="dd-body">
       <!-- Produits périmés -->
       <div>
         <div class="constraint-item" onclick="toggleConstraint(this)" id="constraintExpired">
@@ -425,6 +437,8 @@
         </div>
         <div class="only-fridge-hint">Eau, sel, poivre et huile restent autorisés.</div>
       </div>
+        </div>
+      </details>
 
       <button class="btn-generate" id="btnGenerate" onclick="generateRecipes()">✨ Générer des recettes</button>
       <button class="btn-secondary" style="width:100%;margin-top:0.6rem;padding:0.7rem 1rem;border-radius:12px;" onclick="openImportCode()">🔑 J'ai un code de recette</button>
@@ -1213,7 +1227,7 @@ function renderReceiptPreview() {
   list.innerHTML = _receiptItems.map((item, i) => `
     <label style="display:flex;align-items:center;gap:0.6rem;background:var(--surface);border-radius:10px;padding:0.5rem 0.6rem;cursor:pointer;">
       <input type="checkbox" ${item.selected ? 'checked' : ''} onchange="toggleReceiptItem(${i})" />
-      <span style="font-size:1.1rem;">${item.emoji}</span>
+      <span style="font-size:1.1rem;">${escHtml(item.emoji)}</span>
       <span style="flex:1;">${escHtml(item.name)}${item.quantity ? ' <span style="color:var(--muted);font-size:0.85em;">(' + escHtml(item.quantity) + ')</span>' : ''}</span>
       <span style="display:flex;align-items:center;gap:0.3rem;" onclick="event.preventDefault()">
         <span title="Date de péremption estimée par l'IA" style="font-size:0.8rem;">🗓️</span>
@@ -3510,7 +3524,7 @@ function openExpiryEdit(idx, el) {
   const popup = document.createElement('div');
   popup.className = 'expiry-edit-popup';
   popup.innerHTML = `
-    <input type="date" id="expiryEditDate" value="${item.expiry_date || ''}" />
+    <input type="date" id="expiryEditDate" value="${escHtml(item.expiry_date || '')}" />
     <div class="expiry-edit-btns">
       <button onclick="applyExpiryEdit(${idx})">OK</button>
       ${item.expiry_date ? `<button class="expiry-clear-btn" onclick="clearExpiryEdit(${idx})">✕</button>` : ''}
@@ -4772,6 +4786,20 @@ function scImportRecipe() {
   tick();
   setInterval(tick, 1000);
 })();
+
+// Menus déroulants des recettes : le titre affiche le choix en cours
+function updateRecipeMenus() {
+  const text = s => document.querySelector(s)?.textContent.trim() || '';
+  const custom = document.getElementById('themeCustom').value.trim();
+  const cons = getConstraints();
+  const fridge = [getOnlyFridge() && 'Frigo seul', getUseExpired() && 'Périmés'].filter(Boolean);
+  document.getElementById('ddMeal').textContent = text('#chipsMeal .chip.active');
+  document.getElementById('ddTheme').textContent = custom || text('#chipsTheme .chip.active') || 'Au choix';
+  document.getElementById('ddCons').textContent = cons.length ? cons.join(', ') : 'Aucune';
+  document.getElementById('ddFridge').textContent = fridge.length ? fridge.join(', ') : 'Par défaut';
+}
+['click', 'input'].forEach(type => document.querySelector('.recipes-left').addEventListener(type, updateRecipeMenus));
+updateRecipeMenus();
 
 // INIT
 renderFridge();
