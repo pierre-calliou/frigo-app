@@ -1772,7 +1772,7 @@ You can modify the shopping list by adding this at the END of your response (onl
 Or to remove: {"action": "remove", "names": ["milk"]}
 Or to clear: {"action": "clear"}
 
-Be concise and helpful. Always respond in ${langName}.`;
+Be concise and helpful. Write plain text for a phone screen: short paragraphs and simple lists, no tables, no code blocks, no HTML, no LaTeX. Always respond in ${langName}.`;
 }
 
 function autoResizeTextarea(el) {
@@ -1789,14 +1789,53 @@ function sendSuggestion(btn) {
   sendChat();
 }
 
+// Transforme le Markdown de l'IA en HTML. Tout le texte est échappé AVANT, donc aucun HTML de l'IA n'est exécuté.
+function renderMarkdown(src) {
+  const inline = s => s.split(/(`[^`]+`)/).map((p, i) => i % 2 ? '<code>' + p.slice(1, -1) + '</code>' : p
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1 ($2)')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*\w])\*(?!\s)([^*]+?)\*(?!\w)/g, '$1<em>$2</em>')).join('');
+  const cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => inline(c.trim()));
+  const row = (l, tag) => '<tr>' + cells(l).map(c => `<${tag}>${c}</${tag}>`).join('') + '</tr>';
+  const lines = escHtml(String(src || '').replace(/\r/g, '').replace(/<br\s*\/?>/gi, '\n')).split('\n');
+  let out = '', list = '';
+  const closeList = () => { if (list) out += `</${list}>`; list = ''; };
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i].trim();
+    let m;
+    if (l.startsWith('```')) { // bloc de code (un menu ou une liste mis en bloc reste lisible)
+      closeList();
+      const code = [];
+      while (++i < lines.length && !lines[i].trim().startsWith('```')) code.push(lines[i]);
+      if (code.join('').trim()) out += '<pre>' + code.join('\n') + '</pre>';
+    } else if (l.startsWith('|') && /^\|?[\s:|-]*-[\s:|-]*$/.test((lines[i + 1] || '').trim())) { // tableau
+      closeList();
+      let t = row(l, 'th');
+      for (i += 2; i < lines.length && lines[i].trim().startsWith('|'); i++) t += row(lines[i], 'td');
+      i--;
+      out += '<div class="chat-table"><table>' + t + '</table></div>';
+    } else if ((m = l.match(/^(?:[-*•]|(\d+)[.)])\s+(.*)/))) {
+      const type = m[1] ? 'ol' : 'ul';
+      if (list !== type) { closeList(); out += type === 'ol' ? `<ol start="${m[1]}">` : '<ul>'; list = type; }
+      out += '<li>' + inline(m[2]) + '</li>';
+    } else {
+      closeList();
+      if (!l || /^([-*_])\1{2,}$/.test(l)) continue;
+      if ((m = l.match(/^#{1,6}\s+(.*)/))) out += '<p><strong>' + inline(m[1]) + '</strong></p>';
+      else out += '<p>' + inline(l.replace(/^&gt;\s?/, '')) + '</p>';
+    }
+  }
+  closeList();
+  return out;
+}
+
 function appendChatMessage(role, content) {
   const messages = document.getElementById('chatMessages');
   if (!messages) return;
   const div = document.createElement('div');
   div.className = 'chat-msg ' + role;
   const avatar = role === 'user' ? '👤' : '🤖';
-  // Échapper d'abord le HTML, puis ne réintroduire que le markdown sûr (gras/italique/saut de ligne)
-  let html = escHtml(content).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\*(.*?)\*/g, '<em>$1</em>').replace(/\n/g, '<br>');
+  const html = role === 'user' ? escHtml(content).replace(/\n/g, '<br>') : renderMarkdown(content);
   div.innerHTML = `<div class="chat-avatar">${avatar}</div><div class="chat-bubble">${html}</div>`;
   messages.appendChild(div);
   messages.scrollTop = messages.scrollHeight;
@@ -1878,7 +1917,7 @@ async function sendChat() {
 
     // Extraire actions shopping
     const actionMatch = rawReply.match(/\[SHOPPING_ACTION\]([\s\S]*?)\[\/SHOPPING_ACTION\]/);
-    let cleanReply = rawReply.replace(/\[SHOPPING_ACTION\][\s\S]*?\[\/SHOPPING_ACTION\]/g, '').trim();
+    let cleanReply = rawReply.replace(/(```\w*\s*)?\[SHOPPING_ACTION\][\s\S]*?(\[\/SHOPPING_ACTION\](\s*```)?|$)/g, '').trim() || '✅ C’est fait !';
     if (actionMatch) {
       try { executeChatShoppingAction(JSON.parse(actionMatch[1].trim())); } catch(e) {}
     }
