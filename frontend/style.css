@@ -776,3 +776,11 @@ body.pwa-banner-open .page {
 .dd summary::after { content: "▾"; color: var(--muted); }
 .dd[open] summary::after { content: "▴"; }
 .dd-body { padding: 0 0.75rem 0.75rem; }
+
+/* ── Réponses de l'IA ── */
+.chat-msg .chat-bubble { min-width: 0; overflow-wrap: anywhere; }
+.chat-bubble pre { white-space: pre-wrap; font-family: inherit; margin: 0.4rem 0; }
+.chat-bubble code { font-family: monospace; }
+.chat-table { overflow-x: auto; margin: 0.4rem 0; }
+.chat-table table { border-collapse: collapse; }
+.chat-table th, .chat-table td { border: 1px solid var(--border); padding: 0.3rem 0.5rem; text-align: left; overflow-wrap: normal; }
