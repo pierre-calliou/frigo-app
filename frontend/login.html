@@ -404,7 +404,7 @@ function showCodeForm(maskedEmail) {
   document.getElementById('code-input').focus();
 }
 
-// Code bon -> connecté puis index.html. Code faux -> index.html en mode invité (non connecté).
+// Code bon -> connecté puis index.html. Code faux -> message, et on peut réessayer (5 essais côté serveur).
 async function submitCode() {
   const code = document.getElementById('code-input').value.trim();
   document.getElementById('code-error').classList.remove('show');
@@ -421,8 +421,11 @@ async function submitCode() {
       saveSessionAndGo(data);   // connecté -> index.html
       return;
     }
-  } catch (e) { /* serveur injoignable : on traite comme un code invalide */ }
-  continueAsGuest();            // code invalide -> index.html sans être connecté
+    showError('code-error', data.error || 'Code incorrect');
+  } catch (e) {
+    showError('code-error', NETWORK_ERROR_MSG);
+  }
+  setLoading('btn-code', false);
 }
 
 async function submitRegister() {
@@ -518,13 +521,19 @@ async function loginWithGoogle() {
         const res = await fetch(API_URL + '/api/auth/google', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ access_token: tokenResponse.access_token })
+          body: JSON.stringify({
+            access_token: tokenResponse.access_token,
+            privacy_consent: document.getElementById('form-register').classList.contains('active') &&
+                             document.getElementById('register-consent').checked
+          })
         });
         const data = await res.json();
         if (data.success && data.token) {
           saveSessionAndGo(data);
           return;
         }
+        // Nouveau compte sans consentement : on amène la personne sur la case à cocher
+        if (data.consent_required) switchTab('register');
         showError(activeErrorId(), data.error || 'Erreur connexion Google');
       } catch (e) {
         showError(activeErrorId(), 'Erreur réseau');
