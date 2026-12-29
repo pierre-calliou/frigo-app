@@ -523,6 +523,9 @@
     </div>
     <div class="chat-input-row">
       <textarea class="chat-input" id="chatInput" placeholder="Écris ton message..." rows="1" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat()}" oninput="autoResizeTextarea(this)"></textarea>
+      <button type="button" class="btn-mic" id="btnMic" onclick="toggleVoice()" aria-label="Parler à l’assistant" title="Parler à l’assistant">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/></svg>
+      </button>
       <button class="btn-send" id="btnSend" onclick="sendChat()">➤</button>
     </div>
   </div>
@@ -1915,11 +1918,71 @@ function executeChatShoppingAction(action) {
   }
 }
 
+// ============================
+// PARLER À L'ASSISTANT
+// ============================
+let voiceRec = null, voiceReply = false;
+
+// Lit la réponse à voix haute (sans le code ni les symboles de mise en forme)
+function speakReply(text) {
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const clean = text.replace(/```[\s\S]*?(```|$)/g, ' (le code est affiché à l’écran) ')
+    .replace(/[*#`|>_]|-{3,}/g, ' ').replace(/\p{Extended_Pictographic}/gu, '').replace(/[ \t]+/g, ' ');
+  // Phrase par phrase : certains navigateurs coupent les lectures trop longues
+  (clean.match(/[^.!?\n]+[.!?]*/g) || []).filter(s => s.trim()).forEach(s => {
+    const u = new SpeechSynthesisUtterance(s.trim());
+    u.lang = 'fr-FR';
+    speechSynthesis.speak(u);
+  });
+}
+
+function toggleVoice() {
+  if (window.speechSynthesis) speechSynthesis.cancel();   // le micro coupe aussi la lecture
+  if (voiceRec) { voiceRec.stop(); return; }
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition) { showToast('Ce navigateur ne permet pas de parler. Essaie avec Chrome.', 'error'); return; }
+
+  const input = document.getElementById('chatInput');
+  const btn = document.getElementById('btnMic');
+  const before = input.value.trim();
+  let heard = '', failed = false;
+  const rec = new Recognition();
+  rec.lang = 'fr-FR';
+  rec.interimResults = true;
+  rec.onresult = e => {
+    heard = Array.from(e.results, r => r[0].transcript).join('');
+    input.value = (before + ' ' + heard).trim();
+    autoResizeTextarea(input);
+  };
+  rec.onerror = e => {
+    failed = true;
+    if (e.error === 'aborted') return;
+    showToast(e.error === 'not-allowed' ? 'Autorise le micro pour parler à l’assistant'
+      : e.error === 'no-speech' ? 'Je n’ai rien entendu'
+      : 'La voix ne marche pas sur ce navigateur ou sans connexion. Essaie avec Chrome.', 'error');
+  };
+  rec.onend = () => {
+    voiceRec = null;
+    btn.classList.remove('listening');
+    if (!failed && heard.trim() && !chatTyping) { voiceReply = true; sendChat(); }
+  };
+  try {
+    rec.start();
+    voiceRec = rec;
+    btn.classList.add('listening');
+  } catch (e) {
+    showToast('Impossible d’ouvrir le micro', 'error');
+  }
+}
+
 async function sendChat() {
   const input = document.getElementById('chatInput');
   if (!input) return;
   const text = input.value.trim();
   if (!text || chatTyping) return;
+  const spoken = voiceReply;
+  voiceReply = false;
   if (!(await ensureCredits(_creditsInfo.costs.chat))) return;   // message conservé dans le champ
 
   input.value = '';
@@ -1957,6 +2020,7 @@ async function sendChat() {
 
     removeTypingIndicator();
     appendChatMessage('assistant', cleanReply);
+    if (spoken) speakReply(cleanReply);
   } catch(e) {
     removeTypingIndicator();
     appendChatMessage('assistant', '❌ ' + e.message);
