@@ -1937,11 +1937,34 @@ function speakReply(text) {
   });
 }
 
-function toggleVoice() {
+let micAsking = false;
+
+// Demande le micro au navigateur (c'est ce qui fait apparaître la fenêtre d'autorisation)
+async function askMicrophone() {
+  if (!navigator.mediaDevices?.getUserMedia) return true;   // on laisse la reconnaissance essayer
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach(t => t.stop());
+    return true;
+  } catch (e) {
+    showToast(e.name === 'NotAllowedError' ? 'Micro bloqué : autorise-le dans les réglages du site et du téléphone'
+      : e.name === 'NotFoundError' ? 'Aucun micro trouvé'
+      : 'Micro indisponible : ferme les autres applis qui l’utilisent', 'error');
+    return false;
+  }
+}
+
+async function toggleVoice() {
   if (window.speechSynthesis) speechSynthesis.cancel();   // le micro coupe aussi la lecture
   if (voiceRec) { voiceRec.stop(); return; }
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Recognition) { showToast('Ce navigateur ne permet pas de parler. Essaie avec Chrome.', 'error'); return; }
+
+  if (micAsking) return;
+  micAsking = true;
+  const allowed = await askMicrophone();
+  micAsking = false;
+  if (!allowed) return;
 
   const input = document.getElementById('chatInput');
   const btn = document.getElementById('btnMic');
@@ -1958,9 +1981,8 @@ function toggleVoice() {
   rec.onerror = e => {
     failed = true;
     if (e.error === 'aborted') return;
-    showToast(e.error === 'not-allowed' ? 'Autorise le micro pour parler à l’assistant'
-      : e.error === 'no-speech' ? 'Je n’ai rien entendu'
-      : 'La voix ne marche pas sur ce navigateur ou sans connexion. Essaie avec Chrome.', 'error');
+    showToast(e.error === 'no-speech' ? 'Je n’ai rien entendu'
+      : 'La voix ne marche pas sur ce navigateur (' + e.error + '). Essaie avec Chrome.', 'error');
   };
   rec.onend = () => {
     voiceRec = null;
