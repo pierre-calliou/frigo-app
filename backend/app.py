@@ -1794,6 +1794,42 @@ def _ai_rate_limit():
     return "30 per minute" if get_user_by_token(_bearer_token()) else "5 per minute"
 
 # ─────────────────────────────────────────────
+#  VOIX DE L'ASSISTANT (Fish Audio)
+#  La clé reste sur le serveur : variable FISH_API_KEY sur Render.
+# ─────────────────────────────────────────────
+@app.route("/api/tts", methods=["POST"])
+@limiter.limit(_ai_rate_limit)
+def text_to_speech():
+    key = os.environ.get("FISH_API_KEY")
+    if not key:
+        return jsonify({"success": False, "error": "Voix non configurée"}), 503
+    data = request.get_json(silent=True)
+    text = data.get("text") if isinstance(data, dict) else None
+    if not isinstance(text, str) or not text.strip() or len(text) > 800:
+        return jsonify({"success": False, "error": "Texte invalide"}), 400
+
+    payload = {"text": text.strip(), "format": "mp3"}
+    voice = os.environ.get("FISH_VOICE_ID")   # facultatif : voix choisie sur fish.audio
+    if voice:
+        payload["reference_id"] = voice
+    req = urllib.request.Request(
+        "https://api.fish.audio/v1/tts",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json",
+                 # attention à l'orthographe : un nom inconnu est facturé comme le modèle payant
+                 "model": "s3-pro-free"},
+        method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            audio = resp.read()
+    except Exception as e:
+        print("Fish Audio :", e)
+        return jsonify({"success": False, "error": "Voix indisponible"}), 502
+    out = make_response(audio)
+    out.headers["Content-Type"] = "audio/mpeg"
+    return out
+
+# ─────────────────────────────────────────────
 #  SCAN TICKET DE CAISSE (Gemini Vision)
 #  Reçoit une photo de ticket en base64, demande à Gemini d'en extraire
 #  la liste des produits achetés, renvoie une liste structurée pour
