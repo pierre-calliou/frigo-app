@@ -1923,23 +1923,62 @@ function executeChatShoppingAction(action) {
 // ============================
 let voiceRec = null, voiceReply = false;
 
-// Lit la réponse à voix haute (sans le code ni les symboles de mise en forme)
-function speakReply(text) {
+const voicePlayer = new Audio();
+const SILENCE = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
+let speechId = 0;
+
+// Ce qui est dit à voix haute : ni tableaux ni code, et seulement le début d'une longue réponse
+function textForVoice(md) {
+  let hidden = false;
+  let t = md.replace(/```[\s\S]*?(```|$)/g, () => { hidden = true; return '\n'; })
+    .split('\n').filter(l => { if (!l.trim().startsWith('|')) return true; hidden = true; return false; })
+    .map(l => l.replace(/^\s*(#+|[-*•>])\s+/, '').replace(/[*_`#]/g, '').replace(/\p{Extended_Pictographic}/gu, '').trim())
+    .filter(l => l && !/^-{3,}$/.test(l))
+    .map(l => /[.!?:]$/.test(l) ? l : l + '.').join(' ');
+  if (t.length > 500) {
+    const cut = t.slice(0, 500);
+    const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+    t = cut.slice(0, end > 100 ? end + 1 : 500) + ' La suite est à l’écran.';
+  } else if (hidden) {
+    t += ' Le détail est affiché à l’écran.';
+  }
+  return t.trim();
+}
+
+function stopVoice() {
+  speechId++;
+  voicePlayer.pause();
+  if (window.speechSynthesis) speechSynthesis.cancel();
+}
+
+// Voix du téléphone : seulement si Fish Audio ne répond pas
+function speakWithBrowser(text) {
   if (!window.speechSynthesis) return;
-  speechSynthesis.cancel();
-  const clean = text.replace(/```[\s\S]*?(```|$)/g, ' (le code est affiché à l’écran) ')
-    .replace(/[*#`|>_]|-{3,}/g, ' ').replace(/\p{Extended_Pictographic}/gu, '').replace(/[ \t]+/g, ' ');
-  // Phrase par phrase : certains navigateurs coupent les lectures trop longues
-  (clean.match(/[^.!?\n]+[.!?]*/g) || []).filter(s => s.trim()).forEach(s => {
-    const u = new SpeechSynthesisUtterance(s.trim());
-    u.lang = 'fr-FR';
-    const voice = speechSynthesis.getVoices().find(v => v.lang.replace('_', '-').startsWith('fr'));
-    if (voice) u.voice = voice;
-    u.onerror = e => {
-      if (e.error !== 'canceled' && e.error !== 'interrupted') showToast('Lecture à voix haute impossible (' + e.error + ')', 'error');
-    };
-    speechSynthesis.speak(u);
-  });
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'fr-FR';
+  speechSynthesis.speak(u);
+}
+
+async function speakReply(reply) {
+  const text = textForVoice(reply);
+  stopVoice();
+  if (!text) return;
+  const id = speechId;
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    const token = localStorage.getItem('auth_token');
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    const res = await fetch(`${API_URL}/api/tts`, { method: 'POST', headers, body: JSON.stringify({ text }) });
+    if (!res.ok) throw new Error('tts ' + res.status);
+    const url = URL.createObjectURL(await res.blob());
+    if (id !== speechId) { URL.revokeObjectURL(url); return; }   // coupé entre-temps
+    voicePlayer.onended = () => URL.revokeObjectURL(url);
+    voicePlayer.src = url;
+    await voicePlayer.play();
+  } catch (e) {
+    console.warn('Voix Fish Audio indisponible :', e);
+    if (id === speechId) speakWithBrowser(text);
+  }
 }
 
 let micAsking = false;
@@ -1952,12 +1991,7 @@ async function askMicrophone() {
     stream.getTracks().forEach(t => t.stop());
     return true;
   } catch (e) {
-    // Diagnostic : qui refuse ? la page (copie en cache), le navigateur ou le téléphone ?
-    const policy = document.permissionsPolicy || document.featurePolicy;
-    let state = 'inconnue';
-    try { state = (await navigator.permissions.query({ name: 'microphone' })).state; } catch (_) {}
-    const detail = ' [page : ' + (policy ? policy.allowsFeature('microphone') : '?') + ', autorisation : ' + state + ']';
-    showToast(e.name === 'NotAllowedError' ? 'Micro bloqué' + detail
+    showToast(e.name === 'NotAllowedError' ? 'Micro bloqué : autorise-le dans les réglages du site et du téléphone'
       : e.name === 'NotFoundError' ? 'Aucun micro trouvé'
       : 'Micro indisponible : ferme les autres applis qui l’utilisent', 'error');
     return false;
@@ -1965,9 +1999,11 @@ async function askMicrophone() {
 }
 
 async function toggleVoice() {
+  stopVoice();   // le micro coupe aussi la lecture
+  // Sur mobile, le son doit être « débloqué » pendant l'appui, avant tout await
+  voicePlayer.src = SILENCE;
+  voicePlayer.play().catch(() => {});
   if (window.speechSynthesis) {
-    speechSynthesis.cancel();   // le micro coupe aussi la lecture
-    // Sur mobile, la voix doit être « débloquée » pendant l'appui, avant tout await
     const unlock = new SpeechSynthesisUtterance(' ');
     unlock.volume = 0;
     speechSynthesis.speak(unlock);
