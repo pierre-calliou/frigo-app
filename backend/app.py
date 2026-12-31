@@ -1808,7 +1808,7 @@ def text_to_speech():
     if not isinstance(text, str) or not text.strip() or len(text) > 800:
         return jsonify({"success": False, "error": "Texte invalide"}), 400
 
-    payload = {"text": text.strip(), "format": "mp3"}
+    payload = {"text": text.strip(), "format": "mp3", "latency": "balanced"}
     voice = os.environ.get("FISH_VOICE_ID")   # facultatif : voix choisie sur fish.audio
     if voice:
         payload["reference_id"] = voice
@@ -1817,10 +1817,10 @@ def text_to_speech():
         data=json.dumps(payload).encode("utf-8"),
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json",
                  # attention à l'orthographe : un nom inconnu est facturé comme le modèle payant
-                 "model": "s3-pro-free"},
+                 "model": os.environ.get("FISH_MODEL", "s3-pro-free")},
         method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=25) as resp:
             audio = resp.read()
     except Exception as e:
         print("Fish Audio :", e)
