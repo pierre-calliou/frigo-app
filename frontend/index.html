@@ -1935,14 +1935,25 @@ function textForVoice(md) {
     .map(l => l.replace(/^\s*(#+|[-*•>])\s+/, '').replace(/[*_`#]/g, '').replace(/\p{Extended_Pictographic}/gu, '').trim())
     .filter(l => l && !/^-{3,}$/.test(l))
     .map(l => /[.!?:]$/.test(l) ? l : l + '.').join(' ');
-  if (t.length > 500) {
-    const cut = t.slice(0, 500);
+  if (t.length > 250) {
+    const cut = t.slice(0, 250);
     const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
-    t = cut.slice(0, end > 100 ? end + 1 : 500) + ' La suite est à l’écran.';
+    t = cut.slice(0, end > 60 ? end + 1 : 250) + ' La suite est à l’écran.';
   } else if (hidden) {
     t += ' Le détail est affiché à l’écran.';
   }
   return t.trim();
+}
+
+// Message spécial ajouté quand la question est posée au micro
+const VOICE_INSTRUCTION = `
+
+The user asked this question by voice. Answer as usual, then add at the very end [VOICE]...[/VOICE] containing a version written to be read aloud: same language as the answer, 1 to 3 short natural sentences (under 220 characters), no Markdown, no lists, no tables, no code, no emoji, numbers and units written so they sound natural. If details are on screen, simply say so.`;
+
+// Sépare la réponse affichée et la version à lire
+function splitVoice(raw) {
+  const m = raw.match(/\[VOICE\]([\s\S]*?)(\[\/VOICE\]|$)/i);
+  return m ? { text: raw.replace(m[0], '').trim() || m[1].trim(), voice: m[1].trim() } : { text: raw, voice: '' };
 }
 
 function stopVoice() {
@@ -1964,11 +1975,12 @@ async function speakReply(reply) {
   stopVoice();
   if (!text) return;
   const id = speechId;
+  showToast('Je prépare la voix…', 'success');
   try {
     const headers = { 'Content-Type': 'application/json' };
     const token = localStorage.getItem('auth_token');
     if (token) headers['Authorization'] = 'Bearer ' + token;
-    const res = await fetch(`${API_URL}/api/tts`, { method: 'POST', headers, body: JSON.stringify({ text }) });
+    const res = await fetch(`${API_URL}/api/tts`, { method: 'POST', headers, body: JSON.stringify({ text }), signal: AbortSignal.timeout(28000) });
     if (!res.ok) throw new Error('tts ' + res.status);
     const url = URL.createObjectURL(await res.blob());
     if (id !== speechId) { URL.revokeObjectURL(url); return; }   // coupé entre-temps
@@ -2076,13 +2088,13 @@ async function sendChat() {
       provider: 'gemini',
       model: 'openai/gpt-oss-20b',
       messages: [
-        { role: 'system', content: getChatSystemPrompt() },
+        { role: 'system', content: getChatSystemPrompt() + (spoken ? VOICE_INSTRUCTION : '') },
         ...recentChatHistory()
       ],
       temperature: 0.7,
       max_tokens: 1024
     });
-    const rawReply = data.choices[0].message.content;
+    const { text: rawReply, voice } = splitVoice(data.choices[0].message.content);
     chatHistory.push({ role: 'assistant', content: rawReply });
 
     // Extraire actions shopping
@@ -2094,7 +2106,7 @@ async function sendChat() {
 
     removeTypingIndicator();
     appendChatMessage('assistant', cleanReply);
-    if (spoken) speakReply(cleanReply);
+    if (spoken) speakReply(voice || cleanReply);   // sans version parlée, on lit le début
   } catch(e) {
     removeTypingIndicator();
     appendChatMessage('assistant', '❌ ' + e.message);
