@@ -1923,16 +1923,9 @@ function executeChatShoppingAction(action) {
 // ============================
 let voiceRec = null, voiceReply = false;
 
-// Message spécial ajouté quand la question est posée au micro
-const VOICE_INSTRUCTION = `
-
-The user asked this question by voice. Answer as usual, then add at the very end [VOICE]...[/VOICE] containing a version written to be read aloud: same language as the answer, a complete spoken explanation in natural sentences, up to about 150 words (shorter if the question is simple), no Markdown, no lists, no tables, no code, no emoji, numbers and units written so they sound natural. If details are on screen, simply say so.`;
-
-// Sépare la réponse affichée et la version à lire
-function splitVoice(raw) {
-  const m = raw.match(/\[VOICE\]([\s\S]*?)(\[\/VOICE\]|$)/i);
-  return m ? { text: raw.replace(m[0], '').trim() || m[1].trim(), voice: m[1].trim() } : { text: raw, voice: '' };
-}
+// Message spécial ajouté quand la question est posée au micro : une seule réponse,
+// écrite simplement pour être lue (pas de texte à l'écran différent de ce qui est dit).
+const VOICE_INSTRUCTION = '\n\nThe user asked this question by voice and will hear the answer read aloud. Write the whole answer as plain spoken sentences only: no Markdown, no tables, no code blocks, no lists, no emoji, no headings. Numbers and units written so they sound natural. If a table or code is truly needed, describe it in words instead.';
 
 const voicePlayer = new Audio();
 const SILENCE = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
@@ -2121,7 +2114,7 @@ async function sendChat() {
       temperature: 0.7,
       max_tokens: 1024
     });
-    const { text: rawReply, voice } = splitVoice(data.choices[0].message.content);
+    const rawReply = data.choices[0].message.content;
     chatHistory.push({ role: 'assistant', content: rawReply });
 
     // Extraire actions shopping
@@ -2133,7 +2126,7 @@ async function sendChat() {
 
     removeTypingIndicator();
     appendChatMessage('assistant', cleanReply);
-    if (spoken) speakReply(voice || cleanReply);   // sans version parlée, on lit le début
+    if (spoken) speakReply(cleanReply);
   } catch(e) {
     removeTypingIndicator();
     appendChatMessage('assistant', '❌ ' + e.message);
