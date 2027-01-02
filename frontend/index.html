@@ -1923,6 +1923,17 @@ function executeChatShoppingAction(action) {
 // ============================
 let voiceRec = null, voiceReply = false;
 
+// Message spécial ajouté quand la question est posée au micro
+const VOICE_INSTRUCTION = `
+
+The user asked this question by voice. Answer as usual, then add at the very end [VOICE]...[/VOICE] containing a version written to be read aloud: same language as the answer, a complete spoken explanation in natural sentences, up to about 150 words (shorter if the question is simple), no Markdown, no lists, no tables, no code, no emoji, numbers and units written so they sound natural. If details are on screen, simply say so.`;
+
+// Sépare la réponse affichée et la version à lire
+function splitVoice(raw) {
+  const m = raw.match(/\[VOICE\]([\s\S]*?)(\[\/VOICE\]|$)/i);
+  return m ? { text: raw.replace(m[0], '').trim() || m[1].trim(), voice: m[1].trim() } : { text: raw, voice: '' };
+}
+
 const voicePlayer = new Audio();
 const SILENCE = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
 let speechId = 0;
