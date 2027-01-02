@@ -1791,18 +1791,39 @@ def text_to_speech():
     voice = os.environ.get("FISH_VOICE_ID")   # facultatif : voix choisie sur fish.audio
     if voice:
         payload["reference_id"] = voice
+    model = os.environ.get("FISH_MODEL", "s3-pro-free")
     req = urllib.request.Request(
         "https://api.fish.audio/v1/tts",
         data=json.dumps(payload).encode("utf-8"),
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json",
                  # attention à l'orthographe : un nom inconnu est facturé comme le modèle payant
-                 "model": os.environ.get("FISH_MODEL", "s3-pro-free")},
+                 "model": model},
         method="POST")
+    started = time.monotonic()
+    chars = len(text.strip())
     try:
         with urllib.request.urlopen(req, timeout=25) as resp:
             audio = resp.read()
+        elapsed = time.monotonic() - started
+        print(f"Fish Audio OK : {chars} car., modèle {model}, {elapsed:.1f}s, "
+              f"{len(audio)} octets reçus (code {resp.status})")
+    except urllib.error.HTTPError as e:
+        elapsed = time.monotonic() - started
+        detail = e.read(500).decode("utf-8", "replace")
+        print(f"Fish Audio : erreur HTTP {e.code} après {elapsed:.1f}s pour {chars} car. "
+              f"(modèle {model}) — réponse : {detail}")
+        return jsonify({"success": False, "error": "Voix indisponible"}), 502
+    except urllib.error.URLError as e:
+        elapsed = time.monotonic() - started
+        # Un urllib.error.URLError qui encapsule un socket.timeout veut dire que Fish Audio
+        # n'a simplement rien renvoyé avant la limite de 25 s (texte trop long, service surchargé...).
+        print(f"Fish Audio : pas de réponse après {elapsed:.1f}s (délai dépassé) pour {chars} car. "
+              f"(modèle {model}) — {type(e.reason).__name__} : {e.reason}")
+        return jsonify({"success": False, "error": "Voix indisponible"}), 502
     except Exception as e:
-        print("Fish Audio :", e)
+        elapsed = time.monotonic() - started
+        print(f"Fish Audio : échec inattendu après {elapsed:.1f}s pour {chars} car. "
+              f"(modèle {model}) — {type(e).__name__} : {e}")
         return jsonify({"success": False, "error": "Voix indisponible"}), 502
     out = make_response(audio)
     out.headers["Content-Type"] = "audio/mpeg"
