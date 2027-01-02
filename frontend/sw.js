@@ -1,5 +1,6 @@
 const CACHE_NAME = 'revivefood-v3';
-const STATIC_ASSETS = ['/', '/index.html', '/login.html', '/style.css', '/manifest.json'];
+// Volontairement minimal : aucun jeton de connexion ni réponse de l'API n'est jamais mis en cache.
+const STATIC_ASSETS = ['/style.css', '/manifest.json'];
 
 // Cache des ressources statiques à l'install
 self.addEventListener('install', event => {
@@ -23,7 +24,7 @@ self.addEventListener('fetch', event => {
   const url = event.request.url;
 
   // Ne pas intercepter les appels API (Groq, backend)
-  if (url.includes('api.groq.com') || url.includes('/api/')) return;
+  if (url.includes('api.groq.com') || url.includes('/api/')) return;   // jamais de jeton ni de réponse du serveur en cache
 
   // Mettre en cache transformers.js et les modèles Xenova (cache-first)
   if (url.includes('xenova') || url.includes('transformers') || url.includes('cdn.jsdelivr.net')) {
