@@ -1926,6 +1926,7 @@ let voiceRec = null, voiceReply = false;
 const voicePlayer = new Audio();
 const SILENCE = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
 let speechId = 0;
+let speechAbort = null;
 
 // Ce qui est dit à voix haute : ni tableaux ni code, et seulement le début d'une longue réponse
 function textForVoice(md) {
@@ -1945,35 +1946,67 @@ function textForVoice(md) {
   return t.trim();
 }
 
-// Message spécial ajouté quand la question est posée au micro
-const VOICE_INSTRUCTION = `
-
-The user asked this question by voice. Answer as usual, then add at the very end [VOICE]...[/VOICE] containing a version written to be read aloud: same language as the answer, a complete spoken explanation in natural sentences, up to about 150 words (shorter if the question is simple), no Markdown, no lists, no tables, no code, no emoji, numbers and units written so they sound natural. If details are on screen, simply say so.`;
-
-// Sépare la réponse affichée et la version à lire
-function splitVoice(raw) {
-  const m = raw.match(/\[VOICE\]([\s\S]*?)(\[\/VOICE\]|$)/i);
-  return m ? { text: raw.replace(m[0], '').trim() || m[1].trim(), voice: m[1].trim() } : { text: raw, voice: '' };
-}
-
 function stopVoice() {
   speechId++;
+  speechAbort?.abort();
   voicePlayer.pause();
   if (window.speechSynthesis) speechSynthesis.cancel();
 }
 
-// Voix du téléphone, phrase par phrase (certains navigateurs coupent les lectures trop longues)
-function speakReply(reply) {
+// Voix du téléphone pour une seule phrase (secours si Fish Audio échoue sur ce morceau)
+function speakWithBrowser(text) {
+  if (!window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'fr-FR';
+  const voice = speechSynthesis.getVoices().find(v => v.lang.replace('_', '-').startsWith('fr'));
+  if (voice) u.voice = voice;
+  speechSynthesis.speak(u);
+}
+
+// Récupère l'audio Fish Audio d'une phrase (rejette si coupé ou en échec)
+async function fetchVoiceClip(text, id) {
+  const headers = { 'Content-Type': 'application/json' };
+  const token = localStorage.getItem('auth_token');
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  const ctrl = new AbortController();
+  if (id === speechId) speechAbort = ctrl;
+  const res = await fetch(`${API_URL}/api/tts`, { method: 'POST', headers, body: JSON.stringify({ text }), signal: ctrl.signal });
+  if (!res.ok) throw new Error('tts ' + res.status);
+  return URL.createObjectURL(await res.blob());
+}
+
+function playClip(url) {
+  return new Promise((resolve, reject) => {
+    voicePlayer.onended = voicePlayer.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+    voicePlayer.src = url;
+    voicePlayer.play().catch(reject);
+  });
+}
+
+// Lit la voix phrase par phrase : la suivante se prépare pendant que la précédente est lue
+async function speakReply(reply) {
   const text = textForVoice(reply);
   stopVoice();
-  if (!text || !window.speechSynthesis) return;
-  const voice = speechSynthesis.getVoices().find(v => v.lang.replace('_', '-').startsWith('fr'));
-  (text.match(/.+?(?:[.!?]+(?=\s|$)|$)/g) || []).filter(s => s.trim()).forEach(s => {
-    const u = new SpeechSynthesisUtterance(s.trim());
-    u.lang = 'fr-FR';
-    if (voice) u.voice = voice;
-    speechSynthesis.speak(u);
-  });
+  if (!text) return;
+  const id = speechId;
+  const sentences = (text.match(/[^.!?\n]+[.!?]*/g) || [text]).map(s => s.trim()).filter(Boolean);
+
+  let nextClip = fetchVoiceClip(sentences[0], id).catch(e => ({ fallback: sentences[0], err: e }));
+  for (let i = 0; i < sentences.length; i++) {
+    if (id !== speechId) return;   // coupé entre-temps (micro, nouvelle réponse...)
+    const clip = await nextClip;
+    if (i + 1 < sentences.length) {
+      nextClip = fetchVoiceClip(sentences[i + 1], id).catch(e => ({ fallback: sentences[i + 1], err: e }));
+    }
+    if (id !== speechId) return;
+    if (clip && clip.fallback) {
+      console.warn('Voix Fish Audio indisponible pour une phrase :', clip.err);
+      speakWithBrowser(clip.fallback);
+      await new Promise(r => setTimeout(r, Math.max(1200, clip.fallback.length * 60)));
+    } else {
+      try { await playClip(clip); } catch (e) { /* lecture interrompue */ }
+    }
+  }
 }
 
 let micAsking = false;
