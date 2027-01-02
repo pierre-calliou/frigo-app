@@ -627,23 +627,21 @@ def _credits_apply(owner, start, cap, cost=0, refund=False, daily=None):
 # --- CREDITS CORE END ---
 
 def _credit_owner():
-    """(owner, solde_initial, plafond, est_invité). Compte connecté = son identifiant ;
-    invité = son appareil (identifiant aléatoire hashé), ou son adresse IP (hashée) si l'appareil est inconnu."""
+    """(owner, solde_initial, plafond, est_invité). Compte connecté = son identifiant ; invité = son appareil
+    (identifiant aléatoire hashé). L'adresse IP n'est plus utilisée : un invité sans identifiant valide
+    (navigateur privé, script bloqué...) partage un compteur commun "anonyme", plutôt que d'être identifié
+    par son IP. Ce choix retire la protection contre un vidage répété du stockage du navigateur."""
     user = get_user_by_token(_bearer_token())
     if user:
         return ("u:" + user["username"], CREDITS_USER_START, CREDITS_USER_MAX, False)
     dev = _guest_device_key()
     if dev:
         return ("gd:" + dev, CREDITS_GUEST_START, CREDITS_GUEST_MAX, True)
-    return ("g:" + _guest_ip_key(), CREDITS_GUEST_START, CREDITS_GUEST_MAX, True)
+    return ("g:anonymous", CREDITS_GUEST_START, CREDITS_GUEST_MAX, True)
 
 def _ip_ceiling():
-    """Plafond global par IP pour les invités identifiés par appareil : empêche de relancer les crédits
-    à l'infini en vidant le stockage du navigateur. (owner, solde_initial, plafond, recharge_quotidienne) ou None."""
-    if not _guest_device_key():
-        return None
-    return ("gi:" + _guest_ip_key(), CREDITS_GUEST_START * GUEST_DEVICES_PER_IP,
-            CREDITS_GUEST_MAX * GUEST_DEVICES_PER_IP, CREDITS_DAILY * GUEST_DEVICES_PER_IP)
+    """Désactivé : plus de plafond par adresse IP (voir _credit_owner)."""
+    return None
 
 def _credits_error(err):
     return jsonify({"success": False, "error": "Crédits indisponibles, réessaie dans un instant"}), 503
@@ -651,26 +649,12 @@ def _credits_error(err):
 def _run_with_credits(cost, core):
     """Débite `cost` crédits, exécute la requête IA, et rembourse si elle échoue."""
     owner, start, cap, _ = _credit_owner()
-    ceil = _ip_ceiling()
     ok, bal, err = _credits_apply(owner, start, cap, cost=cost)
     if err:
         return _credits_error(err)
-    if ok and ceil:
-        # Plafond par IP : si l'IP a épuisé son quota global, on annule le débit de l'appareil.
-        ok_ip, bal_ip, err_ip = _credits_apply(ceil[0], ceil[1], ceil[2], cost=cost, daily=ceil[3])
-        if err_ip:
-            _credits_apply(owner, start, cap, cost=cost, refund=True)
-            return _credits_error(err_ip)
-        if not ok_ip:
-            _credits_apply(owner, start, cap, cost=cost, refund=True)
-            return jsonify({"success": False, "insufficient_credits": True, "credits": 0, "cost": cost,
-                            "error": "Trop d'invités utilisent cette connexion aujourd'hui. Crée un compte gratuit pour avoir tes propres crédits."}), 402
-        bal = min(bal, bal_ip)
 
     def _refund():
         _, b, _ = _credits_apply(owner, start, cap, cost=cost, refund=True)
-        if ceil:
-            _credits_apply(ceil[0], ceil[1], ceil[2], cost=cost, refund=True, daily=ceil[3])
         return b
 
     if not ok:
@@ -697,11 +681,6 @@ def get_credits():
     ok, bal, err = _credits_apply(owner, start, cap)
     if err:
         return _credits_error(err)
-    ceil = _ip_ceiling()
-    if ceil:
-        _, bal_ip, err_ip = _credits_apply(ceil[0], ceil[1], ceil[2], daily=ceil[3])
-        if not err_ip:
-            bal = min(bal, bal_ip)
     return jsonify({"success": True, "credits": bal, "max": cap, "daily": CREDITS_DAILY, "is_guest": is_guest,
                     "costs": {"chat": COST_CHAT, "recipe": COST_RECIPE, "receipt": COST_RECEIPT}})
 
